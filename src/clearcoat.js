@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {laminate} from './screen-print.js'
 import {rainSurface,surfaceUpdate,addWetSurface} from './wet-coat.js'
 
 // Studio reflection light field. Long ceiling panels and dark flags produce
@@ -85,7 +86,7 @@ export function makePaintProbe(){
 }
 
 export function reflectiveCoat(body,m){
- const uniforms={rain:rainSurface(body.name),strength:{value:0},localMap:{value:null},dark:{value:0}}
+ const uniforms={rain:rainSurface(body.name),tint:{value:0},strength:{value:0},localMap:{value:null},dark:{value:0}}
  const materials=new Set([m.paint,m.glass])
  body.children[0].traverse(o=>{
   if(o.material?.name==='DR-86 livery'||o.material?.name==='glazing'||o.material?.name==='lens cover')materials.add(o.material)
@@ -93,7 +94,8 @@ export function reflectiveCoat(body,m){
  for(const material of materials){
   const previous=material.onBeforeCompile,program=material.customProgramCacheKey()
   const glass=material===m.glass||material.name==='glazing'||material.name==='lens cover'
-  material.customProgramCacheKey=()=>program+(glass?'glass':'lacquer')
+  const pane=material.name==='glazing'&&material.transparent,printed=!!material.userData.printed
+  material.customProgramCacheKey=()=>program+(printed?'printed':pane?'tinted':glass?'glass':'lacquer')
   material.onBeforeCompile=(s,r)=>{
    previous.call(material,s,r)
    addWetSurface(s,uniforms.rain,glass)
@@ -141,6 +143,7 @@ export function reflectiveCoat(body,m){
     }
     #include <opaque_fragment>
    `)
+   if(pane)laminate(s,printed,uniforms.tint)
   }
  }
  return uniforms

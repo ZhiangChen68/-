@@ -17,7 +17,7 @@ const outline={
 // normals on every cut edge, including the mirror and curved side glass.
 function cutMesh(mesh,planes,innerEdge){
  const g=mesh.geometry,verts=g.attributes.position.array,norm=g.attributes.normal.array
- const uv=mesh.material.map?g.attributes.uv.array:null,size=uv?8:6
+ const uv=mesh.material.map||mesh.material.userData.printed?g.attributes.uv?.array:null,size=uv?8:6
  const inner=[],outer=[],ids=g.index?.array
  let cut=false
  function at(i){

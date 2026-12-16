@@ -70,6 +70,23 @@ export function checkModels(){
   const glass=frame.children.find(o=>o.material?.name==='glazing')
   check(glass?.material?.transparent&&glass.material.opacity<.91,'missing transparent cabin glass')
   check(frame.getObjectByName('passenger compartment')?.children.length>=3,'incomplete interior')
+  function printCoverage(mesh,base){
+   const {uv,position}=mesh.geometry.attributes
+   check(uv?.count===position.count&&uv.array.every(Number.isFinite),'invalid ceramic print mapping')
+   const bands=new Set()
+   for(let i=0;i<uv.count;i++){
+    const x=uv.getX(i),y=uv.getY(i)-base
+    if(y<-.001||y>1.001)continue
+    if(Math.abs(x)>.994&&Math.abs(x)<1.01)bands.add(Math.sign(x)*2)
+    if(Math.abs(x)<.001)bands.add(y>.5?1:-1)
+   }
+   return bands.size===4
+  }
+  const printed=frame.children.filter(o=>o.material?.userData.printed)
+  if(spec[id]){
+   check(printed.some(o=>printCoverage(o,1)),'windscreen seal not mapped')
+   check(printed.some(o=>printCoverage(o,3))===(id!=='ferrari'),'rear heater not mapped')
+  }
   const mounts=body.children.filter(o=>o.isGroup&&o.position.y>.2&&Math.abs(o.position.x)>.45)
   check(mounts.length===4,'wheel count')
   if(id!=='trail')for(const mount of mounts){
@@ -263,6 +280,13 @@ export function checkModels(){
    check(h.getObjectByName('rear side glass').children.every(o=>o.position.y===0),'rear glass did not seal')
   }
   // Sample the glass at the top, at the seal and in both travel directions.
+  let filmDensity=-1
+  for(const film of [0,1,2,3,0]){
+   vehicle.animate({...stroke,dt:0,opening:0,car:{...g.p.car,mods:{...g.p.car.mods,film}}})
+   const density=vehicle.reflections.tint.value
+   check(film?density>filmDensity:density===0,'incorrect window tint')
+   filmDensity=density
+  }
   const winding=[...hinges,...rearHinges].map(hinge=>{
    const pane=hinge.children.find(o=>o.userData.guide)
    const {columns,sill}=pane.userData.guide
@@ -1003,6 +1027,7 @@ export function checkModels(){
      continue
     }
     check(deck.children.some(o=>o.material?.name==='glazing'&&o.geometry.attributes.position.count>20)===suv,'incorrect moving rear glass')
+    if(suv)check(deck.children.some(o=>o.material?.userData.printed&&printCoverage(o,3)),'liftgate lost demister')
     check(deck.children.some(o=>o.material?.name==='rear lettering'),'rear lettering did not lift')
     check(!deck.children.some(o=>o.material?.name==='wheel arch liner'),'moving rear wheel arch')
     check(plate.parent===(suv?frame:deck),'incorrect moving plate')
@@ -1023,5 +1048,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, 20 sliding windows, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 12 trimmed doors, 2 sport consoles, 34 cup samples, 24 sliding cover and cup well samples, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
+ return '8 exteriors, hinges, 20 sliding windows, 32 tint settings, 7 printed windscreens, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 12 trimmed doors, 2 sport consoles, 34 cup samples, 24 sliding cover and cup well samples, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
 }

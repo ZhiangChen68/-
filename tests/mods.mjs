@@ -6,6 +6,8 @@ import {move,spawn,fitCar,solids} from '../src/physics.js'
 const basic=modValues()
 const upgraded=modValues({color:'#c77012',ride:1,engine:3,nitro:3,tyres:1,spring:2,brakes:3,trim:2,plate:'沪A·66666'})
 assert.deepEqual(modValues({color:'" onclick=alert(1)',wrap:-1,cabin:'2',plate:''}),basic)
+assert.deepEqual(modValues({color:['#CCBB00'],film:4}),basic)
+assert.equal(changeCost(basic,{...basic,film:3}),260)
 assert.equal(upgraded.plate,'A66666')
 assert.equal(changeCost(basic,basic),0)
 assert.equal(changeCost(upgraded,basic),0)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {screenPrint} from './screen-print.js'
 import {teslaOptics,sideRepeater} from './tesla-optics.js'
 import {rearValance} from './tesla-valance.js'
 import {frontStorage} from './frunk.js'
@@ -195,7 +196,8 @@ export function tesla(body,m,kit,suv,finish){
   // Continuous windscreen, dark panoramic glass, rail and individually tinted side panes.
   const cross=suv?-.358:-.402,header=suv?.905:.866
   for(const [a,b,mat] of [[start,cross,glass],[cross,header,roofGlass],[header,end,privacy]]){
-   run(mat,a,b,37,z=>roofAt(z).slice(0,6))
+   const panel=run(mat,a,b,37,z=>roofAt(z).slice(0,6))
+   if(mat!==roofGlass)screenPrint(panel,6,5,a,b,mat===privacy)
   }
   run(paint,start,-1.013,11,z=>roofAt(z).slice(9))
   const pillarZ=steps(24,windowEnd,end,z=>z)

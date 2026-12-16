@@ -116,8 +116,9 @@ function bake(group) {
   for(const node of [...group.children]) {
     if(!node.isMesh || node.material.map)continue;
     const m=node.material;
-    if(!byFinish.has(m)) byFinish.set(m,{p:[],norm:[],ix:[],panels:[],seams:[]});
-    const {p,norm,ix,panels,seams}=byFinish.get(m),off=p.length/3;
+    if(!byFinish.has(m)) byFinish.set(m,{p:[],norm:[],ix:[],panels:[],seams:[],prints:[]});
+    const {p,norm,ix,panels,seams,prints}=byFinish.get(m),off=p.length/3;
+    if(node.userData.screenPrint)prints.push([off*2,node.userData.screenPrint])
     offsets.set(node,off);
     for(const {source,links} of node.userData.seams||[]){
       const base=offsets.get(source);
@@ -132,10 +133,15 @@ function bake(group) {
     else for(let i=0;i<g.attributes.position.count;i++)ix.push(i+off);
     group.remove(node);g.dispose();
   }
-  for(const [m,{p,norm,ix,panels,seams}] of byFinish) {
+  for(const [m,{p,norm,ix,panels,seams,prints}] of byFinish) {
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
     g.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));
+    if(prints.length||m.userData.printed){
+      const uv=new Float32Array(p.length/3*2)
+      for(const [offset,values] of prints)uv.set(values,offset)
+      g.setAttribute('uv',new THREE.BufferAttribute(uv,2))
+    }
     if(panels.length)g.userData.panels=panels;
     if(seams.length)g.userData.seams=seams;
     g.setIndex(ix);mesh(group,g,m);
@@ -464,6 +470,7 @@ export function makeVehicle(kind,id='gt') {
   return {body,cockpit,customize,reflections,seat:cabin?.userData.seat,animate(state) {
     if(!air){
       customize(state.car?.mods,state)
+      reflections.tint.value=[0,.174,.524,.837][state.car?.mods?.film]||0
       lean(body.children[0],id,state)
     }
     // Door sections reference the original pane materials. Return each pane

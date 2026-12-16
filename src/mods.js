@@ -4,6 +4,7 @@ import {cars} from './cars.js'
 export const paintColors=['','#e61331','#ff9525','#ffdc15','#31cc89','#51e0e2','#386dff','#6859bc','#ff76ba','#eee9df','#8797a6','#212630']
 export const lightColors=['','#00e9f6','#ff305b','#9348ff','#ffd663','#65ff91']
 export const options={
+ film:['原厂','清透','浅烟','深烟'],
  finish:['原厂','亮光','哑光','金属漆'],
  wrap:['无','冰白双线','碳黑双线','赛道方格','落日渐变'],
  rim:['原厂','钛银五辐','黑金密辐','涡轮白'],
@@ -20,11 +21,11 @@ export const options={
  spring:['原厂','舒适','运动','赛道']
 }
 export const tuning={engine:'动力',brakes:'制动',tyres:'轮胎',nitro:'氮气',spring:'悬架'}
-export const labels={color:'车漆',finish:'漆面',wrap:'拉花',rim:'轮毂',wing:'尾翼',ride:'车高',neon:'底盘灯',plate:'沪牌',cabin:'仪表布局',wheel:'方向盘',trim:'内饰配色',...tuning}
-export const prices={color:350,finish:300,wrap:560,rim:980,wing:800,ride:740,neon:460,plate:200,cabin:1190,wheel:690,trim:360,engine:1600,brakes:900,tyres:950,nitro:1200,spring:740}
+export const labels={color:'车漆',film:'侧窗膜',finish:'漆面',wrap:'拉花',rim:'轮毂',wing:'尾翼',ride:'车高',neon:'底盘灯',plate:'沪牌',cabin:'仪表布局',wheel:'方向盘',trim:'内饰配色',...tuning}
+export const prices={color:350,film:260,finish:300,wrap:560,rim:980,wing:800,ride:740,neon:460,plate:200,cabin:1190,wheel:690,trim:360,engine:1600,brakes:900,tyres:950,nitro:1200,spring:740}
 export const cleanPlate=s=>(typeof s==='string'?s:'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,7)
 export function modValues(o){
- const v={color:/^#[0-9a-f]{6}$/i.test(o?.color)?o.color:'',plate:cleanPlate(o?.plate)}
+ const v={color:typeof o?.color==='string'&&/^#[0-9a-f]{6}$/i.test(o.color)?o.color:'',plate:cleanPlate(o?.plate)}
  for(const [k,arr] of Object.entries(options))v[k]=Number.isInteger(o?.[k])&&o[k]>=0&&o[k]<arr.length?o[k]:0
  return v
 }

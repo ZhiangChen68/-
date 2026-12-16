@@ -20,6 +20,7 @@ export function packet(p,seq,light,horn,paused,wipe=0){
  if(look&&v.panes?.some(a=>a>0)){
   for(let i=0;i<3;i++)look[i+18]=fixed(v.panes[i])
  }
+ if(look&&mods.film)look[21]=mods.film
  return JSON.stringify([seq,kinds.indexOf(p.kind),fixed(p.x),fixed(p.y),fixed(p.z),angle(p.yaw),fixed(p.speed),
   fixed(p.kind==='car'?p.slope??p.pitch:p.pitch),fixed(p.roll),fixed(p.steer),!!p.brake,!!p.boost,!!p.landed,angle(p.bearing),
   v.car?.id,look,lamps.indexOf(light),!!horn,fixed(v.opening),v.doorSide||0,v.turn||0,fixed(v.blink),
@@ -36,7 +37,7 @@ export function receive(text,previous){
  if(kind!=='air'&&!spec)return null
  const look=Array.isArray(a[15])?a[15]:[]
  const [color,plate,finish,wrap,rim,wing,ride,neon,cabin,wheel,trim]=look
- const mods=modValues({color:typeof color==='string'?color:'',plate,finish,wrap,rim,wing,ride,neon,cabin,wheel,trim})
+ const mods=modValues({color,plate,finish,wrap,rim,wing,ride,neon,cabin,wheel,trim,film:look[21]})
  const stamp=spec?spec.id+JSON.stringify(mods):''
  const car=!spec?null:previous?.stamp===stamp?previous.car:tune(spec,mods)
  const parked=a[26]

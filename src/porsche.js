@@ -1,5 +1,6 @@
 import {sportOpenings,doorLayout} from './doors.js'
 import {gt3Wing} from './gt3-wing.js'
+import {screenPrint} from './screen-print.js'
 import {coupeMirrors} from './door-mirror.js'
 import {frontStorage} from './frunk.js'
 import * as T from 'three'
@@ -176,7 +177,8 @@ export function porsche(body,m,kit){
     up(.775,.086,.143),up(.817,.117,.126),up(.848,.161,.104),
     up(.925,.573,.043),up(.98,.852,.017),up(1,1),pt(w,b-.07,z+sweep)]
   }
-  loft(frame,windowGlass,steps(8,-1.034,-.887,canopy),s<0)
+  const lowerGlass=loft(frame,windowGlass,steps(8,-1.034,-.887,canopy),s<0)
+  screenPrint(lowerGlass,11,3,-1.034,-.214)
   const paneAt=z=>{
    const pane=canopy(z)
    const f=T.MathUtils.smoothstep(z,.138,post)*(1-T.MathUtils.smoothstep(z,post,tip))
@@ -184,12 +186,14 @@ export function porsche(body,m,kit){
    return pane
   }
   const panes=steps(52,-.887,post,paneAt)
-  loft(frame,windowGlass,panes.map(a=>a.slice(0,7)),s<0)
+  const windshield=loft(frame,windowGlass,panes.map(a=>a.slice(0,7)),s<0)
+  screenPrint(windshield,7,3,-1.034,-.214)
   // Trim the rear screen at the actual parcel shelf. The quarter window
   // ends at the pillar, not behind the grille or through the engine lid.
   const glassEnd=1.487
   const backPane=z=>canopy(z).slice(0,4)
-  loft(frame,windowGlass,steps(41,.478,glassEnd,backPane),s<0)
+  const screen=loft(frame,windowGlass,steps(41,.478,glassEnd,backPane),s<0)
+  screenPrint(screen,4,3,.607,glassEnd,true)
   // Close the quarter light on an elliptical sweep. Sample the last
   // centimetres more tightly so the rubber rounds the corner in one piece.
   const quarter=z=>{
@@ -254,7 +258,6 @@ export function porsche(body,m,kit){
   rail(trim,paneAt(post).slice(6,10),.019,12)
   rail(trim,canopy(-.887).slice(0,7),.011)
   rail(vent,canopy(.607).slice(0,4).map(([x,y,z])=>[x,y-.003,z]),.006)
-  for(let j=0;j<9;j++)rail(metal,canopy(.725+.067*j).slice(0,4),.0018)
   // Follow the flare all the way to the sill. Invert the height part of
   // shapeSport so the cut on the moving door meets the painted shut lines.
   function flank(z,y,d=.0014){

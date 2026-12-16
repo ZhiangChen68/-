@@ -1,4 +1,5 @@
 import {doorLayout,sportOpenings} from './doors.js'
+import {screenPrint} from './screen-print.js'
 import {coupeMirrors} from './door-mirror.js'
 import {f8Engine} from './f8-engine.js'
 import * as T from 'three'
@@ -302,8 +303,10 @@ export function ferrari(body,m,kit){
    ])
   }
   const panes=steps(52,-.962,post,glass)
-  surface(windows,steps(11,-1.139,-.962,cabin))
-  surface(windows,steps(34,-.962,.31,z=>cabin(z).slice(0,5)))
+  const lowerGlass=surface(windows,steps(11,-1.139,-.962,cabin))
+  const windshield=surface(windows,steps(34,-.962,.31,z=>cabin(z).slice(0,5)))
+  screenPrint(lowerGlass,9,3,-1.139,-.313)
+  screenPrint(windshield,5,3,-1.139,-.313)
   const sideGlass=shell.children.length
   surface(windows,panes)
   line(trim,panes.map(a=>a[3]),.0095)

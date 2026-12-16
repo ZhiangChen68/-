@@ -4,7 +4,7 @@ import {sprint} from './cars.js'
 import {btn,icon} from './hud.js'
 
 const tabs=['漆面与拉花','车身套件','驾驶舱','性能调校']
-const pages=[['color','finish','wrap','plate'],['rim','wing','ride','neon'],['cabin','wheel','trim'],Object.keys(tuning)]
+const pages=[['color','finish','wrap','film','plate'],['rim','wing','ride','neon'],['cabin','wheel','trim'],Object.keys(tuning)]
 const notes=[
  '可填 1 个字母和 5 至 6 位数字或字母。留空恢复原车标牌。',
  '低趴提升转向响应，升高增强越野能力。拖动预览可查看侧面和车尾。',
@@ -81,7 +81,7 @@ export function makeWorkshop(garage,effective,access){
    const [,part,i]=k.split('-')
    if(section===2)showSeat=part==='trim'
    draft={...draft,[part]:Number(i)}
-   fields();draw(part==='rim'?1.48:part==='wing'?2.63:part==='wrap'?2.3:undefined)
+   fields();draw(part==='film'?-1.361:part==='rim'?1.48:part==='wing'?2.63:part==='wrap'?2.3:undefined)
   }else if(k==='factory'){draft=modValues();fields();draw()}
   else if(k==='applyMods'){
    if(!root.querySelector('[data-action=applyMods]').disabled&&access.install(car,draft))return 'saved'
