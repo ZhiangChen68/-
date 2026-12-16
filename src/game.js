@@ -41,6 +41,7 @@ function init(){
  function selectCar(spec){
   if(!spec)return
   if(spec!==selectedCar){
+   stopHorn()
    scene.remove(vehicles.car.body)
    vehicles.car=getCar(spec)
    vehicles.car.body.visible=false
@@ -69,12 +70,33 @@ function init(){
   clearTimeout(stopToast);el('notice').textContent=s;el('notice').classList.add('shown')
   stopToast=setTimeout(()=>el('notice').classList.remove('shown'),len)
  }
+ const hornButton=el('horn'),hornInputs=new Set()
+ function startHorn(id){
+  if(mode||p.kind!=='car')return
+  gesture()
+  if(!sound){notify('已静音，按 V 开启声音后即可鸣笛',1800);return}
+  if(!hornInputs.size){
+   audio.horn(selectedCar.horn)
+   hornButton.setAttribute('aria-pressed','true')
+  }
+  hornInputs.add(id)
+ }
+ function stopHorn(id){
+  // A keyboard and a pointer can be down together. No id means cancel all input.
+  const cancel=id===undefined
+  if(cancel)hornInputs.clear()
+  else if(!hornInputs.delete(id)||hornInputs.size)return
+  audio.horn(null,cancel)
+  hornButton.setAttribute('aria-pressed','false')
+ }
  function soundToggle(){
+  if(sound)stopHorn()
   savedSound=false;sound=audio.enable(!sound)
   el('sound').innerHTML=icon(sound?'sound':'mute');save()
   notify(sound?'声音已开启':'声音已关闭',1300)
  }
  function setPlayer(v,intro=false){
+  stopHorn();hornButton.hidden=v.kind!=='car'
   marks(null);p=v;fitCar(p,selectedCar);lastSafe={...p};yaw=p.yaw;look=intro?-.29:0;elev=intro?.045:0
   shake=0;landingView=0;liftTime=0;keys.clear();pointer=null;relax=0
   hudTick=1
@@ -118,7 +140,7 @@ function init(){
  function hot(a,b){return '<div>'+a.split(' ').map(key).join(' ')+'</div><label>'+b+'</label>'}
  function menu(next){
   if(mode==='garage')garage.close()
-  mode=next;keys.clear();pointer=null;liftTime=0;lag=0;hudTick=1
+  stopHorn();mode=next;keys.clear();pointer=null;liftTime=0;lag=0;hudTick=1
   const menuEl=el('menu')
   el('overlay').hidden=!mode;el('hud').hidden=!!mode
   menuEl.classList.toggle('garage',mode==='garage')
@@ -159,6 +181,7 @@ function init(){
     +hot('X Ctrl','飞行下降，推荐 X 以免触发浏览器快捷键')+hot('Q F','飞行器向左 / 右平移')
     +hot('B','进入车库选车，飞行时可预选换乘车型')+hot('1–4','超跑 / 漂移街车 / 越野 SUV / 纯电轿跑')
     +hot('5–8','Model 3 / Model Y / 911 GT3 / F8 Tributo')
+    +hot('J','汽车鸣笛，点按短鸣，按住长鸣，松开停止')
     +hot('Shift','持续加速，松开后恢复能量')+hot('E','H 区停稳后换乘，其他位置打开地图')
     +hot('C','驾驶舱 / 跟车视角，拖动鼠标环顾')+hot('G M','挑战列表 / 城市地图')
     +hot('R','恢复到安全位置 / 重试挑战')+hot('V Esc','声音 / 暂停')+'</div>'+btn('pause','返回设置')+' '+btn('close','继续游戏','strong')
@@ -208,6 +231,11 @@ function init(){
  addEventListener('keydown',e=>{
   const k=arrow[e.code]||e.code
   if(e.metaKey||e.altKey||e.ctrlKey&&!['ControlLeft','ControlRight'].includes(k))return
+  if(k==='KeyJ'||(e.target===hornButton&&(k==='Enter'||k==='Space'))){
+   e.preventDefault()
+   if(!e.repeat)startHorn(k)
+   return
+  }
   if(/^(Digit|Numpad)[1-8]$/.test(k)){
    if(!mode||mode==='garage'){
     e.preventDefault()
@@ -237,7 +265,20 @@ function init(){
   else if(k==='Enter'&&nearRace()>=0)start(nearRace())
   else keys.add(k)
  })
- addEventListener('keyup',e=>keys.delete(arrow[e.code]||e.code))
+ addEventListener('keyup',e=>{
+  stopHorn(e.code)
+  keys.delete(arrow[e.code]||e.code)
+ })
+ hornButton.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return
+  e.preventDefault()
+  hornButton.setPointerCapture(e.pointerId)
+  startHorn(e.pointerId)
+ })
+ for(const event of ['pointerup','pointercancel','lostpointercapture']){
+  hornButton.addEventListener(event,e=>stopHorn(e.pointerId))
+ }
+ hornButton.addEventListener('contextmenu',e=>e.preventDefault())
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-action]')
   if(b){b.blur();if(b.dataset.action!=='sound')gesture();action(b.dataset.action)}
@@ -253,7 +294,7 @@ function init(){
  })
  const release=()=>{pointer=null;relax=time+1.7}
  canvas.addEventListener('pointerup',release);canvas.addEventListener('lostpointercapture',release)
- const pause=()=>{keys.clear();if(!mode&&time>.2)menu('pause')}
+ const pause=()=>{keys.clear();if(!mode&&time>.2)menu('pause');else stopHorn()}
  window.addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
  canvas.addEventListener('webglcontextlost',()=>{el('boot').hidden=false;el('load').textContent='图形设备已重置，请刷新网页重新进入。'})
  const pos=new T.Vector3(),target=new T.Vector3(),offset=new T.Vector3(),anchor=new T.Vector3(),v=new T.Vector3()

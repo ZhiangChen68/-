@@ -2,6 +2,61 @@ const {chromium}=require('playwright-core'),{pathToFileURL}=require('url'),path=
 const url=pathToFileURL(path.resolve('outputs/浦江飞驰.html')).href
 const channels=process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge']
 const shortcuts=['gt','drift','trail','electric','model3','modely','porsche','ferrari']
+// Sample the game's final Web Audio mix before Playwright mutes the browser.
+function listenToMix(){
+ const connect=AudioNode.prototype.connect
+ AudioNode.prototype.connect=function(node,...args){
+  if(node===this.context.destination){
+   AudioNode.prototype.connect=connect
+   const meter=this.context.createAnalyser()
+   meter.fftSize=4096;meter.smoothingTimeConstant=0
+   connect.call(this,meter)
+   const fft=new Float32Array(meter.frequencyBinCount)
+   window.levels=hz=>{
+    meter.getFloatFrequencyData(fft)
+    return hz.map(f=>fft[Math.round(f*meter.fftSize/meter.context.sampleRate)])
+   }
+  }
+  return connect.call(this,node,...args)
+ }
+}
+async function checkHorn(p,cars){
+ const key=p.keyboard,button=p.locator('#horn')
+ const pressed=async on=>assert.equal(await button.getAttribute('aria-pressed'),String(on))
+ const audible=car=>p.waitForFunction(hz=>window.levels(hz).every(db=>db>-54),car.horn)
+ const quiet=()=>p.waitForFunction(hz=>window.levels(hz).every(db=>db< -60),cars[0].horn)
+ await key.press('j')
+ await pressed(false)
+ assert.match(await p.locator('#notice').textContent(),/静音.*V/)
+ await key.press('v')
+ for(const [i,car] of cars.entries()){
+  await key.press(String(i+1))
+  await key.down('j')
+  await pressed(true)
+  await audible(car)
+  if(i===0){
+   await key.press('2')
+   await pressed(false)
+  }
+  await key.up('j')
+  await pressed(false)
+ }
+ await key.press('1')
+ await key.press('c')
+ await button.hover();await p.mouse.down()
+ await audible(cars[0])
+ await key.down('j')
+ await p.mouse.move(25,160);await p.mouse.up()
+ await pressed(true)
+ await key.up('j')
+ await pressed(false);await quiet()
+ await key.down('j');await key.press('Escape')
+ await pressed(false);await key.press('Escape');await key.up('j')
+ await quiet()
+ await key.down('j');await key.press('v')
+ await pressed(false);await key.up('j')
+ await key.press('c')
+}
 async function smoke(channel){
  const {cars,sprint}=await import('../src/cars.js')
  const b=await chromium.launch({channel,headless:true,args:['--enable-unsafe-swiftshader','--mute-audio']})
@@ -12,6 +67,7 @@ async function smoke(channel){
   p.on('pageerror',e=>problems.push(e.message))
   p.on('console',m=>{if(m.type()==='error')problems.push(m.text())})
   p.on('request',r=>{if(/^https?:/.test(r.url()))problems.push(r.url())})
+  await p.addInitScript(listenToMix)
   await p.goto(url)
   await p.waitForSelector('#boot',{state:'hidden'})
   const press=k=>p.keyboard.press(k)
@@ -69,10 +125,13 @@ async function smoke(channel){
   await p.locator('.backView').click()
   await wait(()=>!document.getElementById('hud').classList.contains('gt'))
   assert.equal(await p.locator('#dial').isVisible(),true)
-  await press('r');await press('v');await press('v')
+  await press('r')
+  await checkHorn(p,cars)
+  console.log(channel,'passed eight dual-tone horns, mute, release, camera, pause and swap')
   for(let i=0;i<4;i++){
     await press('m');await hit('pad'+i);await press('e')
     await wait(()=>document.querySelector('#keys').innerText.includes('飞行'))
+    assert.equal(await p.locator('#horn').isVisible(),false)
     await press('e');await wait(()=>document.querySelector('#keys').innerText.includes('手刹'))
   }
   await press('c')

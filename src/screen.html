@@ -29,7 +29,13 @@
   <div id="notice" role="status"></div>
   <div id="radarBox"><div id="location"></div><canvas id="radar" width="440" height="440"></canvas></div>
   <div id="dial"><canvas width="600" height="544" id="meter"></canvas></div>
-  <div id="help"><div id="call"></div><div id="keys"></div></div>
+  <div id="help">
+   <div id="call"></div>
+   <div class="controls">
+    <div id="keys"></div>
+    <button id="horn" aria-label="鸣笛" aria-keyshortcuts="J" aria-pressed="false" title="按住 J 或鼠标长按鸣笛，松开停止"><kbd>J</kbd>鸣笛</button>
+   </div>
+  </div>
  </div>
  <div id="overlay" hidden>
   <section id="menu" role="dialog" aria-modal="true" aria-label="游戏菜单">

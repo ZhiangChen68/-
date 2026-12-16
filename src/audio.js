@@ -60,7 +60,10 @@ function createGraph(ctx){
   const hub=tone([.52,.68,.16,.05,.13,.04,.02],50);
   const flutter=tone([.65,.22],17,rumble.level);
   const rubber=tone([.9,.10,.03],885);
-  return {out,driving,air,rumble,slide,motor,intake,rotor,hub,flutter,rubber};
+  // Two reeds with a bright attack. Reuse the voices even for rapid taps.
+  const horn=[tone([1,.75,.42,.59,.21,.24,.13,.09,.07],400,out),
+              tone([1,.61,.53,.41,.24,.15,.12,.08],500,out)];
+  return {out,driving,air,rumble,slide,motor,intake,rotor,hub,flutter,rubber,horn};
 }
 
 export function makeAudio(){
@@ -140,6 +143,25 @@ export function makeAudio(){
     set(g.flutter.level,power*.19);
   }
 
+  let hornStart=0;
+  function horn(pitches,immediate=false){
+    if(!ctx || !enabled || ctx.state==='closed')return;
+    const now=ctx.currentTime;
+    if(pitches)hornStart=now;
+    g.horn.forEach(({level,freq},i)=>{
+      if(pitches || immediate)level.cancelScheduledValues(now);
+      if(pitches){
+        const hz=pitches[i];
+        freq.setValueAtTime(hz*1.025,now);
+        freq.setTargetAtTime(hz,now,.014);
+        level.setTargetAtTime(i ? .14 : .17,now,.006);
+      }else{
+        // Preserve even taps shorter than a render frame. Interruptions bypass the minimum.
+        level.setTargetAtTime(0,immediate ? now : Math.max(now,hornStart+.085),.010);
+      }
+    });
+  }
+
   function ping(type){
     if(!ctx || !enabled || ctx.state==='closed')return;
     const now=ctx.currentTime;
@@ -166,5 +188,5 @@ export function makeAudio(){
       osc.onended=()=>{osc.disconnect();vol.disconnect();};
     }
   }
-  return {enable,update,ping};
+  return {enable,update,ping,horn};
 }
