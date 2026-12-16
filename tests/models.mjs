@@ -249,8 +249,16 @@ export function checkModels(){
    frame.traverse(o=>{if(o.name===name)matches.push(o)})
    return matches
   }
-  const feet=named('strut foot'),eyes=named('strut eye'),jackets=named('lift strut'),rods=named('piston rod')
-  check([feet,eyes,jackets,rods].every(group=>group.length===2),'incomplete linkage')
+  const checkProps=(prefix='')=>{
+   const [feet,eyes,jackets,rods]=['strut foot','strut eye','lift strut','piston rod'].map(k=>named(prefix+k))
+   check([feet,eyes,jackets,rods].every(group=>group.length===2),prefix+'incomplete linkage')
+   for(let k=0;k<2;k++){
+    check(jackets[k].scale.y>0&&rods[k].scale.y>.001,prefix+'collapsed strut')
+    check(pt(jackets[k],-.5).distanceTo(pt(feet[k]))<.00001,prefix+'strut foot disconnected')
+    check(pt(rods[k],.5).distanceTo(pt(eyes[k]))<.00001,prefix+'strut eye disconnected')
+    check(pt(rods[k],-.5).distanceTo(pt(jackets[k],.5))<.0031,prefix+'broken link')
+   }
+  }
   if(engine){
    const bay=frame.getObjectByName('V8 engine bay')
    check(bay?.getObjectByName('engine badge')&&bay.getObjectByName('central screen')&&named('intake lettering').length===2,'incomplete engine')
@@ -266,12 +274,7 @@ export function checkModels(){
    display({lift,speed:0,steer:0})
    body.updateWorldMatrix(true,true)
    check(lift?edge().y>latched.y+.21:edge().distanceTo(latched)<.00001,'cover travel '+lift)
-   for(let k=0;k<2;k++){
-    check(jackets[k].scale.y>0&&rods[k].scale.y>.001,'collapsed strut')
-    check(pt(jackets[k],-.5).distanceTo(pt(feet[k]))<.00001,'strut foot disconnected')
-    check(pt(rods[k],.5).distanceTo(pt(eyes[k]))<.00001,'strut eye disconnected')
-    check(pt(rods[k],-.5).distanceTo(pt(jackets[k],.5))<.0031,'broken link')
-   }
+   checkProps()
   }
   const surface=lid.children.filter(o=>o.isMesh&&o.position.lengthSq()<.00001)
    .map(o=>o.geometry.attributes.position.array)
@@ -295,6 +298,45 @@ export function checkModels(){
   measured.forEach((n,k)=>check(Math.abs(n-spec[id][k])<tolerance[k],'dimension '+k+' = '+n))
   const frontPlate=frame.getObjectByName('frontLicense')
   check(frontPlate?.material.map&&frontPlate.material.map===frame.getObjectByName('license')?.material.map,'plate mismatch')
+  if(fourDoor){
+   const suv=id==='modely'
+   const visible=()=>frame.children.filter(o=>o.visible&&o.isMesh)
+   const original=new Set(visible())
+   const plate=frame.getObjectByName('license')
+   for(const hatch of [.19,.51,1,.684,0,1,0]){
+    const full=Number(hatch===1)
+    vehicle.animate({...stroke,speed:0,steer:0,opening:full,lift:hatch,hatch,cargoFloor:full})
+    body.updateWorldMatrix(true,true)
+    const carrier=frame.getObjectByName('rear luggage compartment')
+    const deck=carrier.getObjectByName('rear deck lid')
+    const hinge=carrier.getObjectByName('floor hinge')
+    check(carrier.visible===!!hatch&&deck?.parent.name==='rear lid hinge','missing tailgate')
+    checkProps('rear ')
+    if(!hatch){
+     check(deck.parent.rotation.x===0&&hinge.rotation.x===0,'tailgate did not latch')
+     check(plate.parent===frame&&visible().length===original.size&&visible().every(o=>original.has(o)),'shell not restored')
+     continue
+    }
+    check(deck.children.some(o=>o.material?.name==='glazing'&&o.geometry.attributes.position.count>20)===suv,'incorrect moving rear glass')
+    check(deck.children.some(o=>o.material?.name==='rear lettering'),'rear lettering did not lift')
+    check(!deck.children.some(o=>o.material?.name==='wheel arch liner'),'moving rear wheel arch')
+    check(plate.parent===(suv?frame:deck),'incorrect moving plate')
+    if(!full)continue
+    const tip=frame.worldToLocal(deck.localToWorld(frame.position.clone().set(0,suv?1.222:1.033,suv?2.29:2.287)))
+    check(suv?tip.y>2.21&&tip.y<2.36:tip.y>1.91&&tip.y<2.05,'tailgate height '+tip.y)
+    check(hinge.rotation.x< -1&&lid.parent.rotation.x!==0&&[...hinges,...rearHinges].every(h=>Math.abs(h.rotation.y)>1),'simultaneous doors')
+    // The chassis and rear undertray should never obscure the lower bin.
+    const targets=[]
+    frame.traverseVisible(o=>{if(o.isMesh)targets.push(o)})
+    for(const x of [0,.132,-.132]){
+     const start=frame.localToWorld(frame.position.clone().set(x,.48,1.938))
+     g.cast.set(start,frame.position.clone().set(0,-1,0).transformDirection(frame.matrixWorld))
+     const hit=g.cast.intersectObjects(targets,false)[0]
+     check(hit?.object.parent.name==='cargo surround'&&hit.distance>.13,'obstructed underfloor bin')
+    }
+   }
+   check(named('rear deck lid').length===1,'duplicated hatch geometry')
+  }
  }
- return '8 exteriors, hinges, glass, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, 4 plate carriers, panel joints, 4 lids, 8 struts, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
 }

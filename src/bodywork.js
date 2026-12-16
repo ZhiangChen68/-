@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {rearStorage} from './tesla-luggage.js'
 import {doorLayout,doorTrim,rearDoor,teslaOpenings} from './doors.js'
 
 // Hinge X, front and rear door edges, sill, belt.
@@ -129,7 +130,7 @@ function makeDoors(frame,shape,m,kit,originals,id,deform){
   doorTrim(s,layout.shape||shape,layout,trim,jamb,m,kit)
  }
  for(const mesh of openShell.children)if(mesh.isMesh)deform.push(mesh)
- return (front,side,aft,interior)=>{
+ function pose(front,side,aft,interior){
   openShell.visible=front>0||aft>0||interior
   for(const mesh of hidden)mesh.visible=!openShell.visible
   for(const {joint,panel,s,rear,windows} of doors){
@@ -141,6 +142,7 @@ function makeDoors(frame,shape,m,kit,originals,id,deform){
    for(const mesh of windows)mesh.position.y=-.014*T.MathUtils.smoothstep(k,0,.217)
   }
  }
+ return {pose,openShell}
 }
 
 export function bodywork(body,id,m,kit){
@@ -165,7 +167,7 @@ export function bodywork(body,id,m,kit){
  const indicators=frame.children.filter(o=>o.userData.indicator).map(lights=>({side:lights.userData.indicator,lights}))
  const back=frame.getObjectByName('reverse lamps')
  back.visible=false
- let open,wasOpen=0,wasSide=0,wasRear=0,wasInside=false,prev=0,atBack=false
+ let open,cargo,wasOpen=0,wasSide=0,wasRear=0,wasInside=false,prev=0,atBack=false
  const original=new Map(),deform=[...originals]
  // Keep the open shell and the lenses on the same deformation curve as the
  // closed body. The undeformed geometry remains available after a repair.
@@ -197,13 +199,25 @@ export function bodywork(body,id,m,kit){
   back.visible=state.speed<-.4
   const k=state.opening||0
   const rear=teslaOpenings[id]?state.rearOpening??(state.doorSide?0:k):0
-  const interior=!!state.rearView
+  const hatch=teslaOpenings[id]?state.hatch||0:0
+  if(!hatch&&cargo)cargo(0,0)
+  const interior=!!state.rearView||hatch>0
   if(interior!==wasInside||k!==wasOpen||rear!==wasRear||(k||rear)&&wasSide!==(state.doorSide||0)){
    if(!open){
     dent(0,false)
     open=makeDoors(frame,shape,m,kit,originals,id,deform)
    }
-   wasSide=state.doorSide||0;open(k,wasSide,rear,interior);wasOpen=k;wasRear=rear;wasInside=interior
+   wasSide=state.doorSide||0;open.pose(k,wasSide,rear,interior);wasOpen=k;wasRear=rear;wasInside=interior
+  }
+  if(hatch){
+   if(!cargo){
+    dent(0,false)
+    // Split the parked body's active panels only once. A closed hatch uses
+    // the uncut road shell, with or without its four moving doors.
+    const candidates=[...originals,...open.openShell.children].filter(o=>o.visible&&o.isMesh)
+    cargo=rearStorage(frame,id,m,kit,candidates,cutMesh,deform)
+   }
+   cargo(hatch,state.cargoFloor||0)
   }
   dent(state.damage||0,!!state.hitRear)
  }

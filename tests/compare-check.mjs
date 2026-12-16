@@ -60,20 +60,34 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
    assert(await active(car),car)
    const pixels=await digest();assert.notEqual(pixels[0],pixels[1],car)
   }
-  const finishMotion=()=>p.evaluate(async()=>{
-   // The animation bounds dt on slow software renderers.
-   for(let i=0;i<14;i++)await new Promise(done=>requestAnimationFrame(done))
-  })
+  const finishMotion=()=>p.waitForSelector('#stage[aria-busy="false"]',{timeout:24000})
   await key('H');assert(await active('bay'))
   assert.equal(await button('bay').getAttribute('aria-label'),'机舱')
-  await p.waitForTimeout(760);await finishMotion()
+  await finishMotion()
   const openBay=await digest()
-  await key('H');await p.waitForTimeout(760);await finishMotion()
+  await key('H');await finishMotion()
   const closedBay=await digest()
   assert.equal(openBay[0],closedBay[0])
   assert.notEqual(openBay[1],closedBay[1])
+  assert(await button('trunk').isHidden())
   await key('6')
   assert.equal(await button('bay').getAttribute('aria-label'),'前备箱')
+  await key('U');await finishMotion()
+  assert(await active('trunk'))
+  const tail=await digest()
+  await key('F');await finishMotion()
+  assert(await active('board'))
+  const board=await digest()
+  assert.notEqual(board[1],tail[1],'lower bin should be visible')
+  await select('trunk');await finishMotion()
+  assert(!await active('board'))
+  assert.equal(await button('trunk').getAttribute('aria-expanded'),'false')
+  await select('trunk');await finishMotion()
+  assert.deepEqual(await digest(),tail,'return to raised hatch')
+  await key('5');await finishMotion()
+  assert(await active('trunk'))
+  assert.equal(await button('trunk').getAttribute('aria-expanded'),'true')
+  await key('6')
   await select('wheel');assert(await active('wheel'))
   await select('seats');assert(await active('door'))
   await p.waitForTimeout(700)
@@ -83,6 +97,7 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
   await p.waitForTimeout(650)
   for(const [width,height] of [[393,844],[320,568],[752,363],[934,620]]){
    await p.setViewportSize({width,height});await settle()
+   await select('trunk')
    const result=await p.evaluate(()=>{
     const current=document.querySelector('#cars [aria-pressed=true]').getBoundingClientRect()
     return [document.documentElement.scrollWidth,document.getElementById('stage').clientWidth,
@@ -93,6 +108,7 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
      })]
    })
    assert(result[0]<=width&&result[1]<=width&&result[2]&&result[3],width+'px '+result)
+   await select('whole');await finishMotion()
    if(width===393){
     const h=await handle.boundingBox(),cdp=await p.context().newCDPSession(p)
     const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({x,y,id}))})
@@ -115,6 +131,6 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
    }
   }
   assert.deepEqual(errors,[])
-  console.log(channel,'matched V1.3 / V2.0 render, 8 pairs, camera, touch divider, zoom, 4 sizes and PNG verified')
+  console.log(channel,'matched V1.3 / V2.0 render, 8 pairs, camera, compartments, touch divider, zoom, 4 sizes and PNG verified')
  }finally{await b.close()}
 }

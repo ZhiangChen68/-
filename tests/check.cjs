@@ -120,6 +120,7 @@ async function checkShowcase(p){
  await press('1')
  assert.equal(await button('bay').innerText(),'俯视')
  assert.equal(await button('lid').isHidden(),true)
+ for(const k of ['trunk','hatch','floor'])assert(await button(k).isHidden())
  await press('h')
  assert.equal(await on('lid'),'false')
  await press('7')
@@ -149,8 +150,44 @@ async function checkShowcase(p){
  assert.equal(await on('dash'),'true')
  await button('prev').click()
  assert.equal(await p.locator('.viewerIdentity strong').innerText(),'Model Y')
+ await button('trunk').click()
+ assert.equal(await on('hatch'),'true')
+ await press('f')
+ assert.equal(await on('floor'),'true')
+ await press('u')
+ assert.equal(await on('floor'),'false')
+ assert.equal(await on('hatch'),'false')
+ await press('5')
+ assert.equal(await on('trunk'),'true')
+ assert.equal(await on('hatch'),'true')
+ await button('floor').click()
+ assert.equal(await on('floor'),'true')
+ await press('7')
+ assert.equal(await on('rear'),'true')
+ assert(await button('hatch').isHidden())
+ await press('6')
+ for(const [width,height] of [[320,568],[370,725],[423,852],[660,320],[812,435]]){
+  await p.setViewportSize({width,height})
+  const controls=await p.evaluate(()=>{
+   const rect=s=>document.querySelector(s).getBoundingClientRect()
+   const toggles=rect('.viewerSwitches'),bar=rect('.viewerViews')
+   const everyButton=[...document.querySelectorAll('.showcaseTools button')].every(o=>{
+    if(!o.offsetWidth)return true
+    const r=o.getBoundingClientRect()
+    return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight
+   })
+   return [everyButton,toggles.right<=rect('.viewerScale').left,
+    toggles.top>=rect('.viewerHeader').bottom,toggles.bottom<=bar.top]
+  })
+  assert(controls.every(Boolean),'showroom controls at '+width+'×'+height+' '+controls)
+ }
+ await p.setViewportSize(initial)
+ await press('f')
+ assert.equal(await on('trunk'),'true')
+ assert.equal(await on('floor'),'true')
  await button('row').click()
  assert.equal(await on('row'),'true')
+ assert.equal(await on('floor'),'false')
  assert.equal(await button('lid').isHidden(),true)
  await press('p')
  assert.equal(await button('turn').innerText(),'向前')

@@ -79,8 +79,9 @@ export function doorTrim(s,shape,layout,panel,jamb,m,kit){
  function point(u,t,dx=0,dy=0,dz=0){
   let z=mix(...ends(sill+t*span),u)
   if(layout.rear)for(let i=0;i<3;i++)z=mix(...ends(mix(sill,height(z),t)),u)
-  const h=mix(sill,height(z),t)
-  return [s*(width(z,t)-dx),h+dy,z+dz]
+  const taper=layout.rear?clamp((t-.916)/.084)*clamp((z-.918)/.308):0
+  const h=mix(sill,height(z),t)-taper*(belt>1?.057:.049)
+  return [s*(width(z,t)-dx-.026*taper),h+dy,z+dz]
  }
  const seam=(g,mat,a,b,fn,r)=>rail(g,mat,steps(22,a,b,fn),r,22)
  const outer=steps(30,0,1,u=>[

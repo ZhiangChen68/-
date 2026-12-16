@@ -50,8 +50,7 @@ const roof3=[
  [.185,1.436,1.348,.651,.709],[.402,1.442,1.356,.638,.706],
  [.671,1.424,1.33,.628,.704],[.932,1.381,1.291,.605,.712],
  [1.215,1.306,1.219,.592,.715],[1.43,1.238,1.157,.585,.709],
- [1.551,1.197,1.116,.579,.706],[1.844,1.092,1.062,.564,.656],
- [2.033,1.029,1.003,.557,.641]
+ [1.551,1.197,1.116,.579,.706],[1.844,1.092,1.062,.564,.676]
 ]
 const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
 const mix=(a,b,k)=>a+(b-a)*k
@@ -75,8 +74,10 @@ export function tesla(body,m,kit,suv,finish){
  const silk=std(0x121418,.25,.22,{side:T.DoubleSide})
  const headliner=std(0x454449,.051,.873,{side:T.DoubleSide})
  const liner=led(0x080a0e,{side:T.DoubleSide})
+ liner.name='wheel arch liner'
  const mirrorGlass=std(0x8d9cac,.74,.073,{side:T.DoubleSide,envMapIntensity:.785})
  const seam=std(0x23242a,.21,.394,{side:T.DoubleSide})
+ seam.name='body shut lines'
  const profile=suv?juniper:highland,roof=suv?roofY:roof3
  const frontCut=suv?-2.096:-2.036,rearCut=suv?2.143:2.071
  const start=roof[0][0],end=roof.at(-1)[0]
@@ -439,7 +440,7 @@ export function tesla(body,m,kit,suv,finish){
  contact(body,false)
  const glows=suv?[bloom(shell,'#ff1426',0,1.045,2.309,2.23,.219)]:sides.map(s=>bloom(shell,'#ff1321',s*.646,.888,2.263,.79,.244))
  const high=led('#ff101a',{transparent:true,depthWrite:false})
- const brakeZ=suv?1.221:1.876,brakeY=sample(roof,brakeZ)[1]+.002
+ const brakeZ=suv?1.221:1.744,brakeY=sample(roof,brakeZ)[1]+.002
  const brakeLens=box(shell,high,0,brakeY,brakeZ,.427,.011,.026,.355)
  brakeLens.renderOrder=4;brakeLens.name='high stop light'
  const jet=bloom(shell,'#32dfff',0,.21,(suv?2.3985:2.36)+.055,2.318,.29)

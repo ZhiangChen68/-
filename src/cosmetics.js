@@ -75,7 +75,7 @@ function wing(frame,m,id,kit){
  const {box,strut,facet,bake}=kit
  const [height,depth]={
   gt:[.84,2.13],drift:[.882,2.05],trail:[1.94,1.79],electric:[1.015,2.1],
-  model3:[.949,2.18],modely:[1.08,2.15],porsche:[.956,2.04],ferrari:[.861,2.12]
+  model3:[1.035,2.16],modely:[1.222,2.21],porsche:[.956,2.04],ferrari:[.861,2.12]
  }[id]
  const groups=[]
  const black=kit.std('#191e26',.44,.205,{side:T.DoubleSide})
@@ -83,6 +83,7 @@ function wing(frame,m,id,kit){
   const part=new T.Group(),tall=i===2
   const w=tall?1.066:.872,y=height+(tall?.49:.108),z=depth+(tall?.158:.032)
   frame.add(part);groups.push(part)
+  part.userData.rearAccessory=true
   for(const s of [-1,1]){
    strut(part,black,[s*.534,height-.14,depth-.08],[s*.563,y,z],.033,.064)
    const pt=(x,h,d)=>[s*x,y+h,z+d]

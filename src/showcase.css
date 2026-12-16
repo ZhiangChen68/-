@@ -158,3 +158,22 @@
 @media (max-width:340px){
  .viewerViews button{padding:0 2px;font-size:10px}
 }
+
+/* Allow for the second luggage compartment in the two four-door cars. */
+@media (min-width:641px) and (max-height:640px){
+ .sixSwitches .viewerSwitches button{height:clamp(23px,calc(16dvh - 29px),52px)}
+}
+@media (min-width:641px) and (max-width:780px){
+ .viewerViews button{padding:0 8px}
+}
+@media (max-width:490px){
+ .sixSwitches .viewerSwitches button{width:clamp(30px,8.63vw,41px);min-width:0;flex-direction:column;height:39px;gap:1px}
+ .viewerViews button{padding:0 3px;font-size:11px}
+}
+@media (max-width:358px){
+ .viewerViews button{padding:0 1px;font-size:10px}
+}
+@media (max-width:329px){
+ .viewerHeader .viewerDrive{padding:0 6px}
+ .sixSwitches .viewerSwitches button{width:29px}
+}

@@ -4,6 +4,7 @@ import {makeVehicle as newCar} from '../src/vehicles.js'
 import {cars} from '../src/cars.js'
 import {modValues} from '../src/mods.js'
 import {lightStudio,polishedFloor,backdrop} from '../src/studio-stage.js'
+import {cargoMotion} from '../src/cargo-motion.js'
 import {downloadPNG} from '../src/download.js'
 
 const $=id=>document.getElementById(id)
@@ -20,7 +21,7 @@ const paths={
 const icon=name=>'<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.72" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[name]+'"/></svg>'
 const button=(k,title,label='',shape=k)=>'<button type="button" data-k="'+k+'" title="'+title+'" aria-label="'+title+'">'+
  (paths[shape]?icon(shape):'')+(label?'<span>'+label+'</span>':'')+'</button>'
-const views={whole:'整车',side:'侧面',front:'车头',rear:'车尾',wheel:'轮毂',bay:'俯视',seats:'内饰'}
+const views={whole:'整车',side:'侧面',front:'车头',rear:'车尾',wheel:'轮毂',bay:'俯视',trunk:'后备箱',seats:'内饰'}
 const order=['modely','model3','porsche','ferrari','gt','drift','electric','trail'].map(id=>cars.find(c=>c.id===id))
 const makeCode=(n)=>String(n).padStart(2,'0')
 const brand={model3:'TESLA',modely:'TESLA',ferrari:'FERRARI',porsche:'PORSCHE'}
@@ -32,7 +33,7 @@ if(!document.fullscreenEnabled)control('expand').hidden=true
 $('tools').innerHTML=button('door','打开或关闭车门 O')+button('light','开关车灯 L')+button('night','切换展厅灯光 N')+button('spin','自动旋转 R')
 $('scale').innerHTML=button('plus','放大')+'<output>100%</output>'+button('minus','缩小')+button('reset','重置视角 0')
 $('mode').innerHTML=button('before','只看 V1.3','V1.3')+button('compare','拖动分屏对比','对比')+button('after','只看 V2.0','V2.0')
-$('views').innerHTML=Object.entries(views).map(([k,label])=>button(k,label,label)).join('')
+$('views').innerHTML=Object.entries(views).map(([k,label])=>button(k,label,label)).join('')+button('board','掀起或放下后备箱地板 F','地板')
 handle.querySelector('i').innerHTML=icon('slide')
 $('cars').innerHTML=order.map(car=>'<button type="button" data-k="'+car.id+'" aria-label="'+car.name+'"><canvas width="252" height="118"></canvas>'+
  '<span><small>'+(car.brand||car.label)+'</small><strong>'+car.code+'</strong></span><b>'+(cars.indexOf(car)+1)+'</b></button>').join('')
@@ -57,6 +58,8 @@ function start(){
  const registry=[new Map(),new Map()]
  let selected=order[0],yaw=0,tilt=0,zoom=1,reference=3,panScale=1
  let view='whole',mode='compare',split=50,night=false,light=true,open=false,opening=0,spin=false
+ const luggage=cargoMotion(),target=new T.Vector3()
+ const hasRear=()=>selected.id==='model3'||selected.id==='modely'
  let raised=false,lift=0
  const canLift=()=>selected.hasFrunk||selected.id==='ferrari'
  let dirty=false,scheduled=false,lastTime=performance.now(),saving=false
@@ -78,9 +81,15 @@ function start(){
   control('bay').querySelector('span').textContent=name
   control('bay').title=name+(canLift()?' · 再点一次开合 V2.0 盖板 H':'')
   control('bay').setAttribute('aria-label',name)
+  control('trunk').hidden=!hasRear()
+  control('trunk').title='后备箱 · 再点一次开合 V2.0 尾门 U'
+  control('trunk').setAttribute('aria-expanded',String(luggage.open))
+  control('board').hidden=view!=='trunk'
+  pressed('board',luggage.raised)
   stage.classList.toggle('night',night)
   $('hint').textContent=matchMedia('(pointer:coarse),(max-width:655px)').matches?'拖动中线对比　·　单指环绕　·　双指缩放和平移':mouseHint
   if(canLift()&&view==='bay')$('hint').textContent='仅 V2.0 支持开合　·　再点一次「'+name+'」或按 H'
+  if(view==='trunk')$('hint').textContent='V2.0　·　U 开合尾门　·　F 掀起地板'
   handle.hidden=mode!=='compare'
   const value=mode==='compare'?split:mode==='after'?0:100
   handle.setAttribute('aria-valuenow',String(Math.round(value)))
@@ -89,6 +98,8 @@ function start(){
  }
  function setView(k){
   const {id,height:h}=selected
+  if(k==='trunk'&&!hasRear())k='rear'
+  luggage.set(k==='trunk')
   raised=k==='bay'&&canLift()
   view=k;zoom=1;spin=false;yaw=-.816;tilt=.145;focus.set(0,h*.475,0)
   if(k==='front'){yaw=0;tilt=.07}
@@ -99,6 +110,9 @@ function start(){
    if(id==='ferrari'){yaw=-2.965;tilt=1.025;focus.set(0,.936,1.223)}
    else if(selected.hasFrunk){yaw=-.314;tilt=.754;focus.set(0,h*.621,-1.66)}
    else {yaw=-pi/2;tilt=1.39;focus.set(0,h*.48,0)}
+  }
+  if(k==='trunk'){
+   open=false;yaw=-2.856;tilt=.163;focus.set(0,h*.651,1.772)
   }
   if(k==='wheel'){
    yaw=-1.378;tilt=.097;open=false
@@ -115,7 +129,7 @@ function start(){
  }
  function select(car){
   if(!car)return
-  selected=car;lift=0
+  selected=car;lift=0;luggage.reset()
   $('brand').textContent=brand[car.id]||'PUJIANG'
   $('name').textContent=car.code
   $('count').textContent=makeCode(order.indexOf(car)+1)+' / '+makeCode(order.length)
@@ -130,7 +144,8 @@ function start(){
  }
  function present(vehicle,isThumb=false){
   const {v,spec}=vehicle
-  v.animate({car:spec,lift:isThumb?0:lift,opening:isThumb?0:opening,light:isThumb||light?'low':'off',
+  v.animate({car:spec,hatch:isThumb?0:luggage.hatch,cargoFloor:isThumb?0:luggage.board,
+   lift:isThumb?0:lift,opening:isThumb?0:opening,light:isThumb||light?'low':'off',
    speed:0,steer:0,brake:false,time:0,boost:false,dt:0,occupied:false})
   studio.add(v.body)
   try{
@@ -149,18 +164,22 @@ function start(){
   const top=pad('top'),bottom=pad('bottom'),free=Math.max(h*.36,h-top-bottom)
   const hh=Math.max(0,selected.height-1.44)
   const head=view==='front'||view==='rear',medium=w<685
-  const detail=view==='bay'&&canLift()
-  const spanX=detail?(medium?2.134:3.162):view==='wheel'?(medium?1.54:2.108):view==='seats'?(medium?2.46:3.37):
+  const detail=view==='bay'&&canLift(),cargo=view==='trunk'
+  const spanX=cargo?(medium?2.73:3.654):detail?(medium?2.134:3.162):view==='wheel'?(medium?1.54:2.108):view==='seats'?(medium?2.46:3.37):
    head?(medium?3.17:3.77)+opening*1.55:(medium?5.65:6.23)+opening*.65
-  const spanY=detail?2.122:view==='wheel'?1.039+hh*.498:view==='seats'?1.435+hh*.82:
+  const spanY=cargo?(selected.id==='modely'?2.59:2.24):detail?2.122:view==='wheel'?1.039+hh*.498:view==='seats'?1.435+hh*.82:
    head?2.017+hh*1.38:2.331+hh*1.414
   reference=Math.max(spanX*h/w,spanY*h/free)
-  const span=reference/zoom,d=span/(2*Math.tan(cam.fov*pi/360))
-  const radius=Math.cos(tilt)*d
+  const tray=cargo?T.MathUtils.smoothstep(luggage.board,0,1):0
+  const span=reference/zoom*(1-.476*tray),d=span/(2*Math.tan(cam.fov*pi/360))
+  const pitch=Math.min(1.493,tilt+tray*.592),radius=Math.cos(pitch)*d
+  target.copy(focus)
+  target.y+=luggage.hatch*.147-tray*(selected.id==='modely'?.544:.428)
+  target.z+=.151*tray
   panScale=span/h
-  cam.position.set(radius*Math.sin(yaw),Math.sin(tilt)*d,-radius*Math.cos(yaw)).add(focus)
+  cam.position.set(radius*Math.sin(yaw),Math.sin(pitch)*d,-radius*Math.cos(yaw)).add(target)
   cam.position.y=Math.max(.102,cam.position.y)
-  cam.lookAt(focus);cam.far=d+12;cam.setViewOffset(w,h,0,(bottom-top)/2,w,h)
+  cam.lookAt(target);cam.far=d+12;cam.setViewOffset(w,h,0,(bottom-top)/2,w,h)
   cam.updateProjectionMatrix()
   const ratio=Math.min(2.14,2560/w,1710/h),pw=Math.round(w*ratio),ph=Math.round(h*ratio)
   size(pw,ph);illuminate(night)
@@ -173,6 +192,7 @@ function start(){
   }
  }
  function schedule(){
+  stage.setAttribute('aria-busy','true')
   dirty=true
   if(!scheduled){scheduled=true;requestAnimationFrame(frame)}
  }
@@ -181,10 +201,12 @@ function start(){
   const dt=clamp((now-lastTime)*.001,.004,.071);lastTime=now
   if(opening!==+open)opening=open?Math.min(1,opening+dt*3):Math.max(0,opening-dt*3)
   if(lift!==+raised)lift=raised?Math.min(1,lift+dt*1.644):Math.max(0,lift-dt*1.644)
+  luggage.step(dt)
   if(spin)yaw+=dt*.285
   if(dirty)render()
   dirty=false
-  if(spin||opening!==+open||lift!==+raised)schedule()
+  if(spin||opening!==+open||lift!==+raised||luggage.moving)schedule()
+  else stage.setAttribute('aria-busy','false')
  }
  function thumb(car){
   const c=control(car.id).querySelector('canvas'),rise=Math.max(0,car.height-1.51)
@@ -266,11 +288,18 @@ function start(){
    if(view!=='bay')return setView('bay')
    raised=!raised;update();schedule();return
   }
+  if(k==='board'||k==='trunk'){
+   if(!hasRear())return
+   if(view!=='trunk')setView('trunk')
+   else if(k==='trunk')luggage.set(!luggage.open)
+   if(k==='board')luggage.toggleBoard()
+   update();schedule();return
+  }
   if(k in views)return setView(k)
   const car=order.find(a=>a.id===k)
   if(car)return select(car)
   if(['before','compare','after'].includes(k)){mode=k;if(k==='compare')moveSplit(50)}
-  if(k==='spin'){spin=!spin;if(spin)view=''}
+  if(k==='spin'){spin=!spin;if(spin&&view!=='trunk')view=''}
   if(k==='night')night=!night
   if(k==='door')open=!open
   if(k==='light')light=!light
@@ -320,7 +349,7 @@ function start(){
    pan(-dx*panScale,dy*panScale)
    if(next.d&&gesture.d)magnify(next.d/gesture.d)
   }else{
-   yaw+=dx*.008;tilt=clamp(tilt+dy*.005,-.063,1.431);view='';update()
+   yaw+=dx*.008;tilt=clamp(tilt+dy*.005,-.063,1.431);if(view!=='trunk')view='';update()
   }
   gesture=next;schedule()
  }
@@ -335,7 +364,7 @@ function start(){
   if(k==='ArrowLeft'||k==='ArrowRight'){
    e.preventDefault();select(order[(order.indexOf(selected)+(k==='ArrowLeft'?7:1))%8]);return
   }
-  const action={KeyO:'door',KeyH:'lid',KeyN:'night',KeyL:'light',KeyR:'spin',Digit0:'reset',Home:'reset',KeyB:'compare',
+  const action={KeyO:'door',KeyH:'lid',KeyU:'trunk',KeyF:'board',KeyN:'night',KeyL:'light',KeyR:'spin',Digit0:'reset',Home:'reset',KeyB:'compare',
    BracketLeft:'before',BracketRight:'after',Equal:'plus',Minus:'minus',NumpadAdd:'plus',NumpadSubtract:'minus',F2:'picture'}[k]
   if(action){e.preventDefault();act(action)}
  })
