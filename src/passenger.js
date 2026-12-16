@@ -1,7 +1,9 @@
 import * as T from 'three'
 import {interiorMirror} from './door-mirror.js'
 import {shiftLevel,shiftColor} from './cars.js'
-import {teslaDisplay} from './tesla-display.js'
+import {onboardDisplays} from './onboard-displays.js'
+import {seatControls} from './seat-controls.js'
+import {dashPad,mirrorBase} from './cabin-shell.js'
 import {secondRow} from './tesla-seats.js'
 import {horse,crest,teslaLetters} from './insignia.js'
 const pi=Math.PI,tau=2*pi
@@ -255,7 +257,7 @@ export function cabinDetail(body,m,kit,id){
  }
  // Sweep the fascia back towards the doors and blend its crown around
  // the instrument binnacle. The air outlets sit below the leading edge.
- const dy=height-.042,dz=tesla?-.476:-.369
+ const dy=height-(gt?.078:f8?.081:ev?.057:.066),dz=tesla?-.476:gt?-.334:f8?-.343:suv?-.453:-.369
  const panelWidth=f8?.776:gt?.755:.788
  const rearAt=x=>dashZ+.214-.056*(x/panelWidth)**2
  const crown=x=>!ev?.087*Math.exp(-(((x-dx)/.205)**4)):0
@@ -270,6 +272,7 @@ export function cabinDetail(body,m,kit,id){
    [x,high-.219,d-.011],[x,high-.292,d-.115],[x,high-.313,d-.272],[x,high-.162,d-.496+wheelWell]]
  })
  inset(main,satin,dash)
+ dashPad(body.children[0],id,main,kit,dash,satin,shadow,stitch)
  loft(main,leather,dash.map(row=>row.slice(9,13).map(([x,y,d])=>[x,y,d+.002])))
  rail(main,stitch,dash.map(row=>row[6]),.0028,58)
  rail(main,m.metal,dash.map(a=>a[9]),.006,58)
@@ -293,77 +296,15 @@ export function cabinDetail(body,m,kit,id){
   box(main,m.metal,x,floor+.105,-.621,w,.093,.013,-.604)
   for(const i of [-1,0,1])box(main,shadow,x+i*.012,floor+.109,-.611,.006,.071,.005,-.604)
  }
- const lcd=kit.led(0x9ccfe9,ds)
  const clock=kit.led(f8?0xffbd36:0xe9e6db,ds)
- let needle,consoleDisplay
- if(ev||gt){
-  const w=ev?.385:.312,h=ev?.222:.133
-  const cy=height-(ev?.047:.109),cz=rearAt(0)+(ev?.046:.021)
-  const center=new T.Group()
-  center.position.set(0,cy,cz);center.rotation.x=-.193
-  box(center,satin,0,0,0,w+.017,h+.017,.025)
-  box(center,shadow,0,0,.014,w,h,.006)
-  if(tesla){
-   const map=kit.texture(606,352,()=>{})
-   const c=map.image.getContext('2d')
-   const panel=kit.mesh(center,new T.PlaneGeometry(w,h),kit.led('#ffffff',{map,alphaTest:.2}),0,0,.018)
-   panel.name='vehicle display'
-   let previous
-   consoleDisplay=state=>{
-    if(!state.car)return
-    const paint=state.car.paint||state.car.tint||'#ffffff',mode=state.rearView?(state.studioNight?'night':'day'):'street'
-    const key=paint+mode
-    if(previous===key)return
-    previous=key
-    c.clearRect(0,0,606,352)
-    teslaDisplay(c,{car:state.car,charge:1,opening:0,gear:'P',steer:0},0,mode!=='day')
-    map.needsUpdate=true
-   }
-  }else{
-   // Schematic waterfront and streets on the centre screen.
-   const pt=(a,b)=>[a*w,b*h,.019]
-   const sea=steps(13,-.5,.5,t=>{
-    const u=.204+.093*Math.sin(t*7+.141)
-    return [pt(u,t),pt(u+.048,t)]
-   })
-   loft(center,lcd,sea)
-   for(let j=-2;j<=2;j++)rail(center,m.metal,[pt(-.083,.134*j),pt(.258,.146*j+.076),pt(.496,.163*j+.141)],.0018,6)
-   for(let j=0;j<5;j++)rail(center,m.metal,[pt(-.044+.103*j,-.447),pt(.091+.098*j,.466)],.0014,5)
-   for(const g of sides)rail(center,lcd,[pt(-.306+.112*g,-.293),pt(-.306+.06*g,.159)],.001,4)
-   box(center,m.metal,-.307*w,.004,.019,.024,.047,.005)
-   for(let j=0;j<8;j++)box(center,lcd,w*(j-3.5)*.117,-.435*h,.02,.008,.004,.002)
-  }
-  main.add(center)
-  for(const child of [...center.children])main.attach(child)
-  main.remove(center)
- }
- if(!ev){
-  const gauges=gt?[-.169,-.094,0,.094,.169]:f8?[-.118,0,.118]:[-.089,.089]
-  const faceZ=rearAt(dx)+.024
-  for(const v of gauges){
-   const x=dx+v,cy=height-.032,r=v===0?.066:gt?.039:.058
-   cyl(main,shadow,x,cy,faceZ-.02,r,r,.042,half)
-   hoop(main,m.metal,x,cy,faceZ+.005,r,.004)
-   if(v===0&&f8)cyl(main,clock,x,cy,faceZ+.003,r*.97,r,.003,half)
-   for(let j=0;j<17;j++){
-    const a=j*pi*1.53/16-pi*.263
-    box(main,f8&&!v?shadow:j>13?red:clock,x+r*.835*Math.cos(a),cy+r*.835*Math.sin(a),faceZ+.005,.012,.0021,.002,0,0,a)
-   }
-   if(!needle&&(v===0||!gt&&!f8)){
-    needle=new T.Group()
-    needle.position.set(x,cy,faceZ+.008)
-    box(needle,red,0,r*.367,0,.003,r*.872,.003)
-    cyl(needle,satin,0,0,0,.009,.009,.009,half)
-    bake(needle);main.add(needle)
-   }else box(main,lcd,x,cy,faceZ+.006,.021,.004,.002)
-  }
- }
+ const instruments=onboardDisplays(main,m,kit,id,dx,height,rearAt,satin,shadow,red)
  // Everything rotating with the driver's hands is underneath a single
  // column pivot. The bevels and perforated grip stay centred while turning.
- strut(main,satin,[dx,dy-.069,dashZ+.081],[dx,dy,dz],.055,.036)
- const wheel=new T.Group();main.add(wheel)
- wheel.name='steering wheel'
- wheel.position.set(dx,dy,dz);wheel.rotation.x=-.249
+ strut(main,satin,[dx,dy-.079,dashZ+.081],[dx,dy,dz],.041,.032)
+ const column=new T.Group(),wheel=new T.Group()
+ main.add(column);column.add(wheel)
+ column.name='steering wheel'
+ column.position.set(dx,dy,dz);column.rotation.x=-.249
  const rim=t=>{
   const a=Math.cos(t),b=Math.sin(t),p=f8?.84:1
   const y=f8?Math.max(-.139,.173*curve(b,p)):.173*b
@@ -443,11 +384,12 @@ export function cabinDetail(body,m,kit,id){
   kit.mesh(wheel,revStrip,kit.led(0xffffff,{vertexColors:true})).name='shift lights'
  }
  // Mirror stalk and a separate silvered insert under the windscreen header.
- const mirrorZ=ev?-.541:f8||id==='gt'?-.241:-.356,headerZ=mirrorZ-.052
+ const mirrorZ=ev?-.541:suv?-.564:f8||id==='gt'?-.326:-.381,headerZ=mirrorZ-.052
  const pane=body.children[0].children.filter(o=>o.material?.name==='glazing')
  const ray=new T.Raycaster(new T.Vector3(.013,2.65,headerZ),new T.Vector3(0,-1,0))
  const mountY=(ray.intersectObjects(pane,false)[0]?.point.y??height+.333)-.032
  const mirrorY=mountY-(suv?.109:.074)
+ mirrorBase(main,pane,kit,id,headerZ,mountY,satin,shadow)
  // A stepped rubber foot seals the stalk against the curved screen.
  pod(main,satin,0,mountY+.017,headerZ,.041,.024,.024)
  loft(main,shadow,steps(20,-1,1,t=>{
@@ -457,14 +399,16 @@ export function cabinDetail(body,m,kit,id){
    [x,mountY+.016*k,headerZ+.024*k],[x,mountY+.011*k,headerZ-.019*k]]
  }))
  strut(main,satin,[0,mountY,headerZ],[0,mirrorY,mirrorZ],.016,.012)
- main.userData.seat={x:dx,y:base+.135,z:z-.032,wheelY:dy,wheelZ:dz,scale:sport?.819:.923}
- const sight={model3:.014,modely:-.011,gt:.019,ferrari:.023,porsche:.016,drift:-.024,trail:-.03,electric:.006}
+ main.userData.seat={x:dx,y:base+.135,z:z-.032,wheelY:dy,wheelZ:dz,scale:sport?.819:.923,eye:suv?-.076:sport?.018:-.014,map:ev||gt,pitch:suv?-.414:-.266}
+ const sight={model3:.014,modely:-.011,gt:.019,ferrari:.088,porsche:.016,drift:-.024,trail:.06,electric:.006}
  interiorMirror(main,m,kit,new T.Vector3(0,mirrorY,mirrorZ+.018),main.userData.seat,sight[id])
- let last
+ let last,controls
  main.userData.update=state=>{
-  consoleDisplay?.(state)
+  wheel.visible=!state.seated
+  if(state.seated&&!controls)controls=seatControls(main,column,id,main.userData.seat,kit,m)
+  controls?.(state)
+  instruments(state)
   if(revStrip)revStrip.setDrawRange(0,30*shiftLevel(state))
-  if(needle)needle.rotation.z=2.18-4.45*Math.min(1,Math.max(0,state.rpm||0)/(state.car?.redline||9600))
   const tint=state.car?.mods?.trim||0
   if(last===tint)return
   last=tint

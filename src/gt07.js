@@ -276,6 +276,10 @@ export function coupe(body,m,kit) {
     greenhouse(frame,kit,s,windows,m,z=>cabin(z,s),-1.021,1.923,3,
       [-.808,-.808,-.808,-.808,-.808],[.43,.451,.493,.531,.531])
     rail(frame,paint,steps(29,-.896,1.768,z=>cabin(z,s)[3]),.037,36);
+    rail(frame,m.rubber,steps(26,-.858,.7,z=>{
+      const [x,y]=cabin(z,s)[3]
+      return [x-.019*s,y-.021,z]
+    }),.034,33)
     // The upper screen rubber and the windscreen posts stay in the frame.
     rail(frame,trim,cabin(-.808,s).slice(3,7),.023,11);
     loft(frame,paint,steps(17,.57,1.913,z=>{

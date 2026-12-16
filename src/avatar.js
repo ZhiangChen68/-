@@ -148,13 +148,16 @@ export function makeAvatar(accent=0x13d3bd){
   }
  }
  function clampedDistance(d){return Math.min(.8699,Math.max(.11,d))}
- function seated({x,y,z,wheelY,wheelZ,scale},steer=0){
+ function seated({x,y,z,wheelY,wheelZ,scale},steer=0,inside=false){
+  head.visible=!inside
+  chest.scale.y=inside?.938:1
+  for(const a of arms)a.upper.visible=!inside
   root.position.set(x,y,z);root.scale.setScalar(scale)
   shade.visible=false;chest.rotation.set(.163,-steer*.034,-steer*.024)
   head.rotation.set(-.157,-steer*.224,0)
   for(let i=0;i<2;i++){
    const s=i?1:-1,arm=arms[i],leg=legs[i]
-   leg.upper.rotation.x=1.65
+   leg.upper.rotation.x=y>.8?1.474:1.628
    leg.knee.rotation.x=-.94;leg.knee.scale.y=.65
    leg.shoe.rotation.x=-.75
    // Planar two-link reach from shoulder to wheel grip. Height is measured

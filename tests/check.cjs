@@ -326,12 +326,48 @@ async function smoke(channel){
   await wait(()=>!document.getElementById('hud').classList.contains('gt'))
   assert.equal(await p.locator('#dial').isVisible(),true)
   await press('r')
+  // The camera inside the exterior model shares its steering wheel, moving
+  // windows, real mirrors and maps. Traversing overlays must restore it.
+  await press('9')
+  const onboard=()=>p.locator('#hud.gt.onboard #seatReadout').waitFor({state:'visible'})
+  await onboard()
+  assert.equal(await p.locator('#seatView').innerText().then(x=>x.includes('仪表视角')),true)
+  for(const n of [6,5,7,8,3,2,4,1]){
+   await switchCar(n)
+   await onboard()
+   await p.waitForFunction(id=>document.getElementById('hud').classList.contains('dashboardMap')===[4,5,6,7].includes(id),n)
+  }
+  await p.mouse.move(490,288);await p.mouse.down();await p.mouse.move(710,360);await p.mouse.up()
+  await p.mouse.wheel(0,-160);await p.mouse.dblclick(535,344)
+  await press('o');await panelText('车门');await press('o')
+  await press('F2');await p.locator('#photo').waitFor({state:'visible'})
+  await press('Escape');await onboard()
+  await press('b');await press('6');await press('Enter');await onboard();await cockpit(true)
+  await p.keyboard.down('w')
+  // A decelerating EV can be back at rest within a quarter of a second.
+  // Sample gear under power, then verify the return to neutral at rest.
+  try{
+   await wait(()=>Number(document.querySelector('#seatReadout strong').textContent)>4)
+   await p.keyboard.down('d')
+   await wait(()=>Number(document.querySelector('#seatReadout strong').textContent)>12)
+   assert.equal(await p.locator('#seatReadout b').innerText(),'D')
+  }finally{await p.keyboard.up('d');await p.keyboard.up('w')}
+  await wait(()=>document.querySelector('#seatReadout strong').innerText==='0'&&document.querySelector('#seatReadout b').innerText==='N')
+  await hit('seat');await wait(()=>!document.querySelector('#hud.onboard'))
+  await cockpit(true)
+  await press('Numpad9');await onboard()
+  await press('c');await wait(()=>!document.querySelector('#hud.gt'))
+  await press('Escape');await hit('home');await switchCar(1)
+  await wait(()=>!document.getElementById('hud').hidden)
+  console.log(channel,'passed model cockpit, seat readouts, workshop, camera and 8 vehicle swaps')
   await checkHorn(p,cars)
   console.log(channel,'passed eight dual-tone horns, mute, release, camera, pause and swap')
   for(let i=0;i<4;i++){
     await press('m');await hit('pad'+i);await press('e')
     await wait(()=>document.querySelector('#keys').innerText.includes('飞行'))
     assert.equal(await p.locator('#horn').isVisible(),false)
+    await press('9')
+    assert.equal(await p.locator('#hud.onboard').count(),0,'seat mode in aircraft')
     await press('e');await wait(()=>document.querySelector('#keys').innerText.includes('手刹'))
   }
   await press('c')

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>浦江飞驰 · 上海自由生活 2.0 β22</title>
+<title>浦江飞驰 · 上海自由生活 2.0 β23</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -44,10 +44,12 @@
   <div id="notice" role="status"></div>
   <div id="radarBox"><div id="location"></div><canvas id="radar" width="440" height="440"></canvas></div>
   <div id="dial"><canvas width="600" height="544" id="meter"></canvas></div>
+  <div id="seatReadout"><strong>0</strong><small>km/h</small><b>P</b><span></span></div>
   <div id="help">
    <div id="call"></div>
    <div class="controls">
     <div id="keys"></div>
+    <button id="seatView" data-action="seat" aria-keyshortcuts="9" title="切换驾驶舱，坐进车内后可拖动环顾、滚轮变焦、双击回正"><kbd>9</kbd><span>坐进车内</span><span>仪表视角</span></button>
     <button id="horn" aria-label="鸣笛" aria-keyshortcuts="J" aria-pressed="false" title="按住 J 或鼠标长按鸣笛，松开停止"><kbd>J</kbd>鸣笛</button>
    </div>
   </div>

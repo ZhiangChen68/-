@@ -11,6 +11,27 @@ export function canvasLayer(parent,w,h,x,y,z,scale=1){
  mesh.position.set(x+w/2,-y-h/2,z);parent.add(mesh)
  return {mesh,c,texture}
 }
+// A single switch legend atlas can touch several different relief depths.
+// Clip it into horizontal and vertical bands so a close, oblique view has
+// the same parallax as its backing buttons, with just one transparent draw.
+export function conformLabels(mesh,rects){
+ const {width:w,height:h}=mesh.geometry.parameters
+ const pos=[],uv=[],index=[]
+ for(const [x1,y1,x2,y2,z] of rects){
+  const i=pos.length/3
+  for(const y of [y2,y1])for(const x of [x1,x2]){
+   pos.push(x-mesh.position.x,-y-mesh.position.y,z-mesh.position.z)
+   uv.push(.5+(x-mesh.position.x)/w,.5-(y+mesh.position.y)/h)
+  }
+  index.push(i,i+1,i+2,i+2,i+1,i+3)
+ }
+ mesh.geometry.dispose()
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.setIndex(index);mesh.geometry=g
+}
+
 export function gradient(c,x,y,u,v,...colors){
  const g=c.createLinearGradient(x,y,u,v)
  colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col))

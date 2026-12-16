@@ -161,6 +161,13 @@ export function porsche(body,m,kit){
     [blend(path[6][0],path[9][0]+.053*s,u)+.008*s,blend(path[6][1],path[9][1]-.038,u),blend(path[6][2],path[9][2],u)]]
   })
   loft(frame,paint,jamb,s<0)
+  const fabric=steps(48,-.987,.626,z=>{
+   const r=canopy(z)
+   return [r[3],...r.slice(3,7).map(([x,y,t],i)=>[x-s*(.008+.003*i),y-.013-.008*Math.sin(i*.864),t]),r[6]]
+  })
+  loft(frame,m.rubber,fabric,s>0)
+  rail(trim,fabric.map(r=>r[1]),.005,46)
+  loft(frame,m.rubber,steps(29,-.216,.616,z=>canopy(z).slice(0,5).map(([x,y,d])=>[x,y-.014,d])),s>0)
   rail(trim,jamb.map(a=>a[0]),.007,58)
   rail(trim,jamb.slice(3,54).map(a=>a[4]),.014,56)
   rail(trim,steps(27,.478,1.224,z=>canopy(z)[9]),.016,27)

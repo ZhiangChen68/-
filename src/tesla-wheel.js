@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {conformLabels} from './cabin-tools.js'
 import {teslaLetters} from './insignia.js'
 
 // A continuous leather rim, two touch pads and a bowed airbag. The material id
@@ -16,6 +17,7 @@ void main(){
 `
 const fragmentShader=`
 uniform float cabinNight;
+uniform bool inCar;
 uniform vec3 interiorGlow;
 varying vec3 P,N;
 varying float id;
@@ -88,6 +90,7 @@ void main(){
  }
  c*=mix(vec3(1.),vec3(.62,.72,.88),cabinNight);
  c+=sqrt(interiorGlow)*(.11*max(0.,n.y)+.064*abs(n.x));
+ if(inCar)c=c*vec3(.772,.906,1.031)+vec3(.019,.025,.034);
  gl_FragColor=vec4(max(c,0.),1.);
 }
 `
@@ -239,6 +242,7 @@ export function makeTeslaWheel(uniforms,stalk=false){
  map.colorSpace=T.SRGBColorSpace
  const symbols=new T.Mesh(new T.PlaneGeometry(512,192),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}))
  symbols.position.z=76
+ conformLabels(symbols,[[-256,-96,-122,96,37],[-122,-96,122,96,75],[122,-96,256,96,37]])
  root.add(symbols)
  return root
 }

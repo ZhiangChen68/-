@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {makeGTWheel} from './gt-wheel.js'
-import {canvasLayer,gradient,fill,stroke,panel,disc,radial,label} from './cabin-tools.js'
+import {canvasLayer,conformLabels,gradient,fill,stroke,panel,disc,radial,label} from './cabin-tools.js'
 
 import {shiftLevel,shiftColor} from './cars.js'
 import {horse,crest} from './insignia.js'
@@ -59,8 +59,18 @@ function switchFaces(root,f8){
   disc(c,213,108,33,radial(c,208,98,36,'#534747','#1e1b1c','#070608'))
   label(c,'DRIVE',213,100,11,white);label(c,'MODE',213,113,11,white)
   panel(c,212,77,3,6,1,'#ffd649')
-  label(c,'GT3',-230,106,19,dim,'italic 900')
+  label(c,'GT3',-213,108,17,dim,'italic 900')
  }
+ const bands=[[-134,-124,134,164,f8?88:94]]
+ for(const s of [-1,1]){
+  const face=(x1,y1,x2,y2,z)=>bands.push([s<0?-x2:x1,y1,s<0?-x1:x2,y2,z])
+  if(f8)face(134,-124,324,164,63)
+  else{
+   face(134,-124,324,58,55)
+   face(134,58,324,164,32)
+  }
+ }
+ conformLabels(face.mesh,bands)
  return face.mesh.material
 }
 function threeSpoke(b){
@@ -79,6 +89,7 @@ function threeSpoke(b){
   raised(polygon([[88,104],[288,81],[293,66],[114,77]]),ANODIZED,37,7,2,s)
   raised(polygon([[114,-43],[301,-18],[294,-27],[136,-59]]),ANODIZED,20,8,2,s)
   raised(polygon([[75,-60],[100,-65],[57,-383],[23,-370]]),BRASS,-6,25,6,s)
+  raised(polygon([[172,-17],[247,-14],[251,-107],[181,-108]]),RUBBER,-15,23,7,s)
   disc(VOID,s*213,-108,9,42,35)
   ring(BRASS,s*213,-108,26,39,3)
  }

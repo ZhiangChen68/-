@@ -290,6 +290,13 @@ export function ferrari(body,m,kit){
     [mix(row[4][0],row[7][0],run)+s*(.012+.04*run),lip-.012*run,row[4][2]]]
   })
   surface(paint,pillar)
+  // Soft lining under both roof rails continues below the painted A posts.
+  surface(m.rubber,steps(40,-1.041,.691,z=>{
+   const a=cabin(z)[3],b=cabin(z)[4]
+   const edge=(t,w,h)=>[mix(a[0],b[0],t)-s*w,mix(a[1],b[1],t)-h,mix(a[2],b[2],t)]
+   return [edge(-.016,.006,.008),edge(0,.008,.019),edge(.244,.014,.027),edge(.928,.016,.025),edge(1,.003,.009)]
+  }))
+  surface(m.rubber,steps(22,-.216,.486,z=>cabin(z).slice(0,4).map(([x,y,d])=>[x,y-.014,d])))
   line(paint,pillar.map(row=>row[0]),.015)
   line(ink,pillar.slice(4,49).map(row=>row[2]),.01)
   line(ink,cabin(-.211).slice(0,5),.008)

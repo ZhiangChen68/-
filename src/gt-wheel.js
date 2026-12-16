@@ -19,6 +19,7 @@ void main() {
 }`
 const fragmentShader=`
 uniform float cabinNight;
+uniform bool inCar;
 uniform vec3 interiorGlow, threadColor;
 varying float f;
 varying vec3 n, p;
@@ -132,6 +133,7 @@ void main(){
   c*=mix(vec3(1.),vec3(.64,.71,.89),cabinNight);
   c+=sqrt(interiorGlow)*(.095*pow(abs(N.x),2.)+.045*max(0.,-N.y));
  }
+ if(inCar)c=c*vec3(.772,.906,1.031)+vec3(.019,.025,.034);
  gl_FragColor=vec4(max(c,0.),1.);
 }`
 

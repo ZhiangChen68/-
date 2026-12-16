@@ -222,7 +222,7 @@ export function interiorMirror(parent,m,kit,position,seat,sight){
  const mount=new T.Group()
  mount.name='rearview mirror'
  mount.position.copy(position)
- const towardEye=new V(seat.x,seat.y+.717*seat.scale,seat.z-.041*seat.scale).sub(position).normalize()
+ const towardEye=new V(seat.x,seat.y+.717*seat.scale+seat.eye,seat.z+.022*seat.scale).sub(position).normalize()
  const axis=towardEye.add(new V(0,sight,1)).normalize()
  mount.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(axis,new V(),new V(0,1,0)))
  parent.add(mount)

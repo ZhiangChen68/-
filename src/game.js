@@ -68,7 +68,7 @@ function init(){
   }
  }
  let quality=[0,1,2].includes(saved?.quality)?saved.quality:1
- let sound=false,first=false,savedSound=!!saved?.sound
+ let sound=false,first=false,immersive=false,seatZoom=0,savedSound=!!saved?.sound
  const climate=makeClimate(saved?.climate),env=climate.env
  function save(){
   try{localStorage.setItem(storage,JSON.stringify({quality,sound:sound||savedSound,best:records,racing,mods,freeHome:property.free,car:freeCar.id,life:profile,climate:climate.data,driving:driving.data}));return true}
@@ -172,6 +172,8 @@ function init(){
  }
  function setPlayer(v,intro=false){
   const foot=v.kind==='foot'
+  if(v.kind!=='car'||!first)immersive=false
+  seatZoom=0
   if(navigator.active&&(m||v.indoor||p.indoor||dist(p,v)>45))navigator.clear(p)
   if(p.indoor&&!v.indoor)collection.leave(vehicles.car.body)
   el('hud').classList.toggle('indoor',!!v.indoor)
@@ -180,7 +182,7 @@ function init(){
   else{walk.reset();v.parked=walk.car}
   el('hud').classList.toggle('walking',foot)
   if(foot){
-   el('hud').classList.remove('gt','tesla','dashboardMap','onTrack','reversing')
+   el('hud').classList.remove('gt','tesla','onboard','dashboardMap','onTrack','reversing')
    el('rearCamera').hidden=el('roadInfo').hidden=true
    wasGT=false
   }
@@ -440,7 +442,7 @@ function init(){
     +hot('U','时间与天气，设置昼夜周期和氛围灯')+hot('N Y','切换时段 / 天气')
     +hot('L K','开关大灯 / 切换远近光')+hot('T','切换雨刷速度，雨天默认自动开启')
     +hot('Shift','持续加速，松开后恢复能量')+hot('E','H 区停稳后换乘，其他位置打开地图')
-    +hot('C','驾驶舱 / 跟车视角，拖动鼠标环顾')+hot('G M','挑战列表 / 地图选点导航与直达')
+    +hot('C','仪表驾驶舱 / 跟车视角，拖动鼠标环顾')+hot('9','坐进实车模型，拖动环顾、滚轮变焦、双击回正。再按 9 切回仪表视角')+hot('G M','挑战列表 / 地图选点导航与直达')
     +hot('R','恢复到安全位置 / 重试挑战')+hot('V Esc','声音 / 暂停')+'</div>'+btn('pause','返回设置')+' '+btn('close','继续游戏','strong')
   }
   if(mode==='result'&&m.track)html=podium(m,result)
@@ -566,7 +568,14 @@ function init(){
   if(k==='retry'){if(m?.track)startRace(m.discipline);else if(m?.job!=null)startJob(m.job);else if(m)start(m.id);else {setPlayer({...lastSafe});notify('已恢复到安全位置')}return}
   if(k==='resetplace'){clearMission();atPad(nearestPad());menu('');return}
   if(k==='home'){clearMission();first=false;el('hud').classList.remove('pilot');setPlayer(spawn('car',-255,422,0),true);menu('');return}
-  if(k==='cam'){first=!first;hudTick=1;el('hud').classList.toggle('pilot',first);yaw=p.yaw;look=elev=0;return}
+  if(k==='cam'||k==='seat'){
+   if(k==='seat'&&p.kind!=='car')return
+   immersive=k==='seat'&&!(first&&immersive)
+   first=k==='seat'||!first
+   el('hud').classList.toggle('pilot',first)
+   hudTick=1;yaw=p.yaw;look=elev=seatZoom=0;pointer=null
+   return
+  }
   if(k==='lift'){liftTime=time+1;return}
   if(k==='swap'){
    if(p.kind==='foot'){onFoot();return}
@@ -590,7 +599,7 @@ function init(){
  function startCountdown(){
   if(m?.track&&m.countdown>0&&!m.started){m.started=true;audio.ping('relay')}
  }
- const bound={F2:'photo',Tab:'hub',KeyB:'garage',KeyE:'swap',KeyC:'cam',KeyV:'sound',KeyR:'retry',Escape:'pause',KeyG:'race',KeyM:'map',KeyH:'help',
+ const bound={F2:'photo',Tab:'hub',KeyB:'garage',KeyE:'swap',KeyC:'cam',Digit9:'seat',Numpad9:'seat',KeyV:'sound',KeyR:'retry',Escape:'pause',KeyG:'race',KeyM:'map',KeyH:'help',
   KeyU:'climate',KeyN:'time',KeyY:'weather',KeyL:'lights',KeyK:'beam',KeyT:'wipe'}
  const arrow={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
  function gesture(){if(savedSound)soundToggle()}
@@ -673,16 +682,26 @@ function init(){
  })
  canvas.addEventListener('pointermove',e=>{
   if(!pointer)return
-  look-=(e.clientX-pointer.x)*.0055;elev=clamp(elev-(e.clientY-pointer.y)*.0045,-.65,.16)
+  const factor=immersive?Math.min(1,(76+seatZoom)/76):1
+  look-=(e.clientX-pointer.x)*.0055*factor
+  elev=clamp(elev-(e.clientY-pointer.y)*.0045*factor,immersive?-1.03:-.65,immersive?.92:.16)
+  if(immersive)look=clamp(look,-2.83,2.83)
   if(p.kind==='foot'){p.yaw+=look;look=0}
   pointer.x=e.clientX;pointer.y=e.clientY
  })
+ canvas.addEventListener('wheel',e=>{
+  if(!immersive||mode||e.ctrlKey||e.metaKey)return
+  e.preventDefault()
+  seatZoom=clamp(seatZoom+clamp(e.deltaY*(e.deltaMode?2:.061),-10,10),-47,14)
+ },{passive:false})
+ canvas.addEventListener('dblclick',()=>{if(immersive&&!mode)look=elev=seatZoom=0})
  const release=()=>{pointer=null;relax=time+1.7}
  canvas.addEventListener('pointerup',release);canvas.addEventListener('lostpointercapture',release)
  const pause=()=>{keys.clear();if(!mode&&time>.2)menu('pause');else stopHorn()}
  window.addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
  window.addEventListener('pagehide',save)
  canvas.addEventListener('webglcontextlost',()=>{el('boot').hidden=false;el('load').textContent='图形设备已重置，请刷新网页重新进入。'})
+ const seatRotation=new T.Quaternion()
  const pos=new T.Vector3(),target=new T.Vector3(),offset=new T.Vector3(),anchor=new T.Vector3(),v=new T.Vector3()
  function renderFoot(){
   const car=walk.car,veh=vehicles.car
@@ -719,22 +738,33 @@ function init(){
   }
   if(p.indoor){collection.render(renderer,cam,p,delta,time,first,elev,mode==='photo'?photo:null,quality);return}
   if(p.kind==='foot'){renderFoot();return}
-  const gt=first&&!air
-  if(gt!==wasGT)el('hud').classList.toggle('gt',gt)
+  const gt=first&&!air,onboard=gt&&immersive
+  el('hud').classList.toggle('gt',gt)
+  el('hud').classList.toggle('onboard',onboard)
   el('hud').classList.toggle('tesla',!!(gt&&p.car.tesla))
-  el('hud').classList.toggle('dashboardMap',!!(gt&&p.car.cabinMap))
+  el('hud').classList.toggle('dashboardMap',!!(gt&&(onboard?veh.seat.map:p.car.cabinMap)))
   const qt=1-Math.exp(-delta*8)
   yaw+=Math.atan2(Math.sin(p.yaw-yaw),Math.cos(p.yaw-yaw))*qt
-  if(!pointer&&time>relax&&(s>1||air||first)){look*=1-qt*.54;elev*=1-qt*.54}
+  if(!pointer&&time>relax&&(s>1||air||first&&!onboard)){look*=1-qt*.54;elev*=1-qt*.54}
   const ang=(first?p.yaw:yaw)+look,fx=-Math.sin(ang),fz=-Math.cos(ang)
-  for(const a of Object.values(vehicles)){a.body.visible=a===veh&&!first;a.cockpit.visible=a===veh&&first&&air}
+  for(const a of Object.values(vehicles)){a.body.visible=a===veh&&(!first||onboard);a.cockpit.visible=a===veh&&first&&air}
   veh.body.position.set(p.x,p.y,p.z)
   veh.body.rotation.set(air?p.pitch:p.slope,p.yaw,air?p.roll:p.bank,'YXZ')
-  veh.animate({...p,dt:delta,time,wipe:env.arm,occupied:true,altitude:p.y,light:env.light})
-  const fov=(gt?61:first?63:air?55:56)+Math.min(7,s*.096)+(p.boost?3:0)
-  cam.fov=mix(cam.fov,fov,qt);cam.near=first?.055:air?clamp(p.y*.017,.19,2.5):.19;cam.updateProjectionMatrix()
+  veh.animate({...p,dt:delta,time,wipe:env.arm,occupied:true,altitude:p.y,light:env.light,
+   seated:onboard,rearView:onboard,studioNight:env.night>.43,hour:env.hour,night:env.night,ambient:env.ambient,
+   radar:onboard?el('radar'):null,place:onboard?el('location').textContent:undefined})
+  const fov=onboard?76+seatZoom+Math.min(4,s*.049):(gt?61:first?63:air?55:56)+Math.min(7,s*.096)+(p.boost?3:0)
+  cam.fov=mix(cam.fov,fov,qt);cam.near=onboard?.024:first?.055:air?clamp(p.y*.017,.19,2.5):.19;cam.updateProjectionMatrix()
   const shakeY=Math.sin(time*66)*shake*.075
-  if(first){
+  if(onboard){
+   // Stay in the suspension's coordinate frame even on a banked bridge.
+   const frame=veh.body.children[0],{x,y,z,scale,eye}=veh.seat
+   const headTurn=Math.sin(look)
+   cam.position.set(x-.032*headTurn,y+.717*scale+eye+shakeY*.12,z+.022*scale-.064*headTurn**2)
+   frame.localToWorld(cam.position)
+   cam.rotation.set(veh.seat.pitch+elev,look,0,'YXZ')
+   cam.quaternion.premultiply(frame.getWorldQuaternion(seatRotation))
+  }else if(first){
    cam.position.set(p.x,p.y+(air?1.85:p.car.eye)+shakeY,p.z)
    cam.rotation.set(clamp(p.pitch+elev-(gt?.119-p.squat*.67:0),-.46,.24),ang,p.roll*.68+(gt?p.bank:0),'YXZ')
   }else{
@@ -757,12 +787,13 @@ function init(){
   if(mode==='photo')photo.camera(cam,p,world)
   sky.update(cam,p,first,env);street(p.x,p.z,quality,time,env);city.update(p.x,p.z,quality);circuit(p,m,env)
   rain(p,env,quality,canvas.height,first)
-  if(!first&&!air)paintProbe(renderer,scene,p,veh,mode==='photo'?2:quality,env,mode==='photo')
+  if((!first||onboard)&&!air)paintProbe(renderer,scene,p,veh,mode==='photo'?2:quality,env,mode==='photo')
+  if(onboard)veh.reflections.strength.value*=.12
   sky.reflect(renderer,scene,cam,p,quality,env)
-  drawMirrors(scene,cam,!first&&!air&&veh.body,quality,mode==='photo')
+  drawMirrors(scene,cam,(!first||onboard)&&!air&&veh.body,quality,mode==='photo')
   if(!air&&!first)shadeCar(veh.body,cam,env,quality,qualityScale,mode==='photo')
   party.project(cam,p,mode==='photo')
-  if(gt){
+  if(gt&&!onboard){
    windshield??=makeWindscreen()
    windshield(renderer,p,env,quality)
    paintGT??=makeGT()
@@ -773,7 +804,7 @@ function init(){
   el('rearCamera').hidden=!backing
   el('hud').classList.toggle('reversing',backing)
   if(backing){reverse??=makeReverse();reverse(renderer,scene,p,veh.body)}
-  wasGT=gt
+  wasGT=gt&&!onboard
  }
  function goal(){
   if(m?.track||navigator.active&&!m)return null
@@ -850,11 +881,12 @@ function init(){
   updateClimate(delta)
   navigator.update(p,m,delta)
   traffic.update(delta,time,p,env);audio.update(delta,p,false,env,first)
-  renderView();hudTick+=delta
-  if(hudTick>=.035){hudTick=0;drawHud()}
+  // Resizing clears the drawing buffer. Adapt first so the same frame fills it.
   if(real>.033&&real<1.1){slow+=delta;fast=0}else if(real<.021){fast+=delta;slow=0}
   if(slow>2.7&&qualityScale>.68){qualityScale=Math.max(.68,qualityScale-.12);slow=0;resize()}
   if(fast>7&&qualityScale<1){qualityScale=Math.min(1,qualityScale+.06);fast=0;resize()}
+  renderView();hudTick+=delta
+  if(hudTick>=.035){hudTick=0;drawHud()}
  }
  if(typeof __TESTS__!=='undefined'&&__TESTS__){
   window.testGame={cam,drawMirrors,cast:new T.Raycaster(),party,navigator,property,get collection(){return collection},walk,racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}

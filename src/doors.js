@@ -111,7 +111,16 @@ export function doorTrim(s,shape,layout,panel,jamb,m,kit){
  loft(panel,m.paint,steps(25,0,1,u=>[
   point(u,.998,.017),point(u,.993,.038),point(u,1,.077),point(u,.976,.097)
  ]),s>0)
- seam(panel,m.rubber,0,1,u=>point(u,1,.075),.008)
+ // The painted return lies outboard of the interior window sweep.
+ const sweep=steps(36,.008,.994,u=>{
+  const dy=gt?.008:f8?.004:.001
+  return [point(u,.993,.03),point(u,1,.039,dy),point(u,1,.075,dy+.004),
+   point(u,1,.111,dy+.002),point(u,.978,.123),point(u,.942,.119)]
+ })
+ loft(panel,m.rubber,sweep,s<0)
+ for(const i of [0,sweep.length-1])facet(panel,m.trim,sweep[i])
+ rail(panel,m.trim,sweep.map(r=>r[3]),.0047,31)
+ rail(panel,m.rubber,sweep.map(r=>r[1]),.0053,31)
  loft(panel,m.vent,steps(22,0,1,u=>[
   point(u,.017,.008),point(u,.012,.034),point(u,.019,.107)
  ]))

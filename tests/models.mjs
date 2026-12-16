@@ -136,7 +136,7 @@ export function checkModels(){
    check(h.getObjectByName('rear side glass').children.every(o=>o.position.y===0),'rear glass did not seal')
   }
   const seat=frame.getObjectByName('passenger compartment').userData.seat
-  const eye=frame.position.clone().set(seat.x,seat.y+.717*seat.scale,seat.z-.041*seat.scale)
+  const eye=frame.position.clone().set(seat.x,seat.y+.717*seat.scale+seat.eye,seat.z+.022*seat.scale)
   body.updateWorldMatrix(true,true)
   for(const lens of lenses){
    const center=lens.mesh.localToWorld(lens.centre.clone())
@@ -174,6 +174,44 @@ export function checkModels(){
     check(r.getRenderTarget()===before&&lenses.every(o=>o.mesh.parent.visible&&!o.view.value&&!o.enabled.value),'mirror state leaked')
    }finally{r.render=render;body.visible=visible}
   }
+  const tint=glass.material.opacity
+  check(vehicle.seat===seat,'camera not using the actual seat')
+  const view={...g.p,occupied:true,seated:true,rearView:true,speed:26,rpm:6400,gear:'3',opening:0,
+   time:1,hour:15,night:.2,dt:.016,radar:document.getElementById('radar'),place:'外滩大道'}
+  vehicle.animate(view)
+  body.updateWorldMatrix(true,true)
+  const controls=frame.getObjectByName('driver controls'),arms=frame.getObjectByName('driving sleeves')
+  const column=frame.getObjectByName('steering wheel')
+  const hands=column.children.filter(o=>o.name==='steering glove')
+  check(controls?.visible&&arms?.visible&&hands.length===2,'incomplete wheel and hands')
+  check(!head.visible&&glass.material.opacity<tint,'camera obstructed')
+  const readout=frame.getObjectByName('vehicle display')||frame.getObjectByName('driver instruments')?.children[1]
+  const liveNav=frame.getObjectByName('navigation panel')
+  const data=liveNav?.children[0]||readout
+  const firstUpdate=data?.material.map.version
+  const positions=[]
+  for(const steer of [-1,1]){
+   vehicle.animate({...view,steer,time:2+steer*.5})
+   body.updateWorldMatrix(true,true)
+   const grip=hands[0].localToWorld(eye.clone().set(0,0,0))
+   positions.push(grip)
+   for(const [i,h] of hands.entries()){
+    const wrist=h.localToWorld(eye.clone().set(i?.019:-.019,-.04,.064))
+    const cuff=arms.children[2*i+1].localToWorld(eye.clone().set(0,0,0))
+    const elbow=arms.children[2*i+1].localToWorld(eye.clone().set(0,0,1))
+    const joint=arms.children[2*i].localToWorld(eye.clone().set(0,0,1))
+    check(h.visible&&wrist.distanceTo(cuff)<.001&&joint.distanceTo(elbow)<.001,'disconnected forearm')
+   }
+  }
+  check(positions[0].distanceTo(positions[1])>.188,'wheel grip stayed fixed')
+  for(const node of [arms,...hands,controls])node.traverseVisible(o=>{
+   if(!o.isMesh)return
+   for(const attr of Object.values(o.geometry.attributes))check(attr.array.every(Number.isFinite),'invalid glove or wheel')
+  })
+  if(data)check(data.visible&&data.material.map.version>firstUpdate,'stale instrumentation')
+  if(seat.map)check(readout?.material.map&&(liveNav||readout).visible,'no cockpit navigation')
+  vehicle.animate({...view,seated:false,rearView:false})
+  check(!controls.visible&&!arms.visible&&hands.every(h=>!h.visible)&&head.visible&&glass.material.opacity===tint,'seat state not restored')
   const turn=frame.children.filter(o=>o.userData.indicator)
   const reverse=frame.getObjectByName('reverse lamps')
   const display=state=>vehicle.animate({...stroke,...state,opening:0})
@@ -392,5 +430,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 24 mirror sight lines and close reflections, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views, 16 moving hands, 24 mirror sight lines and close reflections, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
 }

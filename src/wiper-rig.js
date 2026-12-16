@@ -67,20 +67,28 @@ function scanScreen(frame,id,z0,range){
  return height
 }
 
+// The dashboard lip and the outside wiper trough follow the same seal.
+export function windscreenBase(frame,id){
+ const [z0,run,,,reach,,bow]=fittings[id]
+ const [width,depth]=bases[id]
+ const height=scanScreen(frame,id,z0-depth,reach*run+.151+depth)
+ const curve=x=>bow*(x/.61)**2
+ const edge=x=>z0+.058*run+curve(x)*(bow>.06?1:.67)
+ return {height,width,depth,curve,edge}
+}
+
 // A single dynamic mesh holds both flexible rubber strips, their pressure
 // rails, metal arms, pivot caps and the two spring clips. Longitudinal
 // sections are resampled on the actual glass throughout a sweep.
 export function makeWiperRig(frame,id,kit){
  const [z0,run,first,second,reach,short,bow]=fittings[id]
- const [width,depth]=bases[id]
- const height=scanScreen(frame,id,z0-depth,reach*run+.151+depth)
+ const {height,width,depth,curve,edge}=windscreenBase(frame,id)
  const cowl=new T.Group(),base=kit.std(0x161c21,.138,.662,{side:T.DoubleSide})
  const at=(x,z,dy)=>[x,height(x,z)+dy,z]
- const curve=x=>bow*(x/.61)**2
  const strip=kit.steps(68,-width,width,x=>{
-  const bottom=z0-depth+(bow>.06?curve(x):0),back=z0+.058*run+curve(x)*(bow>.06?1:.67)
-  const edge=kit.steps(9,bottom,back,z=>at(x,z,.0011))
-  return [at(x,bottom,-.013),...edge,at(x,back,-.005)]
+  const bottom=z0-depth+(bow>.06?curve(x):0),back=edge(x)
+  const points=kit.steps(9,bottom,back,z=>at(x,z,.0011))
+  return [at(x,bottom,-.013),...points,at(x,back,-.005)]
  })
  kit.loft(cowl,base,strip)
  for(const [x,dist] of [[first,blades[0][3]],[second,blades[1][3]]]){

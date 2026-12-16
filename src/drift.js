@@ -137,6 +137,10 @@ export function drift(body,m,kit){
   stripe(s,-.055,.926,z=>yRoof(z)+.009)
   rail(frame,trim,roof(-.767,s).slice(4,8),.018,11)
   rail(frame,paint,steps(33,-.81,1.57,z=>roof(z,s)[3]),.032)
+  rail(frame,m.rubber,steps(30,-.782,.972,z=>{
+   const [x,y]=roof(z,s)[3]
+   return [x-.018*s,y-.02,z]
+  }),.032,35)
   rail(frame,trim,[roof(.54,s)[4],roof(.558,s)[5],roof(.611,s)[6],roof(.647,s)[7]],.037)
   loft(frame,paint,steps(17,.903,1.589,z=>{
    const a=roof(z,s),u=(z-.903)/.707

@@ -13,7 +13,7 @@ export function makeGT(){
  const key=new T.DirectionalLight(0xffcc99,2.05),fill=new T.DirectionalLight(0xffe7dd,1)
  key.position.set(.66,.75,-.3);fill.position.set(-.34,.28,.6)
  cabin.add(new T.HemisphereLight(0xffeadd,0x8d8fa8,1.33),key,fill)
- const light={cabinNight:{value:0},interiorGlow:{value:new T.Color(0)}}
+ const light={inCar:{value:false},cabinNight:{value:0},interiorGlow:{value:new T.Color(0)}}
  const shell=makeShell(cabin,light),wheel=makeRack(light,false),gauges=makeGTGauges()
  wheel.position.set(836,-844,205)
  shell.core.add(gauges.group,wheel)

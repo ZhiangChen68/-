@@ -461,11 +461,22 @@ export function makeVehicle(kind,id='gt') {
   const reflections=air?null:reflectiveCoat(body,m)
   if(!air)reflections.mirrors=prepareMirrors(body,reflections)
   const cabin=body.getObjectByName('passenger compartment'),wheel=cabin?.getObjectByName('steering wheel')
-  let occupant
-  return {body,cockpit,customize,reflections,animate(state) {
+  const panes=new Map()
+  if(cabin)body.children[0].traverse(o=>{
+    const mat=o.material
+    if(mat?.transparent&&mat.name==='glazing')panes.set(mat,mat.opacity)
+  })
+  let occupant,seated=false
+  return {body,cockpit,customize,reflections,seat:cabin?.userData.seat,animate(state) {
     if(!air){
       customize(state.car?.mods)
       lean(body.children[0],id,state)
+    }
+    // Door sections reference the original pane materials. Return each pane
+    // to its own factory tint whenever the driver steps out or enters photo mode.
+    if(seated!==!!state.seated){
+      seated=!!state.seated
+      for(const [mat,opacity] of panes)mat.opacity=seated?Math.min(.33,opacity*opacity*.36+.024):opacity
     }
     parts?.(state)
     sweep?.(state.wipe)
@@ -475,7 +486,7 @@ export function makeVehicle(kind,id='gt') {
       cabin.userData.update(state)
       if(state.occupied){
         if(!occupant){occupant=makeAvatar();cabin.add(occupant.body)}
-        occupant.seated(cabin.userData.seat,state.steer||0)
+        occupant.seated(cabin.userData.seat,state.steer||0,!!state.seated)
       }
       if(occupant)occupant.body.visible=!!state.occupied
     }
