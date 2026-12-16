@@ -437,6 +437,37 @@ export function checkModels(){
   if(id==='porsche')check(turn.every(side=>side.children.filter(a=>a.name==='front indicator').length===4),'four-point lights')
   frontLens.geometry.computeBoundingBox();backLens.geometry.computeBoundingBox()
   check(frontLens.geometry.boundingBox.max.z<-1.7&&backLens.geometry.boundingBox.min.z>1.75,'signal placement')
+  {
+   const tags=frame.children.filter(o=>o.name==='license'||o.name==='frontLicense')
+   const solid=frame.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent)
+   const mounts=tags.map(o=>o.position.clone()),panels=solid.map(o=>o.geometry)
+   const painted=solid.find(o=>o.material.isMeshPhysicalMaterial)
+   const saved=painted.geometry.attributes.normal.array.slice()
+   check(tags.length===(spec[id]?2:1),'unexpected number of plates')
+   // Strike the opposite end without transferring the earlier dent to it.
+   // Check every corner of the tag and the actual distance to its carrier.
+   for(const [damage,rear] of [[0,0],[.42,0],[1,.58],[1,1],[1,0],[0,0]]){
+    display({damage,dents:{rear,frontX:-.82,rearX:.883}})
+    body.updateWorldMatrix(true,true)
+    for(const [j,tag] of tags.entries()){
+     const sign=tag.name==='license'?1:-1
+     const impacted=sign>0?rear:damage-rear
+     const travel=sign*(mounts[j].z-tag.position.z)
+     check(impacted?travel>.031:travel===0,'displaced plate '+[sign,damage,rear,travel])
+     for(const x of [-.192,.003,.192])for(const y of [-.059,0,.059]){
+      const start=tag.position.clone().add(frame.position.clone().set(x,y,.12*sign))
+      const aim=frame.position.clone().set(0,0,-sign).transformDirection(frame.matrixWorld)
+      g.cast.set(frame.localToWorld(start),aim)
+      const hits=g.cast.intersectObjects(solid,false)
+      const room=hits.find(hit=>hit.object!==tag)?.distance-.12
+      check(hits[0]?.object===tag&&room>.00058&&room<(spec[id]?.0014:.005),'unmounted plate '+[sign,damage,rear,x,y,room])
+     }
+    }
+    const normals=painted.geometry.attributes.normal.array
+    if(damage)check(normals.every(Number.isFinite)&&normals.some((v,i)=>saved[i]!==v),'broken reflection after collision')
+    else check(solid.every((o,j)=>o.geometry===panels[j])&&normals.every((v,i)=>saved[i]===v),'repair did not restore geometry')
+   }
+  }
   const lid=frame.getObjectByName('deck lid')
   if(!spec[id]){
    check(!lid,'unexpected hinged cover')
@@ -581,21 +612,6 @@ export function checkModels(){
     }
    }
    {
-    body.updateWorldMatrix(true,true)
-    const solid=frame.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent)
-    for(const rear of [false,true]){
-     const tag=frame.getObjectByName(rear?'license':'frontLicense'),sign=rear?1:-1
-     for(const x of [-.192,.003,.192])for(const y of [-.059,0,.059]){
-      const start=tag.position.clone().add(frame.position.clone().set(x,y,.1*sign))
-      frame.localToWorld(start)
-      const aim=frame.localToWorld(tag.position.clone().add(frame.position.clone().set(x,y,0))).sub(start).normalize()
-      g.cast.set(start,aim)
-      const hits=g.cast.intersectObjects(solid,false)
-      check(hits[0]?.object===tag&&hits.some(hit=>hit.object!==tag&&Math.abs(hit.distance-.101)<.0004),'unmounted plate '+[rear,x,y])
-     }
-    }
-   }
-   {
     // Trace the actual line of sight from behind. This catches reversed
     // triangle winding or a trim strip hiding a stop light.
     const cast=g.cast
@@ -716,7 +732,7 @@ export function checkModels(){
    .map(o=>o.geometry.attributes.position.array)
   const good=surface.map(a=>a.slice())
   const changed=()=>surface.some((a,j)=>a.some((v,i)=>v!==good[j][i]))
-  display({damage:.8,hitRear:engine})
+  display({damage:.8,dents:{rear:engine?.8:0}})
   check(changed(),'lid did not deform with the body')
   display({damage:0})
   check(!changed(),'repair did not restore the cover')
@@ -779,5 +795,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 8 plate carriers, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
 }

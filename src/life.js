@@ -1,4 +1,5 @@
 import {cars} from './cars.js'
+import {dents} from './impact.js'
 import {modBook,changeCost} from './mods.js'
 
 export const prices=[28000,9600,11800,15300,0,18000,39600,58600]
@@ -14,7 +15,7 @@ export function makeLife(input){
  const data={
   active:src.active===true,owned,car:owned.includes(src.car)?src.car:'model3',
   cash:src.cash==null?8000:count(src.cash),xp:count(src.xp),earnings:count(src.earnings),
-  mods:modBook(src.mods),damage:{},homes:keep(src.homes,i=>Number.isInteger(i)&&i>=0&&i<3),
+  mods:modBook(src.mods),damage:{},dents:{},homes:keep(src.homes,i=>Number.isInteger(i)&&i>=0&&i<3),
   home:null,log:[],jobs:Array.from({length:6},(_,i)=>count(src.jobs?.[i])),
   best:Array.from({length:6},(_,i)=>Number.isFinite(src.best?.[i])&&src.best[i]>0?src.best[i]:null)
  }
@@ -22,6 +23,7 @@ export function makeLife(input){
  for(const car of cars){
   const d=src.damage?.[car.id]
   data.damage[car.id]=Number.isFinite(d)?Math.max(0,Math.min(1,d)):0
+  if(data.damage[car.id])data.dents[car.id]=dents(src.dents?.[car.id],data.damage[car.id])
  }
  if(Array.isArray(src.log))for(const row of src.log.slice(0,24)){
   if(Number.isSafeInteger(row?.amount)&&typeof row?.name==='string'&&Number.isFinite(row?.at))
@@ -73,9 +75,9 @@ export function makeLife(input){
   if(data.active){
    // A player with an empty wallet can still get back on the road.
    if(!pay('维修 · '+p.car.code,-Math.min(data.cash,serviceCost(p))))return false
-   data.damage[p.car.id]=0
+   data.damage[p.car.id]=0;delete data.dents[p.car.id]
   }
-  p.damage=0;return true
+  p.damage=0;p.dents=undefined;return true
  }
  return {data,level,cost,pay,reward,buy,install,chargeFine,serviceCost,repair}
 }

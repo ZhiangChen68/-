@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {crumple} from './crumple.js'
 import {rearStorage} from './tesla-luggage.js'
 import {doorLayout,doorTrim,rearDoor,teslaOpenings,sportOpenings} from './doors.js'
 
@@ -166,33 +167,13 @@ export function bodywork(body,id,m,kit){
  const indicators=frame.children.filter(o=>o.userData.indicator).map(lights=>({side:lights.userData.indicator,lights}))
  const back=frame.getObjectByName('reverse lamps')
  back.visible=false
- let open,cargo,wasOpen=0,wasSide=0,wasRear=0,wasInside=false,prev=0,atBack=false
- const original=new Map(),deform=[...originals]
+ let open,cargo,wasOpen=0,wasSide=0,wasRear=0,wasInside=false
  // Keep the open shell and the lenses on the same deformation curve as the
  // closed body. The undeformed geometry remains available after a repair.
  const lid=frame.getObjectByName('deck lid')
- const groups=[...indicators.map(a=>a.lights),back,...frame.children.filter(o=>o.userData.section)]
+ const groups=[...indicators.map(a=>a.lights),back,...frame.children.filter(o=>o.userData.section||o.name==='stockWing'||o.userData.rearAccessory)]
  if(lid)groups.push(lid)
- for(const group of groups){
-  for(const node of group.children)if(node.isMesh&&node.position.lengthSq()<.00001)deform.push(node)
- }
- function dent(damage,rear){
-  if(prev===damage&&(!damage||rear===atBack))return
-  prev=damage;atBack=rear
-  for(const mesh of deform){
-   const attr=mesh.geometry.attributes.position
-   if(!original.has(mesh))original.set(mesh,attr.array.slice())
-   const a=original.get(mesh),sign=rear?1:-1
-   for(let i=0;i<a.length;i+=3){
-    const x=a[i],y=a[i+1],z=a[i+2]
-    const d=Math.max(0,sign*z-1.63)*damage
-    attr.array[i]=x-d*x*.099
-    attr.array[i+1]=y+d*(.106+.064*Math.sin(13*x-5*y))
-    attr.array[i+2]=z-d*sign*(.27+.075*Math.sin(11*x+14*y))
-   }
-   attr.needsUpdate=true
-  }
- }
+ const {deform,dent}=crumple(frame,groups,id)
  function animate(state){
   for(const {side,lights} of indicators)lights.visible=(state.turn===side||state.turn===2)&&state.blink<.4
   back.visible=state.speed<-.4
@@ -203,14 +184,14 @@ export function bodywork(body,id,m,kit){
   const interior=!!state.rearView||hatch>0
   if(interior!==wasInside||k!==wasOpen||rear!==wasRear||(k||rear)&&wasSide!==(state.doorSide||0)){
    if(!open){
-    dent(0,false)
+    dent()
     open=makeDoors(frame,shape,m,kit,originals,id,deform)
    }
    wasSide=state.doorSide||0;open.pose(k,wasSide,rear,interior);wasOpen=k;wasRear=rear;wasInside=interior
   }
   if(hatch){
    if(!cargo){
-    dent(0,false)
+    dent()
     // Split the parked body's active panels only once. A closed hatch uses
     // the uncut road shell, with or without its four moving doors.
     const candidates=[...originals,...open.openShell.children].filter(o=>o.visible&&o.isMesh)
@@ -218,7 +199,7 @@ export function bodywork(body,id,m,kit){
    }
    cargo(hatch,state.cargoFloor||0)
   }
-  dent(state.damage||0,!!state.hitRear)
+  dent(state.damage,state.dents)
  }
  return animate
 }

@@ -92,7 +92,7 @@ function init(){
  for(const a of Object.values(vehicles)){scene.add(a.body);a.body.visible=a.cockpit.visible=false}
  cam.add(vehicles.air.cockpit)
  let garage,workshop,collection,bid=-1
- const savedDamage=()=>profile.active&&!m?.loan?profile.damage[selectedCar.id]:0
+ const damageProfile=()=>profile.active&&!m?.loan?profile:null
  function equip(spec){
   if(spec!==selectedCar){
    stopHorn()
@@ -103,7 +103,7 @@ function init(){
    selectedCar=spec
   }
   fitCar(walk.car||p,effective(spec))
-  driving.reset(walk.car||p,savedDamage())
+  driving.reset(walk.car||p,damageProfile())
   if(p.kind==='foot')p.car=effective(spec)
   hudTick=1
  }
@@ -187,7 +187,7 @@ function init(){
    wasGT=false
   }
   stopHorn();hornButton.hidden=v.kind!=='car'
-  marks(null);p=v;fitCar(p,effective(selectedCar));driving.reset(p,savedDamage());lastSafe={...p};yaw=p.yaw;look=intro?-.29:0;elev=intro?.045:0
+  marks(null);p=v;fitCar(p,effective(selectedCar));driving.reset(p,damageProfile());lastSafe={...p};yaw=p.yaw;look=intro?-.29:0;elev=intro?.045:0
   shake=0;landingView=0;liftTime=0;keys.clear();pointer=null;relax=0
   hudTick=1
  }
@@ -224,8 +224,8 @@ function init(){
   if(p.kind==='foot'){
    const car=walk.enter(p)
    if(!car){notify('靠近爱车后按 Q 上车 · 按 R 返回车旁');return}
-   const damage=car.damage
-   setPlayer(car);p.damage=damage
+   const {damage,dents}=car
+   setPlayer(car);p.damage=damage;p.dents=dents
    audio.ping('door');notify('已上车 · '+selectedCar.code);return
   }
   if(p.kind!=='car')return
@@ -540,7 +540,7 @@ function init(){
   if(driving.control(k,p))return
   if(mode==='driving'&&driving.settings(k)){menu(mode);return}
   if(k==='repair'&&p.kind==='car'){
-   if(m?.loan)p.damage=0
+   if(m?.loan)driving.reset(p)
    else life.repair(p)
    save();menu('');notify('维修完成 · 车况 100%');return
   }
@@ -843,11 +843,12 @@ function init(){
   driving.before(p,down,dt)
   const {x,z}=p
   if(m?.duel)rival[0].z=opponentZ(clock)
-  move(p,down,dt,world,m?.track?m.bots.filter(a=>!a.finished):m?.duel?rival:traffic.cars,(speed,rear)=>{
-   shake=1;driving.impact(p,speed,rear)
+  move(p,down,dt,world,m?.track?m.bots.filter(a=>!a.finished):m?.duel?rival:traffic.cars,(speed,rear,side)=>{
+   shake=1;driving.impact(p,speed,rear,side)
    if(m?.job!=null||m?.track)m.taps++
    if(p.kind==='car'&&profile.active&&!m?.loan){
-    profile.damage[selectedCar.id]=p.damage;save()
+    profile.damage[selectedCar.id]=p.damage
+    profile.dents[selectedCar.id]=p.dents;save()
    }
   },env.wet)
   driving.after(p,x,z,dt,time,!!m&&(m.job==null||!!m.sport),life.chargeFine)

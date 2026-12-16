@@ -16,7 +16,7 @@ try{
   go('density0')
   original.speed=.8;go('walk')
   assert(g.p===original,'exit while moving')
-  original.speed=0;original.damage=.17
+  original.speed=0;original.damage=.17;original.dents={rear:.05,frontX:-.39,rearX:.242}
   go('park');go('walk')
   const foot=g.p
   assert(foot.kind==='foot'&&g.walk.car===original&&original.doorSide===-1&&original.door,'driver exit')
@@ -31,7 +31,7 @@ try{
   assert(foot.landed&&foot.speed>6&&!g.walk.near(foot),'run')
   go('walk');assert(g.p===foot,'re-entry from far away')
   go('retry');go('walk')
-  assert(g.p===original&&!original.door&&original.park&&original.engine&&original.damage===.17,'recover engine, damage and brake')
+  assert(g.p===original&&!original.door&&original.park&&original.engine&&original.damage===.17&&original.dents.rear===.05,'recover engine, damage and brake')
   go('park');step(80,'KeyW')
   assert(g.p.speed>1,'driving after door closure')
   go('home')
@@ -73,6 +73,26 @@ try{
   go('collection2');go('enter1');assert(!g.p.indoor&&g.run.m.id===1,'launch outside from garage')
   go('free');go('toggleCareer');go('changeMode');go('close')
   assert(g.p.x===-1344&&g.p.z===2135&&g.p.car.id==='model3','career residence persistence')
-  return 'Walking, recovery, both sides, doors, home ownership, balance, garage selection and departure verified'
+  const crash=g.p,profile=g.life.data
+  crash.yaw=Math.PI/4;crash.speed=21
+  g.world.addBox(crash.x-1.96,crash.z,1,5,3)
+  step(2)
+  assert(crash.damage>.14&&crash.dents.frontX<-.65&&!crash.dents.rear,'front contact centre')
+  const first=crash.damage
+  crash.hitDelay=0;crash.speed=-12
+  g.world.addBox(crash.x+1.96,crash.z,1,5,3)
+  step(2)
+  assert(crash.damage>first&&crash.dents.rearX>.65&&crash.dents.rear>0,'rear contact')
+  assert(profile.dents.model3===crash.dents&&profile.damage.model3===crash.damage,'forgot impact')
+  const cash=profile.cash,price=g.life.serviceCost(crash)
+  go('collection0');g.draw()
+  go('depart');go('toggleCareer');go('changeMode');go('close')
+  assert(g.p.damage===0&&!g.p.dents,'deformation leaked into free drive')
+  go('toggleCareer');go('changeMode');go('close')
+  assert(g.p.damage===crash.damage&&g.p.dents.rear===crash.dents.rear,'lost damage when changing cars')
+  g.draw()
+  go('driving');go('repair');g.draw()
+  assert(!g.p.dents&&g.p.damage===0&&profile.cash===cash-price&&!profile.dents.model3,'repair')
+  return 'Walking, recovery, doors, home ownership, garage, two impacts, mode isolation, repair and departure verified'
  }))
 }finally{await finish()}

@@ -1,5 +1,6 @@
 import {btn,heading,el,key} from './hud.js'
 import {clamp} from './physics.js'
+import {applyImpact} from './impact.js'
 const directions={left:-1,right:1,hazards:2}
 const densities=['无车','稀疏','日常','繁忙','早晚高峰']
 const actions=['left','right','hazards','door','ignition','park']
@@ -10,9 +11,13 @@ export function makeDriving(saved,traffic,env,audio,save,notify){
   points:count(saved?.points),fines:count(saved?.fines),collision:saved?.collision!==false,reverse:saved?.reverse!==false}
  traffic.setDensity(data.density,env.hour)
  let speeding=0,cooldown=0,redDelay=0,tip=0,lawSuspended=false
- function reset(p,damage=0){
+ function reset(p,profile){
   speeding=tip=0
-  if(p.kind==='car'){p.damage=damage;p.impact=0}
+  if(p.kind==='car'){
+   p.damage=profile?.damage[p.car.id]||0
+   p.dents=profile?.dents[p.car.id]
+   p.impact=0
+  }
  }
  function control(k,p){
   if(!actions.includes(k)||p.kind!=='car')return false
@@ -92,13 +97,12 @@ export function makeDriving(saved,traffic,env,audio,save,notify){
    ticket('持续超速',2,100);speeding=0;cooldown=24
   }
  }
- function impact(p,speed,rear){
+ function impact(p,speed,rear,side){
   audio.ping('bump')
   if(p.kind!=='car')return
   p.impact=1
   if(!data.collision||speed<5)return
-  p.hitRear=rear
-  p.damage=clamp(p.damage+.022+(speed-5)*.008,0,1)
+  applyImpact(p,speed,rear,side)
   if(p.damage>=.45)notify('车损 '+Math.round(p.damage*100)+'% · 驾驶设置可维修',1600)
  }
  const tag=el('roadInfo'),hud=el('hud')

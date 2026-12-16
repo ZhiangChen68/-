@@ -252,7 +252,13 @@ export function move(p,i,dt,world,cars,bump,wet=0){
  z=clamp(z,-extent,extent)
  if(x!==bx||z!==bz)hit=true
  if(hit&&!foot){
-  if(!p.hitDelay&&s0>3){p.hitDelay=.75;bump(s0,p.speed<0)}
+  if(!p.hitDelay&&s0>3){
+   // Invert the separating displacement to locate the impact on the
+   // car's right axis. A glancing hit still belongs to the leading end.
+   const dx=oldX+p.vx*dt-x,dz=oldZ+p.vz*dt-z
+   const side=(dx*cos(p.yaw)-dz*sin(p.yaw))/max(.001,hypot(dx,dz))
+   p.hitDelay=.75;bump(s0,p.speed<0,side)
+  }
   p.speed*=-.16;p.vx*=.05;p.vz*=.05;p.strafe*=.05
  }
  if(air){

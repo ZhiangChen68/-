@@ -183,7 +183,8 @@ export function makeCollection(main,walk,getCar,effective,life){
    body.visible=true
    body.position.set(v.x,v.y,v.z);body.rotation.set(0,v.yaw,0)
    rig.reflections.strength.value=0
-   rig.animate({...v,dt,time,light:'off',damage:life.data.active?life.data.damage[car.id]:0})
+   const {active,damage,dents}=life.data
+   rig.animate({...v,dt,time,light:'off',damage:active?damage[car.id]:0,dents:active?dents[car.id]:undefined})
   }
   // The shared camera remains parented to the outdoor scene. The studio
   // renderer does not traverse that parent when updating world matrices.

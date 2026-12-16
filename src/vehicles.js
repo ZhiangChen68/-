@@ -152,7 +152,7 @@ function badge(p,x,y,z,w,h,label,bg,fg,ry=0) {
     c.font='bold 82px Arial, sans-serif';c.textAlign='center';c.textBaseline='middle';
     c.fillText(label,256,70,475);
   });
-  const sign=mesh(p,new THREE.PlaneGeometry(w,h),led('white',{map}),x,y,z,0,ry)
+  const sign=mesh(p,new THREE.PlaneGeometry(w,h,Math.ceil(w*48),4),led('white',{map}),x,y,z,0,ry)
   if(/^P\s*J\s*•/.test(label))sign.name='license'
   return sign
 }
@@ -446,9 +446,9 @@ export function makeVehicle(kind,id='gt') {
   const wing=body.getObjectByName('stockWing')
   if(wing)bake(wing)
   if(!air)smoothCentre(body.children[0],m.paint)
-  const parts=air?null:bodywork(body,id,m,kit)
   const sweep=air?null:makeWiperRig(body.children[0],id,kit)
   const customize=air?null:makeCosmetics(body,id,m,kit)
+  const parts=air?null:bodywork(body,id,m,kit)
   const reflections=air?null:reflectiveCoat(body,m)
   if(!air)reflections.mirrors=prepareMirrors(body,reflections)
   const cabin=body.getObjectByName('passenger compartment'),wheel=cabin?.getObjectByName('steering wheel')
@@ -460,7 +460,7 @@ export function makeVehicle(kind,id='gt') {
   let occupant,seated=false
   return {body,cockpit,customize,reflections,seat:cabin?.userData.seat,animate(state) {
     if(!air){
-      customize(state.car?.mods)
+      customize(state.car?.mods,state)
       lean(body.children[0],id,state)
     }
     // Door sections reference the original pane materials. Return each pane

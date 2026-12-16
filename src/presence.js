@@ -1,4 +1,5 @@
 import {cars} from './cars.js'
+import {dents} from './impact.js'
 import {modValues,tune} from './mods.js'
 import {grades} from './region.js'
 
@@ -15,6 +16,7 @@ export function packet(p,seq,light,horn,paused,wipe=0){
  const mods=v.car?.mods
  const look=mods?[mods.color,mods.plate,mods.finish,mods.wrap,mods.rim,mods.wing,mods.ride,mods.neon,
   mods.cabin,mods.wheel,mods.trim,fixed(v.bank),fixed(v.squat),v.engine!==false,fixed(wipe)]:null
+ if(look&&v.damage&&v.dents)look.push(fixed(v.dents.rear),fixed(v.dents.frontX),fixed(v.dents.rearX))
  return JSON.stringify([seq,kinds.indexOf(p.kind),fixed(p.x),fixed(p.y),fixed(p.z),angle(p.yaw),fixed(p.speed),
   fixed(p.kind==='car'?p.slope??p.pitch:p.pitch),fixed(p.roll),fixed(p.steer),!!p.brake,!!p.boost,!!p.landed,angle(p.bearing),
   v.car?.id,look,lamps.indexOf(light),!!horn,fixed(v.opening),v.doorSide||0,v.turn||0,fixed(v.blink),
@@ -42,6 +44,7 @@ export function receive(text,previous){
   horn:kind==='car'&&a[17]===true,opening:limit(a[18],0,1),doorSide:limit(a[19],-1,1),
   turn:limit(a[20],-1,2),blink:limit(a[21],0,.81),damage:limit(a[22],0,1),
   grade:typeof a[23]==='string'&&Object.hasOwn(grades,a[23])?a[23]:'',indoor:a[24]===true,paused:a[25]===true}
+ if(v.damage)v.dents=dents({rear:look[15],frontX:look[16],rearX:look[17]},v.damage)
  if(kind==='foot'&&Array.isArray(parked)&&parked.length===5&&parked.every(Number.isFinite)){
   v.parked={...v,kind:'car',x:limit(parked[0],-3840,3840),y:limit(parked[1],-25,650),z:limit(parked[2],-3840,3840),
    yaw:limit(parked[3],-3.142,3.142),pitch:limit(parked[4],-1,1),speed:0,steer:0,roll:0,engine:false,unoccupied:true}

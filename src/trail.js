@@ -72,7 +72,7 @@ export function trail(body,m,kit){
     wheel.rotation.y=s*right
     axlesMoving.push({joint,spin,front:z<0})
   }
-  spare.position.set(0,1.134,2.333)
+  spare.position.set(0,1.134,2.333);spare.userData.mounted=true
   frame.add(spare)
   // Longitudinal profiles shape the bonnet and the rising shoulder.
   // Each row gives z, half-width, centre height and the top of the door skin.

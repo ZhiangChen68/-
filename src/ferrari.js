@@ -122,7 +122,7 @@ export function ferrari(body,m,kit){
    if(shield){c.translate(-1,0);c.scale(.789,.882)}
    horse(c,shield||angle===pi?'#151412':'#ecebea')
   })
-  mesh(shell,new T.PlaneGeometry(w,h),led('#ffffff',{map,transparent:true,alphaTest:.15}),x,y,z,0,angle)
+  mesh(shell,new T.PlaneGeometry(w,h,5,5),led('#ffffff',{map,transparent:true,alphaTest:.15}),x,y,z,0,angle)
  }
  for(const s of [-1,1]){
   const P=(x,y,z)=>[s*x,y,z]

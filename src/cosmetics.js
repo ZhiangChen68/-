@@ -1,10 +1,11 @@
 import * as T from 'three'
+import {scuffs} from './scuffs.js'
 import {rideHeight} from './ride.js'
 import {lightColors} from './mods.js'
 
 // Use the model's local coordinates. Graphics stay on the body when the
 // suspension moves and the two doors use the same shader as the quarter panels.
-function wrapPaint(material,u,vinyl=false){
+function wrapPaint(material,u,marks,vinyl=false){
  material.customProgramCacheKey=()=>vinyl?'pj-vinyl-v1':'pj-paint-v1'
  material.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u)
@@ -34,6 +35,7 @@ function wrapPaint(material,u,vinyl=false){
       diffuseColor.rgb=mix(diffuseColor.rgb,grad,.88);
     }
   `)
+  marks.shader(s)
  }
 }
 
@@ -136,12 +138,14 @@ function glow(body,kit){
 export function makeCosmetics(body,id,m,kit){
  const frame=body.children[0],mat=m.paint,stock=mat.clone(),changeRims=wheels(body,kit,m,id),changeWing=wing(frame,m,id,kit),changeTag=plate(frame,id),changeGlow=glow(body,kit)
  const uniforms={wrapMode:{value:0},replaceVinyl:{value:0},baseCoat:{value:mat.color}}
- wrapPaint(mat,uniforms)
+ const marks=scuffs(kit)
+ wrapPaint(mat,uniforms,marks)
  const flanks=frame.children.filter(o=>o.material?.name==='DR-86 livery').map(o=>o.material)
- flanks.forEach(m=>wrapPaint(m,uniforms,true))
+ flanks.forEach(m=>wrapPaint(m,uniforms,marks,true))
  const presets=[[stock.metalness,stock.roughness],[.26,.128],[.073,.86],[.71,.249]]
  let last
- return v=>{
+ return (v,state)=>{
+  if(state)marks.update(state)
   if(!v||last===v)return
   const [metal,rough]=presets[v.finish]
   mat.metalness=metal;mat.roughness=rough

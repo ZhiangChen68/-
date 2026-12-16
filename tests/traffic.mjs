@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {applyImpact,dents} from '../src/impact.js'
 import {makeTraffic,signal} from '../src/traffic.js'
 import {spawn,solids,move} from '../src/physics.js'
 const traffic=makeTraffic(new T.Scene())
@@ -50,6 +51,33 @@ a.park=false
 a.engine=false
 move(a,k=>k==='KeyW',1/90,solids(),[],()=>{})
 assert.equal(a.rpm,0)
+// Hit a wall on the front left, then touch another with the right rear.
+const wreck=spawn('car',255,445,Math.PI/4)
+const knock=(rear,v)=>{
+ const world=solids()
+ world.addBox(wreck.x+(rear?1:-1)*1.96,wreck.z,1,5,3)
+ wreck.speed=v;wreck.hitDelay=0
+ let hit=false
+ for(let i=0;i<10&&!hit;i++)move(wreck,()=>false,1/90,world,[],(speed,back,side)=>{
+  assert.equal(back,rear)
+  assert(Math.abs(side-(rear?1:-1)*Math.SQRT1_2)<.005)
+  applyImpact(wreck,speed,back,side);hit=true
+ })
+ assert(hit)
+}
+knock(false,22)
+const front=wreck.damage
+assert(front>.15&&wreck.dents.rear===0)
+knock(true,-12)
+assert(wreck.dents.rear>0&&wreck.damage===front+wreck.dents.rear)
+const previous=wreck.dents
+applyImpact(wreck,4.8,true,1)
+assert.equal(wreck.dents,previous)
+applyImpact(wreck,1000,false,1)
+assert.equal(wreck.damage,1)
+assert.equal(wreck.dents.rear,previous.rear)
+assert(wreck.dents.frontX>0&&previous.frontX<0)
+assert.deepEqual(dents({frontX:-21,rear:9,rearX:NaN},.13),{frontX:-1,rear:.13,rearX:0})
 let speed=[]
 for(const damage of [0,.8]){
  const b=spawn('car',255,445);b.damage=damage
