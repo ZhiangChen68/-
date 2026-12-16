@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {rainSurface,surfaceUpdate,addWetSurface} from './wet-coat.js'
 
 // Studio reflection light field. Long ceiling panels and dark flags produce
 // highlights that trace the curvature of the door shoulders and wheel arches.
@@ -29,12 +30,14 @@ export function showroom(){
 // One capture for all finishes, sampled directly without re-generating a
 // filtered environment every frame. Layer 1 excludes the car and wet road.
 export function makePaintProbe(){
+ const rain=surfaceUpdate()
  let target,camera,face=0,lastX=-9999,lastZ=0,lastHour=-100
  return (renderer,scene,p,vehicle,quality,env,force=false)=>{
   if(!vehicle.reflections)return
   const u=vehicle.reflections
   u.strength.value=quality===0?0:1
   if(!quality)return
+  rain(u.rain,env)
   if(!target){
    target=new T.WebGLCubeRenderTarget(192,{type:T.UnsignedByteType,colorSpace:T.SRGBColorSpace})
    camera=new T.CubeCamera(.3,5600,target)
@@ -60,7 +63,7 @@ export function makePaintProbe(){
 }
 
 export function reflectiveCoat(body,m){
- const uniforms={strength:{value:0},localMap:{value:null},dark:{value:0}}
+ const uniforms={rain:rainSurface(body.name),strength:{value:0},localMap:{value:null},dark:{value:0}}
  const materials=new Set([m.paint,m.glass])
  body.children[0].traverse(o=>{
   if(o.material?.name==='DR-86 livery'||o.material?.name==='glazing')materials.add(o.material)
@@ -71,6 +74,7 @@ export function reflectiveCoat(body,m){
   material.customProgramCacheKey=()=>program+(glass?'glass':'lacquer')
   material.onBeforeCompile=(s,r)=>{
    previous.call(material,s,r)
+   addWetSurface(s,uniforms.rain,glass)
    s.uniforms.pjMap=uniforms.localMap;s.uniforms.pjAmount=uniforms.strength;s.uniforms.pjNight=uniforms.dark
    s.fragmentShader='uniform samplerCube pjMap;uniform float pjAmount,pjNight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
     if(pjAmount>.001){
@@ -78,10 +82,12 @@ export function reflectiveCoat(body,m){
       vec3 ray=inverseTransformDirection(reflect(-toEye,normal),viewMatrix);
       float side=pow(1.-clamp(dot(toEye,normal),0.,1.),3.);
       float reflectivity=${glass?'.205+.47*side':'(.042+.22*side)*(1.-smoothstep(.23,.83,roughness))'};
+      reflectivity+=pjDrop.z*.297;
       vec3 exterior=textureCube(pjMap,ray).rgb;
       float contribution=pjAmount*reflectivity*smoothstep(-.11,.069,ray.y);
       outgoingLight=mix(outgoingLight,exterior*(1.18+.58*pjNight),contribution);
       outgoingLight+=exterior*contribution*.14;
+      outgoingLight+=pjDrop.z*(vec3(.024,.036,.045)+exterior*max(0.,ray.y)*.394);
     }
     #include <opaque_fragment>
    `)

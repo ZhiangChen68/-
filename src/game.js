@@ -818,6 +818,11 @@ function init(){
   if(p.kind==='foot')walk.hud(p,homeCall)
   else hud(p,m,index,clock,top,traffic.cars,swapStation(p),nearRace(),goal(),selectedCar,homeCall)
  }
+ function updateClimate(dt,preview=false){
+  env.sheltered=p.indoor||covered(p)
+  env.carSheltered=walk.car?covered(walk.car):env.sheltered
+  climate.update(dt,preview)
+ }
  function tick(now){
   requestAnimationFrame(tick)
   const real=(now-lastFrame)/1000;lastFrame=now
@@ -826,7 +831,7 @@ function init(){
   if(mode==='climate'){
    // Live preview without advancing the vehicle, AI, race timer or game clock.
    delta=0
-   climate.update(clamp(real,0,.12),true)
+   updateClimate(clamp(real,0,.12),true)
    traffic.update(0,time,p,env)
    renderView()
    if(hudTick){hudTick=0;drawHud()}
@@ -836,9 +841,8 @@ function init(){
   delta=clamp(real,0,.12);lag+=delta
   while(lag>=step&&!mode){lag-=step;simulate(step)}
   if(mode)return
-  climate.update(delta)
+  updateClimate(delta)
   navigator.update(p,m,delta)
-  env.sheltered=p.indoor||covered(p)
   traffic.update(delta,time,p,env);audio.update(delta,p,false,env,first)
   renderView();hudTick+=delta
   if(hudTick>=.035){hudTick=0;drawHud()}

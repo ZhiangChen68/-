@@ -48,12 +48,17 @@ export function checkModels(){
   const tip=k=>[blades.getX(k),blades.getY(k),blades.getZ(k)]
   const ends=[0,blades.count/2].map(base=>base+4*18)
   const rest=ends.map(tip)
+  const {pjScreen:{value:screen},pjBlades:{value:pins}}=vehicle.reflections.rain
   for(const wipe of [.32,.7,1]){
    vehicle.animate({...stroke,occupied:true,wipe})
    check(blades.array.every(Number.isFinite),'invalid wiper vertices')
    for(const [k,j] of ends.entries()){
     const [x,y,z]=tip(j)
     check(x<rest[k][0]&&y>rest[k][1]&&z>rest[k][2],'blade failed to follow glass')
+    const bow=screen.z*(x/.61)**2
+    const up=(z-screen.x-bow)/(screen.y-bow/screen.w)
+    const angle=Math.atan2(up-(k?.038:.055),x-(k?pins.y:pins.x))
+    check(Math.abs((k?(angle-.047)/1.911:(angle-.059)/1.733)-wipe)<.006,'water mask out of sync')
    }
   }
   vehicle.animate({...stroke,occupied:true,wipe:0})
@@ -179,5 +184,5 @@ export function checkModels(){
   const frontPlate=frame.getObjectByName('frontLicense')
   check(frontPlate?.material.map&&frontPlate.material.map===frame.getObjectByName('license')?.material.map,'plate mismatch')
  }
- return '8 exteriors, hinges, glass, wiper linkages, steering, seats, 8 sets of lamp controls, 4 lids, 8 struts, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, wiper linkages and water masks, steering, seats, 8 sets of lamp controls, 4 lids, 8 struts, repairs and 24 metric dimensions verified'
 }

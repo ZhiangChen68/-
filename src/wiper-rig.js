@@ -13,6 +13,9 @@ const fittings={
  porsche:   [-.894,.81,-.394,.067,.637,.444,.094],
  ferrari:   [-.928,.89,-.389,.066,.642,.453,.119]
 }
+export const wiperFit=id=>fittings[id]
+// Park angle, travel angle, inner tip and spindle offset for each blade.
+export const blades=[[.059,1.733,.077,.055],[.047,1.911,.065,.038]]
 // Half-width and forward depth of the dark ceramic skirt at the glass base.
 const bases={
  gt:[.61,.078],drift:[.79,.023],trail:[.818,.038],electric:[.618,.083],
@@ -80,7 +83,7 @@ export function makeWiperRig(frame,id,kit){
   return [at(x,bottom,-.013),...edge,at(x,back,-.005)]
  })
  kit.loft(cowl,base,strip)
- for(const [x,dist] of [[first,.055],[second,.038]]){
+ for(const [x,dist] of [[first,blades[0][3]],[second,blades[1][3]]]){
   const z=z0+run*dist+curve(x)*(1-dist/reach)
   kit.cyl(cowl,base,...at(x,z,.003),.018,.023,.013,-Math.acos(run),0,16)
  }
@@ -107,7 +110,7 @@ export function makeWiperRig(frame,id,kit){
   }
  }
  for(const [arm,radius] of [reach,short].entries()){
-  const near=arm?.065:.077,mid=(radius+near)/2
+  const near=blades[arm][2],mid=(radius+near)/2
   const rail=Array.from({length:19},(_,k)=>{
    const t=k/18,f=Math.sin(t*Math.PI)
    return [near+(radius-near)*t,.003+.005*f**.26,.006,.009+.008*f]
@@ -136,13 +139,13 @@ export function makeWiperRig(frame,id,kit){
   if(last===wipe)return
   last=wipe
   for(let j=0;j<2;j++){
-   const angle=j?.047+1.911*wipe:.059+1.733*wipe
+   const angle=blades[j][0]+blades[j][1]*wipe
    rise[j]=Math.sin(angle);across[j]=Math.cos(angle)
   }
   for(let j=0,i=0;j<params.length;j+=4,i++){
    const r=params[j],w=params[j+1],k=params[j+3]
    const x=axles[k]+r*across[k]-w*rise[k]
-   const travel=(k?.038:.055)+r*rise[k]+w*across[k]
+   const travel=blades[k][3]+r*rise[k]+w*across[k]
    const z=z0+travel*run+curve(x)*(1-travel/reach)
    p.setXYZ(i,x,height(x,z)+params[j+2],z)
   }

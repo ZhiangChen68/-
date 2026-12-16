@@ -38,7 +38,8 @@ export function makeClimate(saved){
   wipers:pick(wipers,saved?.wipers,'auto'),
   ambient:pick(ambient,saved?.ambient,'ice')
  }
- const env={time:0,wet:0,rain:0,cloud:0,haze:0,sweep:0,arm:0,previousArm:0,crossedTop:false,sheltered:false}
+ const film=new Float32Array(128).fill(1)
+ const env={time:0,wet:0,film,beads:0,rain:0,cloud:0,haze:0,sweep:0,arm:0,previousArm:0,crossedTop:false,sheltered:false}
  let autoTime=0,phase=0,rest=0,period=.86
  // A single motor drives the exterior linkage, cockpit sweep and swish.
  // Turning off mid-stroke lets it finish at the selected speed and park.
@@ -93,6 +94,16 @@ export function makeClimate(saved){
   env.light=data.lamps==='auto'?(env.lit>.22?'low':'off'):data.lamps
   env.wiper=data.wipers==='auto'?(env.rain>.69?'fast':env.rain>.09?'slow':'off'):data.wipers
   motor(dt)
+  const rain=(env.carSheltered??env.sheltered)?0:env.rain
+  env.beads=lerp(env.beads,rain,instant?1:1-Math.exp(-dt*(rain>env.beads?2.3:.218)))
+  if(env.beads<.001)env.beads=0
+  if(dt>0){
+   for(let i=0;i<film.length;i++)film[i]=Math.min(1,film[i]+dt*rain*.55)
+   if(env.arm||env.previousArm||env.crossedTop){
+    const lo=Math.min(env.arm,env.previousArm),hi=env.crossedTop?1:Math.max(env.arm,env.previousArm)
+    film.fill(0,Math.max(0,Math.floor(lo*(film.length-1))-1),Math.ceil(hi*(film.length-1))+2)
+   }
+  }
   return env
  }
  function set(key,value){
