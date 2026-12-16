@@ -1,9 +1,10 @@
+import {Shape,ExtrudeGeometry} from 'three'
 import {tesla} from './tesla-body.js'
 
 export const model3=(body,m,kit)=>tesla(body,m,kit,false,highland)
 function highland({shell,running,optics,storage,stop,reflector,charge,silk,seam,m,kit,line,surf,run,s,nose,tail}){
  const {paint,vent,metal,trim,white,chrome}=m
- const {steps,facet}=kit
+ const {steps}=kit
  const face=nose.at,back=tail.at
  const {hood}=nose
  // Both edges start on the fender side of the lid seam. The light guide
@@ -58,12 +59,27 @@ function highland({shell,running,optics,storage,stop,reflector,charge,silk,seam,
  for(let j=1;j<=7;j++)line(trim,steps(9,0,1,u=>face(.064*j,.186+.073*u,.018)),.0021)
  line(metal,steps(34,0,.91,t=>face(t,.189+.031*t**4,.009)),.0038)
  if(s===1){
-  // Sunk into the same crown as the centre of the bonnet.
-  const mark=(x,v,h=.004)=>{const [,y,z]=hood(Math.abs(x),.563+v,h);return [x,y,z]}
-  for(const d of [-1,1]){
-   facet(storage.lid,chrome,[mark(0,.061),mark(.046*d,.037),mark(.038*d,.016),mark(.008*d,.023),mark(.004*d,-.091),mark(0,-.122)])
-   kit.rail(storage.lid,chrome,[mark(0,.078),mark(.031*d,.072),mark(.046*d,.055)],.0021)
+  // Two stamped pieces. Sample the crown beneath each vertex so the stem
+  // and the chamfered cap stay flush even in a close-up at grazing angle.
+  const arc=new Shape(),stem=new Shape()
+  arc.moveTo(-48,33);arc.quadraticCurveTo(0,52,48,33)
+  arc.lineTo(46,28);arc.quadraticCurveTo(0,46,-46,28);arc.closePath()
+  stem.moveTo(0,24);stem.lineTo(7,34)
+  stem.quadraticCurveTo(25,33,45,26);stem.lineTo(36,17)
+  stem.bezierCurveTo(35,23,28,24,8,23);stem.lineTo(0,-46)
+  stem.lineTo(-8,23);stem.bezierCurveTo(-28,24,-35,23,-36,17)
+  stem.lineTo(-45,26);stem.quadraticCurveTo(-25,33,-7,34);stem.closePath()
+  const mark=new ExtrudeGeometry([arc,stem],{curveSegments:7,bevelSegments:2,
+   depth:2.2,bevelSize:.36,bevelThickness:.45})
+  const p=mark.attributes.position,cache=new Map()
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),v=p.getY(i),key=Math.abs(x)+'/'+v
+   if(!cache.has(key))cache.set(key,hood(Math.abs(x)*.001075,.554+v*.00303))
+   const [w,y,z]=cache.get(key)
+   p.setXYZ(i,Math.sign(x)*Math.abs(w),y+.00291-p.getZ(i)*.001,z)
   }
+  mark.computeVertexNormals()
+  kit.mesh(storage.lid,mark,chrome)
  }
  // Each C-shaped lamp follows a single curved lens, from the inner point
  // across the black bridge to the red marker under the outer edge.

@@ -181,10 +181,8 @@ export function tesla(body,m,kit,suv,finish){
    })
   }
   const fore=xs.filter(z=>z<=start).map(deck)
-  storage.skin(fore.map(r=>r.slice(0,8)),s)
-  surf(paint,fore.map(r=>r.slice(7)))
   surf(paint,xs.filter(z=>z>=end).map(deck))
-  const ctx={...frame,pt,sideskin,line,surf,run,deck,edges,roofAt,s,running:lamps.guide(s)}
+  const ctx={...frame,pt,fore,sideskin,line,surf,run,deck,edges,roofAt,s,running:lamps.guide(s)}
   const nose=fascia(ctx,false),tail=fascia(ctx,true)
   // Continuous windscreen, dark panoramic glass, rail and individually tinted side panes.
   const cross=suv?-.358:-.402,header=suv?.905:.866
@@ -431,7 +429,7 @@ export function tesla(body,m,kit,suv,finish){
   }
   p.needsUpdate=true;g.computeBoundingBox();g.computeVertexNormals()
  }
- for(const o of panels)if(o.material===paint||o.material===trim){
+ for(const o of [...panels,...storage.lid.children])if(o.material===paint||o.material===trim){
   for(const region of o.geometry.userData.panels||[])panelNormals(o,...region)
   if(o.geometry.userData.seams)joinPaint(o.geometry)
  }

@@ -6,21 +6,34 @@ import {rainSurface,surfaceUpdate,addWetSurface} from './wet-coat.js'
 export function showroom(){
  const w=512,h=256,pixels=new Uint16Array(w*h*4)
  const half=T.DataUtils.toHalfFloat
- const band=(x,a,b,d)=>T.MathUtils.smoothstep(x,a-d,a)* (1-T.MathUtils.smoothstep(x,b,b+d))
+ const ramp=T.MathUtils.smoothstep
+ const band=(x,a,b,d)=>ramp(x,a-d,a)*(1-ramp(x,b,b+d))
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-  const a=(i/w-.5)*Math.PI*2,b=(j/h-.5)*Math.PI
-  const y=Math.sin(b),x=Math.cos(a)*Math.cos(b),z=Math.sin(a)*Math.cos(b)
-  const lateral=Math.abs(x),long=Math.abs(z)
-  const sky=.16+.22*Math.max(0,y)
-  const wall=band(y,.03,.42,.045)*(.2+.78*lateral)
-  const horizon=band(y,.024,.066,.006)*(1.8+.9*Math.sin(5*a))
-  const light=band(y,.48,.653,.032)*band(lateral,.38,1,.041)*4.3+
-   band(y,.778,.936,.037)*band(long,.09,.421,.036)*3.7+
-   band(y,.081,.54,.011)*band(long,.692,.728,.026)*3.2
-  const ground=.043+.421*y*y
-  const panel=y<0?ground:sky+wall+light+horizon
+  const az=(i/w-.5)*Math.PI*2,el=(j/h-.5)*Math.PI
+  const y=Math.sin(el),x=Math.cos(az)*Math.cos(el),z=Math.sin(az)*Math.cos(el)
+  // Intersect the reflection ray with the studio walls, ceiling and floor.
+  // Rectangles then stay straight across a curved body panel.
+  const side=Math.abs(x)+.00001,end=Math.abs(z)+.00001
+  const t=y/side,u=z/side
+  let panel
+  if(y<0){
+   panel=.041+.194*ramp(-y,.04,.706)+.348*band(t,-.36,-.216,.281)*band(u,-2.31,1.94,.625)
+  }else{
+   const a=side/(y+.00001),b=end/(y+.00001),q=x/end,r=y/end
+   const wall=band(u,-4.1,4.1,.472)*band(t,.008,1.25,.109)
+   const farWall=band(q,-.818,.818,.113)*band(r,.001,.923,.158)
+   const fill=.091+.09*ramp(y,.03,1)+wall*(.253+.42*ramp(t,.2,1.2))+.067*farWall*ramp(r,.04,.936)
+   const ceiling=band(a,0,.861,.193)*band(b,0,1.713,.295)
+   const edge=band(b,1.12,1.52,.132)*band(a,.12,1.82,.42)
+   const horizon=band(t,.039,.091,.03)*band(u,-1.38,2.09,.414)
+   const flag=band(u,.86,.957,.012)*band(t,-.19,.941,.069)
+   const strip=band(Math.abs(q),.32,.469,.018)*band(r,.096,1.57,.349)
+   const corner=band(t,.827,1.37,.095)*band(u,-1.16,1.126,.25)
+   const sill=band(t,.028,.071,.034)*band(u,-3.2,2.34,.663)
+   panel=fill+1.35*ceiling+.66*edge+corner*2.74+flag*2.735+horizon*.862+strip*1.82+sill*.373
+  }
   const k=(j*w+i)*4
-  pixels[k]=half(panel*(.91+.1*z));pixels[k+1]=half(panel*.963);pixels[k+2]=half(panel*(1.083-.097*z));pixels[k+3]=half(1)
+  pixels[k]=half(panel*(.957+.064*z));pixels[k+1]=half(panel*.968);pixels[k+2]=half(panel*(1.026-.061*z));pixels[k+3]=half(1)
  }
  const tex=new T.DataTexture(pixels,w,h,T.RGBAFormat,T.HalfFloatType)
  tex.mapping=T.EquirectangularReflectionMapping;tex.needsUpdate=true

@@ -24,7 +24,8 @@ export function frontStorage(shell,m,kit,id){
  const seam=std(0x272830,.256,.335,{side:T.DoubleSide})
  let guides=[]
  function skin(rows,s){
-  loft(lid,m.paint,rows,s<0)
+  const skin=loft(lid,m.paint,rows,s<0)
+  if(!gt)skin.userData.columns=rows[0].length
   if(s>0)guides.push(...rows)
   const edge=rows.map(row=>row.at(-1))
   rail(shell,seam,edge,.0031,edge.length)
@@ -87,7 +88,6 @@ export function frontStorage(shell,m,kit,id){
    const path=steps(32,-.755,.755,u=>point(u,v,.038))
    rail(lid,gt?felt:m.paint,path,.012,33)
   }
-  rail(lid,chrome,[point(-.028,.046,.019),point(-.025,.046,.072),point(.025,.046,.072),point(.028,.046,.019)],.006,25)
   // Measured in body coordinates. A GT tub is deeper and narrower, with
   // its reinforced lip behind the duct. The EV tray widens at the front.
   const centre=gt?-1.421:suv?-1.762:-1.772
@@ -119,9 +119,17 @@ export function frontStorage(shell,m,kit,id){
   loft(bay,trim,apron)
   rail(bay,rubber,apron.map(r=>r[1]),.009,149)
   // The front latch, central release, washer cap and rear cowl.
-  box(bay,inner,0,y-.03,centre-depth-.089,.167,.019,.081)
-  box(bay,m.metal,0,y-.019,centre-depth-.087,.085,.01,.048)
-  box(bay,rubber,0,y-.014,centre-depth-.087,.052,.009,.022)
+  // Use the ramp directly under the striker on the centreline. Its slope
+  // and clearance are different on all three cars, especially the low sedan.
+  const [,a,,,b]=apron[108],base=blend(a,b,.578)
+  const tilt=-Math.atan2(b[1]-a[1],b[2]-a[2])
+  const saddle=(h,x=0)=>[x,base[1]+Math.cos(tilt)*h,base[2]+Math.sin(tilt)*h]
+  box(bay,inner,...saddle(.001),.156,.016,.062,tilt)
+  box(bay,m.metal,...saddle(.011),.103,.006,.045,tilt)
+  box(bay,rubber,...saddle(.015),.056,.003,.016,tilt)
+  for(const s of sides)cyl(bay,chrome,...saddle(.015,s*.041),.0058,.006,.003,tilt,0,6)
+  const catchAt=(base[2]-first[2])/(end[2]-first[2])
+  rail(lid,chrome,[point(-.034,catchAt,.016),saddle(.01,-.016),saddle(.01,.016),point(.034,catchAt,.016)],.0041,26)
   if(!gt){
    const frontZ=centre-depth+.039
    box(bay,trim,0,y-.13,frontZ,.148,.089,.019)

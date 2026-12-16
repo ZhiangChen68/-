@@ -3,7 +3,7 @@ import {makeVehicle as oldCar} from 'before/vehicles.js'
 import {makeVehicle as newCar} from '../src/vehicles.js'
 import {cars} from '../src/cars.js'
 import {modValues} from '../src/mods.js'
-import {lightStudio,polishedFloor,backdrop} from '../src/studio-stage.js'
+import {lightStudio,polishedFloor,backdrop,studioExposure} from '../src/studio-stage.js'
 import {cargoMotion} from '../src/cargo-motion.js'
 import {downloadPNG} from '../src/download.js'
 
@@ -52,7 +52,7 @@ function start(){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'})
  const studio=new T.Scene(),cam=new T.PerspectiveCamera(16.4,2,.065,100)
  lightStudio(studio)
- const lamps=studio.children.filter(o=>o.isLight).map(o=>[o,o.intensity])
+ const illuminate=studioExposure(renderer,studio)
  const floor=polishedFloor(renderer,studio)
  renderer.toneMapping=T.NeutralToneMapping
  const registry=[new Map(),new Map()]
@@ -136,11 +136,6 @@ function start(){
   order.forEach(item=>pressed(item.id,item===car))
   showSelection(car)
   setView(view||'whole')
- }
- function illuminate(dim){
-  renderer.toneMappingExposure=dim?.85:.938
-  studio.environmentIntensity=dim?.42:.834
-  lamps.forEach(([o,n],i)=>o.intensity=dim?n*[.24,.46,1.08,.09][i]:n)
  }
  function present(vehicle,isThumb=false){
   const {v,spec}=vehicle

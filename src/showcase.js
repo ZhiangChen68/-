@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {cargoMotion} from './cargo-motion.js'
 import {icon} from './hud.js'
-import {backdrop,polishedFloor} from './studio-stage.js'
+import {backdrop,polishedFloor,studioExposure} from './studio-stage.js'
 import {downloadPNG} from './download.js'
 
 const clamp=T.MathUtils.clamp,pi=Math.PI
@@ -47,7 +47,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  let view='whole',model,heading=-.867,pitch=.158,zoom=1,reference=3,span=3,dirty=false
  let drag=null,pinch=null,floor,timer
  const focus=new T.Vector3()
- const lights=studio.children.filter(o=>o.isLight).map(o=>[o,o.intensity])
+ const illuminate=studioExposure(renderer,studio)
  const pointers=new Map()
  const button=id=>tools.querySelector('[data-studio="'+id+'"]')
  function mount(node){
@@ -292,14 +292,12 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   try{
    platform.visible=false
    renderer.toneMapping=T.NeutralToneMapping
-   renderer.toneMappingExposure=night?.834:.938
-   studio.environmentIntensity=night?.42:.834
-   if(night)lights.forEach(([o,strength],i)=>{o.intensity=strength*[.24,.46,1.08,.09][i]})
+   illuminate(night)
    floor??=polishedFloor(renderer,studio)
    floor(body,camera,night)
   }finally{
    camera.near=near;camera.fov=fov;camera.updateProjectionMatrix()
-   lights.forEach(([o,strength])=>{o.intensity=strength})
+   if(night)illuminate(false)
    renderer.toneMapping=mode;renderer.toneMappingExposure=exposure
    studio.environmentIntensity=prev;platform.visible=true
   }

@@ -7,14 +7,23 @@ import {studioOcclusion} from './studio-depth.js'
 export function lightStudio(studio){
  studio.environment=showroom()
  studio.environmentIntensity=.82
- studio.add(new T.HemisphereLight(0xf0f8ff,0x604f46,.924))
+ studio.add(new T.HemisphereLight(0xf0f8ff,0x604f46,.553))
  function lamp(x,y,z,color,power){
   const light=new T.DirectionalLight(color,power)
   light.position.set(x,y,z);studio.add(light)
  }
- lamp(-4,7,-2,0xfff0df,1.76)
- lamp(4,3,5,0x8ccfff,1.75)
- lamp(-1,2,6,0xffe2ca,.98)
+ lamp(-4,7,-2,0xfff0df,1.055)
+ lamp(4,3,5,0x8ccfff,.893)
+ lamp(-1,2,6,0xffe2ca,.582)
+}
+
+export function studioExposure(renderer,studio){
+ const sources=studio.children.filter(o=>o.isLight).map((o,i)=>[o,o.intensity,o.intensity*[.4,.76,1.86,.15][i]])
+ return dim=>{
+  renderer.toneMappingExposure=dim?.844:.938
+  studio.environmentIntensity=dim?.451:.916
+  for(const [light,day,night] of sources)light.intensity=dim?night:day
+ }
 }
 
 // Paint the canvas behind the car and the PNG from a single studio palette.

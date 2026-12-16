@@ -10,6 +10,27 @@ const clamp=t=>Math.max(0,Math.min(t,1))
 const smooth=t=>clamp(t)**2*(3-2*clamp(t))
 const bump=x=>Math.exp(-x*x)
 
+// Interpolate in physical width. The transverse derivative vanishes at the
+// middle of the bonnet and the nonuniform station spacing remains intact.
+function crownAt(row,x){
+ const X=i=>Math.abs(row[i][0])
+ const last=row.length-1
+ if(x<=0)return row[0]
+ if(x>=X(last))return row[last]
+ let i=0
+ while(i<last-1&&x>X(i+1))i++
+ const a=row[i],b=row[i+1]
+ const tangent=j=>{
+  if(!j)return 0
+  const k=Math.min(j+1,last)
+  return (row[k][1]-row[j-1][1])/Math.max(.00001,X(k)-X(j-1))
+ }
+ const span=Math.max(.00001,X(i+1)-X(i))
+ const t=clamp((x-X(i))/span)
+ const rise=span*t*(1-t)*((1-t)*tangent(i)-t*tangent(i+1))
+ return [mix(a[0],b[0],t),mix(a[1],b[1],smooth(t))+rise,mix(a[2],b[2],t)]
+}
+
 export function fascia(ctx,rear){
  const {suv,edges,s,frontCut,rearCut,deck,pt,kit,surf,m,floor}=ctx
  const sign=rear?1:-1,limit=rear?rearCut:frontCut
@@ -26,7 +47,7 @@ export function fascia(ctx,rear){
   return p.map((x,i)=>mix(x,q[i],t))
  }
  const byX=p=>Math.abs(p[0])
- const across=t=>boundary(crown,byX,t*span)
+ const across=t=>rear?boundary(crown,byX,t*span):crownAt(crown,t*span)
  const next=rear?null:[...deck(limit+.009),...edges(limit+.009).slice(1,4)]
  const edge=y=>boundary(rim,p=>-p[1],-y)
  const adjacent=edges(limit-sign*.012).slice(3)
@@ -84,7 +105,7 @@ export function fascia(ctx,rear){
   let y=mix(p[1],q[1],v)+d+arch*delta
   if(!rear&&q[2]-p[2]>.002){
    const step=.009/(q[2]-p[2])
-   const dy=(boundary(next,byX,Math.abs(q[0]+(q[0]-p[0])*step))[1]-q[1])/step
+   const dy=(crownAt(next,Math.abs(q[0]+(q[0]-p[0])*step))[1]-q[1])/step
    const slope=q[1]-p[1]-Math.PI*(1-t**3)*delta
    y+=v*v*(v-1)*(dy-slope)*(1-smooth((t-.86)/.14))
   }
@@ -116,6 +137,7 @@ export function fascia(ctx,rear){
   if(t>0&&t<1&&!ys.some(v=>Math.abs(t-v)<.0015))ys.push(t)
  }
  ys.sort((a,b)=>a-b)
+ let bonnet=hood
  const face=ts.map(t=>ys.map(v=>at(t,mix(top(t),low,v))))
  const bumper=surf(m.paint,face)
  bumper.userData.columns=ys.length
@@ -132,10 +154,57 @@ export function fascia(ctx,rear){
   const side=sideLine
   // Subdivide at the actual shut line, retaining the crease that flows into
   // the front quarter. Both surfaces include the same boundary positions.
-  const cap=kit.steps(28,0,1,v=>kit.steps(39,0,side(v),t=>hood(t,v)))
-  const flanks=kit.steps(28,0,1,v=>kit.steps(38,side(v),1,t=>hood(t,v)))
+  const cap=[],flanks=[]
+  const end=byX(crown[12])
+  const distances=[...kit.steps(30,join,end,x=>x),...crown.slice(13).map(byX)]
+  // The section beneath the light and the section up to the windscreen
+  // now form a single moving panel. Both sides have the same edge knots.
+  for(let i=0;i<30;i++){
+   const v=i/30,split=side(v)
+   cap.push(kit.steps(48,0,split,t=>hood(t,v)))
+   flanks.push(distances.map((x,k)=>{
+    const a=mix(k/(distances.length-1),(x-join)/(span-join),smooth(v))
+    return hood(mix(split,1,a),v)
+   }))
+  }
+  for(const row of ctx.fore){
+   const a=byX(row[7])
+   cap.push(kit.steps(48,0,a,x=>crownAt(row,x)))
+   // The rear portion ends at the sill. Continue the last three columns
+   // only over the front corner, where they join the side's shoulder.
+   if(row===ctx.fore[0])flanks.push([...kit.steps(30,join,end,x=>crownAt(crown,x)),...crown.slice(13)])
+  }
+  // Fair the crown from the curved leading edge all the way to the
+  // windscreen. Leave the outer fold on its exact fender coordinates.
+  const front=cap[0],backEdge=cap.at(-1)
+  const fair=(p,u)=>{
+   const first=boundary(front,byX,u*tip)
+   const last=boundary(backEdge,byX,u*byX(backEdge.at(-1)))
+   const f=clamp((p[2]-first[2])/(last[2]-first[2]))
+   const k=suv?.674:.697,n=suv?3.106:2.723
+   const progress=k*(1-(1-f)**n)+(1-k)*f
+   const y=mix(first[1],last[1],progress)-.011*f*(1-f)*u**2
+   return [p[0],mix(y,p[1],smooth((u-.708)/.292)),p[2]]
+  }
+  for(const row of cap.slice(1,-1)){
+   const w=byX(row.at(-1))
+   for(let j=0;j<row.length-1;j++)row[j]=fair(row[j],byX(row[j])/w)
+  }
+  bonnet=(t,v,d=0)=>{
+   const split=side(v)
+   if(t>=split)return hood(t,v,d)
+   const p=hood(t,v)
+   const q=fair(p,byX(p)/byX(hood(split,v)))
+   q[1]+=d
+   return q
+  }
+  const wing=ctx.fore.map(row=>kit.steps(30,byX(row[7]),byX(row[12]),x=>crownAt(row,x)))
+  const back=surf(m.paint,wing)
+  back.userData.columns=31
+  const corner=surf(m.paint,flanks)
+  corner.userData.columns=distances.length
+  shareEdge(back,wing[0].map((_,i)=>i),corner,wing[0].map((_,i)=>i+(flanks.length-1)*distances.length))
   ctx.storage.skin(cap,s)
-  surf(m.paint,flanks)
  }
  // The base returns underneath the body and terminates at the rocker.
  surf(m.trim,ts.map(t=>{
@@ -146,7 +215,7 @@ export function fascia(ctx,rear){
   const [x]=boundary(edges(z).slice(3),p=>-p[1],-y)
   return [x+s*d,y,z]
  }
- return {at,hood,top,side,limit,sideLine}
+ return {at,hood:bonnet,top,side,limit,sideLine}
 }
 
 // Run the lower trim from the centre of each bumper all the way around to

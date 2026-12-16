@@ -356,8 +356,23 @@ export function checkModels(){
    check(bay?.getObjectByName('engine badge')&&bay.getObjectByName('central screen')&&named('intake lettering').length===2,'incomplete engine')
    check(lid.children.some(m=>m.material.name==='glazing'&&m.material.transparent),'opaque hatch')
   }else{
-   check(frame.getObjectByName('front luggage compartment')?.getObjectByName('storage rim'),'empty front compartment')
+   const tray=frame.getObjectByName('front luggage compartment')
+   check(tray?.getObjectByName('storage rim'),'empty front compartment')
    if(id==='porsche')check(lid.getObjectByName('bonnet badge'),'badge did not move with lid')
+   body.updateWorldMatrix(true,true)
+   // Around the catch the sloping centre of a closed lid must obscure
+   // the entire tray. A protruding latch reads as a line below the badge.
+   const parts=[...lid.children,...tray.children].filter(o=>o.isMesh&&o.visible)
+   const normal=frame.position.clone().set(0,-1,0).transformDirection(frame.matrixWorld)
+   const z0=id==='porsche'?-2.074:id==='model3'?-2.268:-2.316
+   for(let k=0;k<=13;k++)for(const x of [-.072,.011,.054]){
+    const src=frame.localToWorld(frame.position.clone().set(x,1.35,z0+k*.014))
+    g.cast.set(src,normal)
+    const ray=g.cast.intersectObjects(parts,false)
+    const trayHit=ray.find(t=>t.object.parent===tray)
+    check(ray[0]?.object.parent===lid,'exposed front latch '+x+' '+k)
+    check(!trayHit||trayHit.distance-ray[0].distance>.009,'low lid clearance '+k)
+   }
   }
   const pt=(o,y=0)=>o.localToWorld(o.position.clone().set(0,y,0))
   const edge=()=>lid.localToWorld(lid.position.clone().set(0,.81,engine?2:-2.04))
