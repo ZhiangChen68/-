@@ -152,25 +152,24 @@ export function roadWheels(body,m,kit,axles,style){
      rib(machined,a,[[.162,-.214,.215,h-.017,0],[.386,-.16,.162,h-.002,.002],[.936,-.086,.09,h+.006,.002],[.98,-.148,.15,h+.007,.002]])
      rib(dark,a,[[.16,.19,.225,h-.018,-.046],[.981,.089,.133,h+.007,-.041]])
     }else if(style==='f8'){
-     // Five hollow stars. Paired tapered branches converge on a narrow,
-     // radiused saddle where the spokes merge into the rim.
-     // Straight rails in the wheel plane, with a curved inner web and
-     // rounded seat. Keeping the rails straight avoids a bowed silhouette.
+     // Five cast spokes. Each web rises towards the shoulder of a long
+     // opening, then blends into the outer rim over a radiused saddle.
      const leg=[[.159,0,.629,h+.001],[.22,0,.629,h+.001],[.275,0,.629,h+.001],
-      [.315,.039,.627,h+.003],[.332,.164,.601,h+.004],[.356,.266,.509,h+.003],
-      [.391,.292,.449,h+.003],[.468,.218,.354,h+.004],[.615,.141,.244,h+.006],
-      [.796,.081,.166,h+.011],[.915,.052,.129,h+.01],[.947,.049,.116,h+.008],
-      [.96,.034,.105,h+.008],[.989,0,.097,h+.005]]
+      [.316,0,.627,h+.001],[.332,.095,.601,h+.002],[.356,.177,.551,h+.003],
+      [.391,.21,.493,h+.003],[.468,.164,.394,h+.004],[.615,.106,.286,h+.006],
+      [.796,.056,.196,h+.008],[.899,.038,.156,h+.009],[.923,.029,.153,h+.008],
+      [.934,.016,.146,h+.008],[.942,0,.137,h+.007],[.976,0,.129,h+.006]]
      for(const g of sides){
-      const web=leg.map(([v,l,k,x])=>steps(5,0,1,t=>{
-       const roll=.0008*Math.sin(t*pi)+.005*t
+      const web=leg.map(([v,l,k,x])=>steps(7,0,1,t=>{
+       const roll=(.00345*Math.sin(t*pi)+.005*t)*T.MathUtils.smoothstep(v,.225,.403)
        return polar(x+roll,v*edge,a+g*(l+(k-l)*t))
       }))
       loft(hub,alloy,web,g===s)
       rib(machined,a,leg.map(([v,l,k,x])=>[v,(k-.009)*g,(k+.005)*g,x+.005,-.002]))
       rib(alloy,a,leg.map(([v,l,k,x])=>[v,(k+.005)*g,(k+.019)*g,x+.003,-.029]))
-      rib(alloy,a,leg.map(([v,l,k,x])=>[v,l*g,(l-.009)*g,x,-.007]))
-      rib(dark,a,leg.map(([v,l,k,x])=>[v,(l-.009)*g,(l-.006)*g,x-.007,-.015]))
+      const opening=leg.slice(3,-1)
+      rib(alloy,a,opening.map(([v,l,k,x])=>[v,l*g,(l-.009)*g,x,-.007]))
+      rib(dark,a,opening.map(([v,l,k,x])=>[v,(l-.009)*g,(l-.006)*g,x-.007,-.015]))
      }
     }else if(style==='gt3'){
      // Five forged Y spokes. Each has a concave web, a stiffening rib
@@ -408,6 +407,8 @@ export function shapeSport(frame,id){
   const geo=obj.geometry,p=geo.attributes.position
   for(let i=0;i<p.count;i++)p.setXYZ(i,...position(p.getX(i),p.getY(i),p.getZ(i)))
   geo.computeVertexNormals();p.needsUpdate=true
+  // Run the surface fit after shaping the nose, sill and wheel arches.
+  for(const panel of geo.userData.panels||[])panelNormals(obj,...panel)
  }
 }
 // The inlet perforations are one indexed mesh, including the recessed ribs.
@@ -433,7 +434,7 @@ export function grille(parent,m,pt,nx,ny){
 // A section can be densely sampled around a wheel opening but sparse above
 // it. Equal weighting of the two tangents keeps the paint highlights smooth
 // across that change of spacing. Duplicate knots still define sharp creases.
-export function panelNormals(mesh,cols){
+export function panelNormals(mesh,cols,offset=0,count=mesh.geometry.attributes.position.count){
  const {position:p,normal:n}=mesh.geometry.attributes
  const center=new T.Vector3(),before=new T.Vector3(),after=new T.Vector3()
  const u=new T.Vector3(),v=new T.Vector3(),prior=new T.Vector3()
@@ -442,12 +443,19 @@ export function panelNormals(mesh,cols){
   else before.fromBufferAttribute(p,i-step).sub(center).normalize()
   if(limitHi)after.set(0,0,0)
   else after.fromBufferAttribute(p,i+step).sub(center).normalize()
+  // A nearly vertical edge at an arch end is the jamb, not the tangent
+  // along the fender. Use the longitudinal sample on the painted side.
+  if(step===cols&&mesh.geometry.userData.panels){
+   if(Math.abs(before.y)>.986)before.set(0,0,0)
+   if(Math.abs(after.y)>.986)after.set(0,0,0)
+  }
   return out.subVectors(after,before)
  }
- for(let i=0;i<p.count;i++){
+ for(let j=0;j<count;j++){
+  const i=j+offset
   center.fromBufferAttribute(p,i)
-  tangent(i,1,i%cols===0,i%cols===cols-1,u)
-  tangent(i,cols,i<cols,i>=p.count-cols,v)
+  tangent(i,1,j%cols===0,j%cols===cols-1,u)
+  tangent(i,cols,j<cols,j>=count-cols,v)
   u.cross(v)
   if(u.lengthSq()<1e-8)continue
   u.normalize()

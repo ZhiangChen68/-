@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {showroom} from './clearcoat.js'
+import {studioOcclusion} from './studio-depth.js'
 
 // The inspection room and the two-version comparison use identical lamps.
 export function lightStudio(studio){
@@ -34,6 +35,7 @@ export function backdrop(ctx,night,dash){
 // Reflect the live, articulated model about y=0. Only redraw while the camera,
 // lights or doors change. A small buffer suffices for the soft floor reflection.
 export function polishedFloor(renderer,studio){
+ const overlay=studioOcclusion(renderer,studio)
  const target=new T.WebGLRenderTarget(1,1,{minFilter:T.LinearFilter,magFilter:T.LinearFilter})
  const uniforms={reflection:{value:target.texture},resolution:{value:new T.Vector2()},strength:{value:.17}}
  const ground=new T.Mesh(new T.PlaneGeometry(76,76),new T.ShaderMaterial({
@@ -79,6 +81,8 @@ export function polishedFloor(renderer,studio){
    renderer.setRenderTarget(oldTarget)
    ground.visible=true
    renderer.render(studio,camera)
+   ground.visible=false
+   overlay(model,camera,night,size)
   }finally{
    ground.visible=false;model.scale.y=scale
    renderer.setRenderTarget(oldTarget)

@@ -29,7 +29,7 @@ export function gt3Hood({frame,m,s,rows,kit,bow,storage,top}){
  loft(frame,m.paint,panel.filter(r=>r[0][2]<=-2.216),s<0)
  storage.skin(panel.filter(r=>r[0][2]>=-2.216&&r[0][2]<=-.904),s)
  loft(frame,m.paint,panel.filter(r=>r[0][2]>=-.904),s<0)
- loft(frame,m.paint,rows.map(row=>row.slice(2)),s<0)
+ loft(frame,m.paint,rows.map(row=>row.slice(2)),s<0).userData.columns=rows[0].length-2
  const dark=led(0x08090e,{side:T.DoubleSide})
  const cavity=steps(44,0,1,t=>{
   const x=.086+.258*t,a=(t*2-1)**8,z=-2.143+.021*a
@@ -136,12 +136,14 @@ export function gt3Nose(frame,m,kit){
   })
   skin(trim,blade)
   facet(frame,dark,blade[0]);facet(frame,trim,blade.at(-1))
-  const marker=steps(16,0,1,t=>{
-   const z=-1.911+.251*t,x=sample(hull,z)[1],h=.469+.021*t
-   const w=.013-.011*(1-t)**4
-   return [pt(x+.003,h+w,z),pt(x+.005,h,z),pt(x+.003,h-w,z)]
+  const marker=steps(28,0,1,t=>{
+   const z=-1.911+.248*t,x=sample(hull,z)[1],h=.465+.023*t
+   const k=Math.sin(Math.PI*t)**.347
+   const w=(.008+.006*t)*k
+   return [pt(x-.002,h+w,z),pt(x+.004*k,h+.81*w,z),
+    pt(x+.006*k,h,z),pt(x+.004*k,h-.87*w,z),pt(x-.002,h-w,z)]
   })
   skin(vent,marker)
-  rail(metal,marker.map(row=>row[1]),.005)
+  skin(metal,marker.map(row=>[row[1],row[2]]))
  }
 }

@@ -56,14 +56,18 @@ export function porsche(body,m,kit){
    const bottom=d<arch?radius+(z>0?.022:0)+sqrt(arch*arch-d*d):.135
    const flush=max(1-T.MathUtils.smoothstep(d,arch,arch+.273),T.MathUtils.smoothstep(abs(z),1.83,2.25))
    const line=max(bottom+.02,b)
+   const knuckle=radius+(z>0?.022:0)
+   // Keep the shoulder highlight independent of the vertical jamb at
+   // the end of the arch. The flat side of the flare has one width.
+   const edge=blend(bottom,max(bottom,knuckle),flush)
    const rise=f-h
    const row=[pt(0,h,z),pt(.32*w,h-.004,z),pt(.458*w,h-.017,z),pt(.523*w,h-.011+.1*rise,z),
     pt(.629*w,h+.66*rise-.009,z),pt(.702*w,f-.012,z),pt(.78*w,f,z),pt(.85*w,f-.009,z),
     pt(.916*w,f-.017-.15*(f-line),z),pt(.968*w,blend(f,line,.56),z),pt(.993*w,blend(f,line,.78),z),
-    pt(w,line,z),pt(.999*w,blend(line,bottom,.12),z),
-    pt((.973+.026*flush)*w,blend(line,bottom,.45),z),
-    pt((.963+.036*flush)*w,blend(line,bottom,.73),z),
-    pt((.97+.029*flush)*w,blend(line,bottom,.91),z),pt((.979+.021*flush)*w,bottom,z)]
+    pt(w,line,z),pt((.999+.001*flush)*w,blend(line,edge,.176),z),
+    pt((.973+.027*flush)*w,blend(line,bottom,.45),z),
+    pt((.963+.037*flush)*w,blend(line,bottom,.73),z),
+    pt((.97+.03*flush)*w,blend(line,bottom,.91),z),pt((.979+.021*flush)*w,bottom,z)]
    if(z<-2.055){
     const fade=T.MathUtils.smoothstep(z,-2.278,-2.055)
     for(let k=0;k<9;k++)row[k][1]=blend(h-.016*(row[k][0]/w)**2,row[k][1],fade)

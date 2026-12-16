@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {shiftLevel,shiftColor} from './cars.js'
+import {horse,crest,teslaLetters} from './insignia.js'
 const pi=Math.PI,tau=2*pi
 const sides=[-1,1]
 const mix=(a,b,t)=>a+(b-a)*t
@@ -19,6 +21,7 @@ export function cabinDetail(body,m,kit,id){
  const leather=std(tesla?0x4b4c51:0x28292d,.04,.612,ds)
  const shadow=std(0x080b10,.01,.93,ds)
  const satin=std(0x161b21,.16,.49,ds)
+ const mat=std(0x17191e,.016,.962,{...ds,envMapIntensity:.15})
  const inlay=std(tesla?0x5f646b:f8?0x382d28:0x3d3f44,.07,.745,ds)
  const color=tesla?0x89bfff:gt?0xb9ad85:f8?0xf6b51d:0xad4a4d
  const stitch=std(color,.17,.375,ds)
@@ -45,10 +48,21 @@ export function cabinDetail(body,m,kit,id){
     point(x,floor+.021,.381),point(x,floor+.074,sport?.52:1.283)]
   })
   loft(main,shadow,foot)
-  loft(main,satin,steps(13,0,1,t=>{
-   const x=.202+.449*t
-   return [point(x,floor+.102,-.689),point(x,floor+.03,-.537),point(x,floor+.026,-.107)]
-  }))
+  const carpet=steps(18,0,1,t=>{
+   const x=.202+.449*t,r=.029*(2*t-1)**12
+   return [point(x,floor+.102-r,-.689+r),point(x,floor+.035,-.55),
+    point(x,floor+.03,-.381),point(x,floor+.026,-.107-r)]
+  })
+  loft(main,mat,carpet)
+  for(const row of [carpet[0],carpet.at(-1)])rail(main,shadow,row,.005,17)
+  for(const k of [0,3])rail(main,shadow,carpet.map(row=>row[k]),.005,16)
+  for(const x of [.218,.634])cyl(main,shadow,s*x,floor+.028,-.161,.01,.011,.005,0,0,15)
+  if(s<0){
+   box(main,shadow,-.425,floor+.034,-.436,.195,.008,.156)
+   for(let j=-4;j<=4;j++)box(main,mat,-.425,floor+.038,-.436+j*.015,.18,.005,.007)
+   box(main,m.metal,-.606,floor+.093,-.626,.084,.16,.014,-.663)
+   for(let j=-2;j<=2;j++)box(main,shadow,-.606+j*.014,floor+.098,-.62,.006,.131,.006,-.663)
+  }
   // Close the front wheel housing on the cabin side of the A pillar.
   inset(main,shadow,steps(7,-.851,-.589,d=>[
    point(.642,floor,d),point(.667,height-.243,d),point(.718,height-.149,d),
@@ -230,11 +244,12 @@ export function cabinDetail(body,m,kit,id){
  const dash=steps(62,-panelWidth,panelWidth,x=>{
   const high=height-.021-.029*(x/panelWidth)**2
   const d=rearAt(x),bend=crown(x)
-  return [[x,high-.162,d-.496],[x,high-.041,d-.416],[x,high,d-.243],
+  const wheelWell=(gt?.165:f8?.094:.051)*T.MathUtils.smoothstep(Math.abs(x),.376,.581)
+  return [[x,high-.162,d-.496+wheelWell],[x,high-.041,d-.416+.692*wheelWell],[x,high,d-.243],
    [x,high+.009+bend*.641,d-.144],[x,high+.006+bend,d-.067],
    [x,high-.002+bend,d-.021],[x,high-.019+bend,d+.002],[x,high-.041+bend,d],
    [x,high-.091,d-.042],[x,high-.127,d-.006],[x,high-.179,d+.004],
-   [x,high-.219,d-.011],[x,high-.292,d-.115],[x,high-.313,d-.272],[x,high-.162,d-.496]]
+   [x,high-.219,d-.011],[x,high-.292,d-.115],[x,high-.313,d-.272],[x,high-.162,d-.496+wheelWell]]
  })
  inset(main,satin,dash)
  loft(main,leather,dash.map(row=>row.slice(9,13).map(([x,y,d])=>[x,y,d+.002])))
@@ -345,14 +360,52 @@ export function cabinDetail(body,m,kit,id){
   cyl(wheel,satin,.073,-.068,.025,.02,.019,.015,half)
   box(wheel,red,.073,-.068,.035,.01,.033,.009,0,0,.47)
  }
- cyl(wheel,satin,0,0,0,.071,.068,.073,half)
  if(tesla){
-  for(const t of [-.007,0,.007])box(wheel,m.metal,0,t,.038,.063,.002,.003)
- }else if(f8||gt){
-  cyl(wheel,clock,0,0,.037,.023,.023,.006,half,0,f8?24:6)
-  box(wheel,shadow,0,.001,.041,.009,.024,.003,0,0,-.348)
- }else hoop(wheel,stitch,0,0,.039,.018,.004)
+  inset(wheel,satin,[[-.029,.066,.065],[-.006,.085,.064],[.031,.084,.063],[.043,.075,.056],[.046,.055,.044]]
+   .map(([z,w,h])=>steps(34,0,tau,t=>{
+    const y=curve(Math.sin(t))
+    return [w*curve(Math.cos(t))*(1+.063*y),y*h-.006,z]
+   })))
+  for(const [i,letter] of teslaLetters.entries())for(const points of letter){
+   const path=points.map(([x,y])=>new T.Vector2((x-10+(i-2)*32)*.00061,(y-9)*.00061))
+   kit.mesh(wheel,new T.ShapeGeometry(new T.Shape(path)),m.chrome,0,0,.0466)
+  }
+ }else{
+  cyl(wheel,satin,0,0,0,.071,.068,.073,half)
+  if(f8||gt){
+   const map=kit.texture(192,192,c=>{
+    c.translate(96,96);c.scale(1.96,1.96)
+    if(f8){c.scale(.854,1.133);horse(c)}else crest(c)
+   })
+   if(f8){
+    cyl(wheel,clock,0,0,.038,.026,.026,.007,half,0,36)
+    hoop(wheel,m.metal,0,0,.042,.025,.0026)
+    rail(wheel,shadow,steps(12,-.054,.054,x=>[x,.174-2*x*x,.016]),.0064,21)
+   }
+   const size=f8?.046:.052
+   const enamel=std(0xffffff,.14,.386,{map,alphaTest:.4})
+   kit.mesh(wheel,new T.PlaneGeometry(size,size),enamel,0,0,f8?.042:.038).name='wheel badge'
+  }else hoop(wheel,stitch,0,0,.039,.018,.004)
+ }
  bake(wheel)
+ let revStrip
+ if(f8){
+  const points=[],colors=[]
+  for(let i=0;i<9;i++){
+   const x=.011*(i-4),y=.174-2*x*x
+   const color=new T.Color(shiftColor(i))
+   for(let j=0;j<10;j++){
+    points.push(x,y,.0232)
+    for(const k of [j,j+1])points.push(x+.0039*Math.cos(k*tau/10),y+.0039*Math.sin(k*tau/10),.023)
+    for(let k=0;k<3;k++)colors.push(color.r,color.g,color.b)
+   }
+  }
+  revStrip=new T.BufferGeometry()
+  revStrip.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  revStrip.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  revStrip.setDrawRange(0,0)
+  kit.mesh(wheel,revStrip,kit.led(0xffffff,{vertexColors:true})).name='shift lights'
+ }
  // Mirror stalk and a separate silvered insert under the windscreen header.
  const mirrorZ=ev?-.541:-.356,headerZ=mirrorZ-.052
  const pane=body.children[0].children.filter(o=>o.material?.name==='glazing')
@@ -366,6 +419,7 @@ export function cabinDetail(body,m,kit,id){
  main.userData.seat={x:dx,y:base+.135,z:z-.032,wheelY:dy,wheelZ:dz,scale:sport?.819:.923}
  let last
  main.userData.update=state=>{
+  if(revStrip)revStrip.setDrawRange(0,30*shiftLevel(state))
   if(needle)needle.rotation.z=2.18-4.45*Math.min(1,Math.max(0,state.rpm||0)/(state.car?.redline||9600))
   const tint=state.car?.mods?.trim||0
   if(last===tint)return

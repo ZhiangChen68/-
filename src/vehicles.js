@@ -112,20 +112,22 @@ function bake(group) {
   for(const node of [...group.children]) {
     if(!node.isMesh || node.material.map)continue;
     const m=node.material;
-    if(!byFinish.has(m)) byFinish.set(m,{p:[],norm:[],ix:[]});
-    const {p,norm,ix}=byFinish.get(m),off=p.length/3;
+    if(!byFinish.has(m)) byFinish.set(m,{p:[],norm:[],ix:[],panels:[]});
+    const {p,norm,ix,panels}=byFinish.get(m),off=p.length/3;
     node.updateMatrix();
     const g=node.geometry.applyMatrix4(node.matrix);
+    if(node.userData.columns)panels.push([node.userData.columns,off,g.attributes.position.count]);
     for(const v of g.attributes.position.array)p.push(v);
     for(const v of g.attributes.normal.array)norm.push(v);
     if(g.index) for(const v of g.index.array)ix.push(v+off);
     else for(let i=0;i<g.attributes.position.count;i++)ix.push(i+off);
     group.remove(node);g.dispose();
   }
-  for(const [m,{p,norm,ix}] of byFinish) {
+  for(const [m,{p,norm,ix,panels}] of byFinish) {
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
     g.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));
+    if(panels.length)g.userData.panels=panels;
     g.setIndex(ix);mesh(group,g,m);
   }
 }

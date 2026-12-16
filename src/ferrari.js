@@ -1,7 +1,7 @@
 import {f8Engine} from './f8-engine.js'
 import * as T from 'three'
 import {horse} from './insignia.js'
-import {f8Nose} from './f8-front.js'
+import {f8Nose,f8Headlights} from './f8-front.js'
 import {f8Rear} from './f8-rear.js'
 import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,rollArches} from './automotive.js'
 
@@ -9,7 +9,7 @@ import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,rollArches} from './
 // Its curved fenders, side ducts and canopy share section heights at their seams.
 export function ferrari(body,m,kit){
  const {mesh,box,pod,strut,rail,loft,facet,sample,steps,bake,badge,contact,std,led}=kit
- const {paint,glass,trim,chrome,metal,white,red}=m
+ const {paint,trim,chrome,metal}=m
  const shell=new T.Group()
  body.add(shell)
  const pi=Math.PI,front=-1.348,rear=1.302
@@ -46,12 +46,62 @@ export function ferrari(body,m,kit){
  const sat=(x,a=0,b=1)=>T.MathUtils.smoothstep(x,a,b)
  const mix=(a,b,t)=>a+(b-a)*t
  const shape=z=>sample(hull,z)
+ function modelIntake(rows,surface,P){
+  const duct=[]
+  // A recessed black return closes the floor and the wheel housings.
+  surface(liner,rows.map(row=>row.slice(17)))
+  const interpolate=(a,b,t)=>a.map((v,j)=>mix(v,b[j],t))
+  const outer=rows.map(row=>{
+   const z=row[0][2],w=shape(z)[1]
+   // Keep the original knots at both ends of each transition.
+   const inner=[7,7.525,8,8.51,9,9.25,9.47,9.75,10,10.53,11].map(k=>{
+    const i=Math.floor(k)
+    return interpolate(row[i],row[i+1],k-i)
+   })
+   if(z>.447&&z<1.163){
+    const blend=sat(z,.447,inletStart)*(1-sat(z,inletEnd,1.163))
+    const t=Math.max(0,Math.min(1,(z-inletStart)/(inletEnd-inletStart)))
+    const depth=Math.sin(pi*t)**.536
+    const h=.826+.089*t+.022*depth
+    const gap=depth*(.151+.078*(1-t))*(1-sat(t,.133,1.154)*.76)
+    const low=Math.max(row[11][1]+.008,h-gap)
+    const x=w-.049+.043*sat(t,.02,.739)
+    const b=w-.073+.051*sat(t,.106,.651)+.021*t
+    const entry=P(x,h,z),exit=P(b,low,z)
+    if(z>=inletStart&&z<=inletEnd){
+     const d=.159*depth
+     duct.push([entry,P(x-.012*depth,h-.013*depth,z),P(x-d,h-.023*depth,z),
+      P(b-d,low+.019*depth,z),P(b-.019*depth,low+.012*depth,z),exit])
+    }
+    // Follow the rising wheel arch without introducing a new panel seam.
+    const lip=[row[7],P(w*.877,h+.034,z),P(x-.015,h+.021,z),P(x+.003,h+.008,z),entry,
+     exit,P(b+.011,low-.008,z),P(mix(b,w,.385),mix(low,row[11][1],.325),z),
+     P(mix(b,w,.72),mix(low,row[11][1],.711),z),P(w-.003,mix(low,row[11][1],.891),z),row[11]]
+    for(let j=1;j<lip.length-1;j++)inner[j]=interpolate(inner[j],lip[j],blend)
+   }
+   return row.slice(0,7).concat(inner,row.slice(12,18))
+  })
+  const skin=surface(paint,outer),cols=outer[0].length
+  skin.userData.columns=cols
+  const index=skin.geometry.index,remain=[]
+  // Remove only the faces spanning the mouth. The duct walls start at
+  // the same knots as the painted surround, including both pointed ends.
+  for(let i=0;i<index.count;i+=6){
+   const j=index.getX(i),z=outer[Math.floor(j/cols)][0][2]
+   if(j%cols===11&&z>=inletStart&&z<inletEnd)continue
+   for(let k=i;k<i+6;k++)remain.push(index.getX(k))
+  }
+  skin.geometry.setIndex(remain)
+  surface(liner,duct)
+ }
  const arches=[front,rear]
  const hook=-2.071
  const stations=steps(24,hook,front-arch-.0004,z=>z)
  stations.push(...steps(74,front+arch+.0004,rear-arch-.0004,z=>z))
  stations.push(...steps(30,rear+arch+.0004,tail,z=>z))
  for(const z of arches)stations.push(...steps(54,0,pi,t=>z-(arch-.00001)*Math.cos(t)))
+ const inletStart=.509,inletEnd=1.014
+ stations.push(...steps(6,.447,.498,z=>z),...steps(48,inletStart,inletEnd,z=>z),...steps(10,1.023,1.163,z=>z))
  stations.sort((a,b)=>a-b)
  function emblem(x,y,z,w,h,angle=0,shield=false){
   const map=kit.texture(144,182,c=>{
@@ -90,11 +140,6 @@ export function ferrari(body,m,kit){
     P(w,belt,z),P(w-.001,mix(belt,low,.19-.142*waist),z),P(w-taper*.441-belly*.33,mix(belt,low,.43),z),
     P(w-taper*.683-belly*.67,mix(belt,low,.704),z),P(w-taper*.481-belly*.7,mix(belt,low,.833),z),
     P(w-taper*.224-belly*.441,mix(belt,low,.949),z),P(w-.016-belly*.34,low,z),P(.689*w,low,z)]
-   const recess=.165*sat(z,.392,.587)*(1-sat(z,.889,1.11))
-   if(recess)for(let j=8;j<pts.length;j++){
-    const v=pts[j]
-    v[0]-=s*recess*sat(v[1],.591,.766)*sat(Math.abs(v[0]),.815,.896)
-   }
    return pts
   }
   const rows=stations.map(section)
@@ -110,7 +155,9 @@ export function ferrari(body,m,kit){
     p[1]=mix(p[1],j===4?.632:.397,k)
    }
   }
-  surface(paint,rows)
+  // Cut the intake directly into the quarter panel. Its upper and lower
+  // lips share vertices with the shoulder and the swage above the door.
+  modelIntake(rows,surface,P)
   // Re-use the exact transverse sections when laying out markers and cut lines.
   function hood(x,z,add=.002){
    const row=section(z)
@@ -151,37 +198,18 @@ export function ferrari(body,m,kit){
    facet(shell,liner,arc.map(([,y,z])=>P(.59,y,z)))
   }
 
-  // Recess above the door handle, split by the painted side blade.
-  const scoop=steps(52,0,1,t=>{
-   const z=.483+.58*t,w=shape(z)[1],lift=Math.sin(pi*t)**.5
-   const high=.842+.082*sat(t,.139,.824)+.008*lift
-   const low=.829-.16*sat(t,0,.302)+.242*sat(t,.116,1.043)
-   const upper=w-.03*(1-sat(t,0,.528))
-   const bottom=w+.006-.052*(1-t)**1.62
-   const depth=.079*lift
-   const root=flank(z,Math.max(low-.135,.621),-.029)
-   const edge=mix(bottom,Math.abs(root[0]),.291)
-   return [P(w-.152,high-.013,z),P(upper-.064,high+.016,z),P(upper-.019,high+.014,z),
-    P(upper-.009,high+.002,z),P(upper-.021,high-.012*lift,z),
-    P(upper-depth,high-.026*lift,z),P(bottom-depth,low+.024*lift,z),
-    P(bottom-.029,low+.005*lift,z),P(bottom-.009,low,z),P(bottom,low-.012,z),
-    P(edge,mix(low,root[1],.584),z),root]
-  })
-  surface(liner,scoop.map(row=>row.slice(3,9)))
-  surface(paint,scoop.map(row=>row.slice(0,5)))
-  surface(paint,scoop.map(row=>row.slice(7)))
-  for(const row of [scoop[0],scoop.at(-1)])facet(shell,liner,row.slice(3,9))
-  line(ink,scoop.map(row=>row[4]),.003)
-  const vane=steps(34,0,1,t=>{
-   const z=.474+.497*t,w=shape(z)[1]
-   const h=.821+.049*t+.014*Math.sin(pi*t)
-   const x=w-.084+.072*sat(t,0,.46)-.104*sat(t,.66,1)
-   return [P(x-.079,h-.023,z),P(x-.019,h-.014,z),P(x+.005,h-.009,z),
-    P(x+.012,h,z),P(x+.009,h+.008,z),P(x-.026,h+.012,z),P(x-.103,h+.01,z)]
+  // The blade crosses the mouth, leaving the narrow upper duct open.
+  const vane=steps(36,0,1,t=>{
+   const z=.516+.467*t,w=shape(z)[1]
+   const h=.797+.069*t+.001*Math.sin(pi*t)
+   const x=w-.071+.048*sat(t,0,.176)-.017*sat(t,.583,1)
+   const d=.004+.005*Math.sin(t*pi)**.5
+   return [P(x-.092,h-d,z),P(x-.029,h-d,z),P(x-.006,h-.688*d,z),
+    P(x+.005,h,z),P(x+.001,h+.633*d,z),P(x-.019,h+d,z),P(x-.084,h+d,z)]
   })
   surface(carbon,vane.map(row=>row.slice(0,3)))
   surface(paint,vane.map(row=>row.slice(2)))
-  facet(shell,paint,vane[0]);facet(shell,ink,vane.at(-1))
+  for(const row of [vane[0],vane.at(-1)])facet(shell,liner,row)
   // Sculpted rocker, contrasting inset and the rising crease below the door.
   const skirt=steps(64,front+arch,rear-arch,z=>{
    const v=sat(z,-.207,.894)
@@ -261,7 +289,8 @@ export function ferrari(body,m,kit){
   surface(paint,steps(54,-.931,.88,z=>{
    const [x,y,u]=cabin(z)[7]
    const [,w]=shape(u)
-   return [[x,y+.001,u],hood(w*.855,u,.002),hood(w*.926,u,.001)]
+   const limit=sat(u,.296,.472)
+   return [[x,y+.001,u],hood(w*(.855-.032*limit),u,.002),hood(w*(.926-.074*limit),u,.001)]
   }))
   // Split mirror shell with a raised top and a separate glazed face.
   const mirrorStart=shell.children.length
@@ -277,52 +306,7 @@ export function ferrari(body,m,kit){
   line(trim,mirror.map(r=>r.at(-1)),.005)
   kit.collectDoor(shell,mirrorStart,s,'door mirror')
 
-  // Low swept LED units in the outer corners. The dark brake cooling
-  // channel continues over the lamp, its edges tracking the bonnet surface.
-  const eye=steps(32,0,1,t=>{
-   const z=-2.321+.316*t
-   const inner=.589+.232*t-.04*Math.sin(t*pi)
-   const outer=.679+.207*Math.pow(t,.536)
-   const bump=.002+.004*Math.sin(pi*t)
-   return [hood(inner,z,bump),hood(mix(inner,outer,.33),z,bump+.005),hood(mix(inner,outer,.67),z,bump+.004),hood(outer,z,bump)]
-  })
-  surface(ink,eye);line(trim,eye.map(r=>r[0]),.006)
-  line(ink,eye.map(r=>r.at(-1)),.006)
-  const optics=steps(25,0,1,t=>{
-   const z=-2.299+.248*t,x=.611+.221*Math.pow(t,.8)
-   return [hood(x,z,.019),hood(x+.028,z,.018)]
-  })
-  surface(metal,optics)
-  const drl=steps(28,0,1,t=>hood(.603+.217*t,-2.313+.116*t**1.967,.014))
-  line(ink,drl.map(([x,y,z])=>[x,y-.007,z+.006]),.017)
-  line(chrome,drl,.012)
-  line(white,drl.map(([x,y,z])=>[x,y+.003,z-.011]),.009)
-  for(let i=0;i<3;i++){
-   const [x,y,z]=eye[9+i*5][2]
-   pod(shell,chrome,x,y+.003,z,.028,.013,.031)
-   pod(shell,glass,x,y+.006,z-.004,.023,.012,.029)
-   pod(shell,white,x,y+.006,z-.022,.011,.007,.009)
-  }
-  const cover=std(0x6583a2,.36,.084,{side:T.DoubleSide,transparent:true,opacity:.371,depthWrite:false})
-  const canopy=eye.map((r,j)=>r.map(([x,y,z],i)=>{
-   const d=Math.sin(pi*j/(eye.length-1))**.392
-   return [x,y+.002+(i===1||i===2?.029:.004)*d,z-.009*d]
-  }))
-  surface(cover,canopy)
-  for(const edge of [0,3])surface(ink,eye.map((row,j)=>{
-   const [x,y,z]=row[edge]
-   return [[x,y-.012,z],row[edge],canopy[j][edge]]
-  }))
-  const slot=steps(21,0,1,t=>{
-   const z=-2.092+.292*t
-   return [hood(.778+.058*t,z,.004),hood(.884+.014*t,z,.004)]
-  })
-  surface(ink,slot);line(trim,slot.map(r=>r[1]),.004)
-  const channel=steps(25,0,1,t=>{
-   const z=-2.123+.307*t,x=.786+.05*t,w=.894+.001*t
-   return [hood(x,z,.007),hood(.5*(x+w),z,.008),hood(w,z,.007)]
-  })
-  surface(ink,channel)
+  const drl=f8Headlights({shell,kit,m,ink,hood,surface,line,mix})
   line(carbon,steps(31,0,1,t=>hood(.549+.17*t,-2.235+1.104*t,.003)),.003)
   line(ink,steps(51,0,1,t=>hood(.55*t,-2.266+.031*t**6,.0023)),.0023)
   f8Nose({shell,kit,m,carbon,ink,surface,line,P,s,mix,sat,section,shape,hook,hood,nose,front,arch})

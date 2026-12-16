@@ -90,6 +90,14 @@ export function checkModels(){
    continue
   }
   const engine=id==='ferrari'
+  if(engine||id==='porsche')check(frame.getObjectByName('steering wheel').getObjectByName('wheel badge')?.material.map,'steering badge')
+  if(engine){
+   const strip=frame.getObjectByName('shift lights').geometry
+   for(const [rpm,engine,count] of [[900,true,0],[6550,true,150],[7900,true,270],[7900,false,0]]){
+    display({rpm,engine})
+    check(strip.drawRange.count===count,'F8 shift strip '+rpm)
+   }
+  }
   check(lid?.parent.name==='lid hinge','missing hinged cover')
   const named=name=>{
    const matches=[]

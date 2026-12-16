@@ -2,6 +2,7 @@ import * as T from 'three'
 import {makeGTWheel} from './gt-wheel.js'
 import {canvasLayer,gradient,fill,stroke,panel,disc,radial,label} from './cabin-tools.js'
 
+import {shiftLevel,shiftColor} from './cars.js'
 import {horse,crest} from './insignia.js'
 
 function switchFaces(root,f8){
@@ -122,7 +123,7 @@ function revLights(root){
  layer.texture.generateMipmaps=false;layer.texture.minFilter=T.LinearFilter
  let last=-1
  return p=>{
-  const level=p.engine?Math.max(0,Math.min(9,Math.floor((p.rpm-4660)/350))):0
+  const level=shiftLevel(p)
   if(level===last)return
   last=level
   c.clearRect(0,0,242,52)
@@ -130,7 +131,7 @@ function revLights(root){
   const slot='M-112 1Q0 -31 112 1Q124 7 113 23Q0 -6 -113 23Q-124 7 -112 1Z'
   fill(c,slot,'#100e10');stroke(c,slot,'#847369',1.4)
   for(let i=0;i<9;i++){
-   const x=(i-4)*24,y=-4+x*x/832,lit=i<level,col=i<5?'#ff2c0d':i<7?'#4c98ff':'#fbf8ff'
+   const x=(i-4)*24,y=-4+x*x/832,lit=i<level,col=shiftColor(i)
    disc(c,x,y,8.6,'#07070a');disc(c,x,y,7.5,lit?col:'#372120')
    if(lit){c.shadowBlur=19;c.shadowColor=col}
    disc(c,x,y,6.4,lit?col:'#211214')

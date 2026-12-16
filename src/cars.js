@@ -34,3 +34,8 @@ export function sprint(car){
  }
  return (ticks/90).toFixed(2)
 }
+
+
+// The cockpit and the third-person cabin use one nine-segment shift strip.
+export const shiftColor=i=>i<5?'#ff2c0d':i<7?'#4c98ff':'#fbf8ff'
+export const shiftLevel=p=>p.engine?Math.max(0,Math.min(9,Math.floor(((p.rpm||0)-4660)/350))):0

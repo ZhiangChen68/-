@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {teslaLetters} from './insignia.js'
 
 // A continuous leather rim, two touch pads and a bowed airbag. The material id
 // is constant over a triangle so the rotating assembly takes one opaque draw.
@@ -187,14 +188,7 @@ export function makeTeslaWheel(uniforms,stalk=false){
  },BOSS)
 
  // Individual chrome relief letters catch highlights as the wheel turns.
- const badge=[
-  [[[0,17],[20,17],[18.5,14.6],[1.5,14.6]],[[8.3,13],[11.7,13],[10.8,0],[9.2,0]]],
-  [0,7.3,14.6].map(y=>[[0,y+2.4],[20,y+2.4],[18.3,y],[1.6,y]]),
-  [[[0,17],[20,17],[18.3,14.6],[3,14.6],[3,9.7],[20,9.7],[20,0],[0,0],[1.6,2.4],[17,2.4],[17,7.3],[0,7.3]]],
-  [[[1,17],[4,17],[4,2.4],[19,2.4],[17.5,0],[1,0]]],
-  [[[0,17],[20,17],[18.6,14.6],[1.4,14.6]],[[.6,0],[.6,10.2],[19.4,10.2],[19.4,0],[16.6,0],[16.6,7.7],[3.4,7.7],[3.4,0]]]
- ]
- badge.forEach((letter,i)=>letter.forEach(points=>{
+ teslaLetters.forEach((letter,i)=>letter.forEach(points=>{
   const shape=polygon(points.map(([x,y])=>[x-10+(i-2)*32,y-4]))
   relief(shape,VOID,70.8,1,.65)
   relief(shape,BADGE,72,1,.22)
