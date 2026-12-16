@@ -154,7 +154,7 @@ export function makeShell(scene){
   if(model!==p.car){
    model=p.car
    stitching.set(model.id==='gt'?'#ff0000':model.tint)
-   bodyTint.set(model.id==='electric'?'#f6fcff':model.id==='drift'?'#2368ff':stitching)
+   bodyTint.set(model.paint??stitching)
   }
   const w=Math.max(.74,view*H/W),k=Math.min(w,1.04)
   sides.scale.x=w
@@ -168,5 +168,5 @@ export function makeShell(scene){
   fender.color.copy(surface.color)
   nose.position.y=.9*Math.sin(time*9)*load
  }
- return {stage,core,mirror,pose,paddles}
+ return {stage,core,mirror,pose,paddles,rearTexture:target.texture}
 }

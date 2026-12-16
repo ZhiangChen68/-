@@ -116,7 +116,7 @@ export function makeAudio(){
     set(g.air.freq,270+wind*1280+boost*970,.15);
 
     const rpm=clamp((p.rpm-900)/8200);
-    const electric=p.car?.id==='electric';
+    const electric=p.car?.ev;
     const hz=electric?65+rpm*285:(27+rpm*86+Math.sin(7*elapsed)*.5)*(p.car?.tone??1);
     set(g.motor.freq,hz,.075);
     set(g.motor.level,flying?0:electric?.019*load+.012*rpm:.072+load*.080+rpm*.04);

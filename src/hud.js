@@ -59,7 +59,7 @@ function dial(p){
  if(!air){c.fillStyle='#79f3dc';c.beginPath();c.roundRect(19,32,24,23,6);c.fill();text(c,gear,31,45,'italic 900 16px','#0e1a2a')}
  if(air)text(c,'ALT  '+Math.round(p.y)+' m',0,78,'bold 20px',color)
  else{
-  text(c,p.boost?'BOOST':p.car.id==='electric'?'POWER':'N₂O',0,82,'italic bold 14px',p.boost?orange:color)
+  text(c,p.boost?'BOOST':p.car.ev?'POWER':'N₂O',0,82,'italic bold 14px',p.boost?orange:color)
   c.transform(1,0,-.31,1,0,0)
   for(let j=0;j<18;j++){c.fillStyle=j/18<p.charge?(p.boost?orange:color):'#ffffff40';c.fillRect(j*8-40,98,6,6)}
  }
@@ -95,13 +95,14 @@ export function makePlan(blocks){
   c.fillStyle='#2a5853';c.fillRect(s>0?211:-245,-2000,34,4000)
  }
 }
-export function drawMap(canvas,p,m,index,ai,large=false){
+export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
  const c=canvas.getContext('2d'),size=canvas.width
  c.save();c.clearRect(0,0,size,size);c.translate(size/2,size/2)
  c.scale(size/400,size/400)
  const scale=large?.097:.445,centerX=large?0:p.x,centerZ=large?0:p.z
  const f=(a,b)=>[(a-centerX)*scale,(b-centerZ)*scale]
- if(!large){c.beginPath();c.arc(0,0,181,0,tau);c.clip();c.rotate(p.yaw)}
+ if(!large&&!rect){c.beginPath();c.arc(0,0,181,0,tau);c.clip()}
+ if(!large)c.rotate(p.yaw)
  c.fillStyle=large?'#192b3f':'#0d1b2ef2';c.fillRect(-300,-300,600,600)
  const str=large?1.75:10
  if(cityPlan)c.drawImage(cityPlan,...f(-2048,-2048),4096*scale,4096*scale)
@@ -143,7 +144,7 @@ export function drawMap(canvas,p,m,index,ai,large=false){
  }
  for(const [j,o] of stations.entries())tag(c,...point(o.x,o.z),large?String.fromCharCode(65+j):'H',color,large?9:16)
  c.save();let pos=point(p.x,p.z)
- if(!large){arc(c,178,0,tau,'#ffffff85',5);arc(c,171,0,tau,'#1420329a',5)}
+ if(!large&&!rect){arc(c,178,0,tau,'#ffffff85',5);arc(c,171,0,tau,'#1420329a',5)}
  c.translate(...pos);if(large){c.rotate(-p.yaw);c.scale(.52,.52)}
  c.beginPath();c.moveTo(0,-22);c.lineTo(-15,18);c.lineTo(0,10);c.lineTo(15,18);c.closePath()
  c.strokeStyle='#0f2034';c.lineWidth=6;c.stroke();c.fillStyle='#ffffff';c.fill();c.restore()
@@ -155,13 +156,13 @@ const ctrl=(k,l,id='')=>'<span class="ctrl">'+(id?btn(id,key(k)+l,''):key(k)+l)+
 export function hud(p,m,index,clock,score,ai,station,nearest,tagPos,selectedCar){
  const gt=el('hud').classList.contains('gt')
  if(!gt){dial(p);compass(p)}
- drawMap(el('radar'),p,m,index,ai)
+ drawMap(el('radar'),p,m,index,ai,false,gt&&p.car.tesla)
  toHTML('location',icon('location')+zone(p))
  const air=p.kind==='air'
  toHTML('keys',ctrl('WASD',air?'飞行':'驾驶')+ctrl('Space',air?'上升':'手刹')+(air?ctrl('X','下降')+ctrl('Q F','平移'):'')+ctrl('Shift','加速')+ctrl('C',air?'视角':p.car.id==='gt'?'GT 座舱':'驾驶舱','cam')+(m?ctrl('R','重试','retry'):ctrl('E','换乘','swap')))
  let v=''
  if(m)v=''
- else if(station>=0)v=btn('swap',key('E')+' '+stations[station].name+' · 换乘'+(air?selectedCar.code+' '+selectedCar.label:'飞行器'),'')
+ else if(station>=0)v=btn('swap',key('E')+' '+stations[station].name+' · 换乘'+(air?selectedCar.name:'飞行器'),'')
  else if(nearest>=0)v=btn('enter'+nearest,key('Enter')+' '+missions[nearest].name,'')
  else if(air&&p.landed)v=btn('lift',key('Space')+' 垂直起飞','')
  toHTML('call',v)

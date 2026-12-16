@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import {drift} from './drift.js'
 import {trail} from './trail.js'
 import {electric} from './electric.js'
+import {model3} from './model3.js'
+import {modelY} from './modely.js'
+import {porsche} from './porsche.js'
+import {ferrari} from './ferrari.js'
 
 // Geometry is built in metres. Both vehicles rest at y=0 and drive down local -Z.
 const V = THREE.Vector3, tau = Math.PI * 2, halfPi = Math.PI / 2;
@@ -156,7 +160,7 @@ function finishes(air) {
   };
 }
 
-function wheels(body,m,{front=-1.407,rear=1.442,track=.90,backTrack=.93,radius=.36}={}) {
+function wheels(body,m,{front=-1.407,rear=1.442,track=.90,backTrack=.93,radius=.36,spokes=6,caliper=m.paint}={}) {
   const assembly=[];
   // Reuse the turning wheel assembly per axle.
   for(const s of sides) {
@@ -171,8 +175,8 @@ function wheels(body,m,{front=-1.407,rear=1.442,track=.90,backTrack=.93,radius=.
     disk(m.metal,.159,.221,.008);
     hoop(hub,m.chrome,.162*s,0,0,.27,.009,0,halfPi);
     hoop(hub,m.trim,.169*s,0,0,.246,.021,0,halfPi);
-    for(let j=0;j<6;j++) {
-      const a=j*tau/6;
+    for(let j=0;j<spokes;j++) {
+      const a=j*tau/spokes;
       for(const t of [-1,1]){
         const pt=(r,b,d)=>[s*d,r*Math.cos(b),r*Math.sin(b)];
         const b=a+.19*t+.06;
@@ -187,7 +191,7 @@ function wheels(body,m,{front=-1.407,rear=1.442,track=.90,backTrack=.93,radius=.
       joint.position.set(s*(z<0?track:backTrack),radius,z);
       joint.scale.setScalar(radius/.36);
       const wheel=z<0?hub:hub.clone();joint.add(wheel);
-      box(joint,m.paint,s*.168,0,.161,.014,.157,.065,.07);
+      box(joint,caliper,s*.168,0,.161,.014,.157,.065,.07);
       assembly.push({joint,wheel,front:z<0});
     }
   }
@@ -525,7 +529,7 @@ function flightDeck(cockpit,m) {
   return render;
 }
 
-const builders={gt:coupe,drift,trail,electric}
+const builders={gt:coupe,drift,trail,electric,model3,modely:modelY,porsche,ferrari}
 const kit={mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,wheels,std,led}
 
 export function makeVehicle(kind,id='gt') {

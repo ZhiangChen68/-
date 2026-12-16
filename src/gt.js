@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {makeTeslaCabin} from './tesla-cabin.js'
 import {makeShell} from './gt-shell.js'
 import {makeGTWheel} from './gt-wheel.js'
 import {makeGTGauges} from './gt-gauges.js'
@@ -14,7 +15,23 @@ export function makeGT(){
  const shell=makeShell(cabin),wheel=makeGTWheel(),gauges=makeGTGauges()
  wheel.position.set(836,-844,205)
  shell.core.add(gauges.group,wheel)
- let previous=0,player=null,aspect=0,shift=0,model=null
+ let tesla,previous=0,player=null,aspect=0,shift=0,model=null
+ function updateGT(p,time,dt,view,snap,km){
+  gauges.update({electric:model.ev,rpm:p.rpm,gear:p.gear,km,charge:p.charge,boost:p.boost,dt:snap?0:dt})
+  const gear=Number(p.gear)||0
+  if(snap)shift=0
+  else if(gear&&previous&&gear!==previous)shift=gear>previous?1:-1
+  else shift*=Math.exp(-dt*13)
+  previous=gear
+  for(const [i,paddle] of shell.paddles.entries()){
+   const pull=Math.max(0,shift*(i?1:-1))
+   paddle.rotation.x=pull*.21;paddle.position.z=79+pull*19
+  }
+  wheel.rotation.z=-p.steer*(.337+.047*Math.exp(-km/38))
+  shell.pose(p,view,time,p.throttle)
+  const bounce=Math.sin(time*32)*Math.min(1.1,km/180)
+  shell.stage.position.y=-30+bounce+(p.brake?2:0)-p.throttle*2
+ }
  return function render(renderer,scene,p,time,dt,quality,view,enter){
   const snap=enter||player!==p||model!==p.car
   model=p.car
@@ -24,20 +41,12 @@ export function makeGT(){
   }
   shell.mirror(renderer,scene,p,time,quality,view,snap)
   const km=Math.round(Math.hypot(p.speed,p.strafe)*3.6)
-  gauges.update({electric:model.id==='electric',rpm:p.rpm,gear:p.gear,km,charge:p.charge,boost:p.boost,dt:snap?0:dt})
-  const gear=Number(p.gear)||0
-  if(snap)shift=0
-  else if(gear&&previous&&gear!==previous)shift=gear>previous?1:-1
-  else shift*=Math.exp(-dt*13)
-  previous=gear;player=p
-  for(const [i,paddle] of shell.paddles.entries()){
-   const pull=Math.max(0,shift*(i?1:-1))
-   paddle.rotation.x=pull*.21;paddle.position.z=79+pull*19
-  }
-  wheel.rotation.z=-p.steer*(.337+.047*Math.exp(-km/38))
-  shell.pose(p,view,time,p.throttle)
-  const bounce=Math.sin(time*32)*Math.min(1.1,km/180)
-  shell.stage.position.y=-30+bounce+(p.brake?2:0)-p.throttle*2
+  player=p
+  shell.stage.visible=!model.tesla
+  if(model.tesla)tesla??=makeTeslaCabin(cabin,shell.rearTexture)
+  if(tesla)tesla.group.visible=!!model.tesla
+  if(model.tesla)tesla.update(p,km,view,time,snap)
+  else updateGT(p,time,dt,view,snap,km)
   const clear=renderer.autoClear
   try{
    renderer.autoClear=false

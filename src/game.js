@@ -49,7 +49,7 @@ function init(){
    fitCar(p,spec)
    hudTick=1;save();audio.ping('mode')
   }
-  notify((p.kind==='air'?'下次换乘 · ':'')+spec.code+'　'+spec.label,1500)
+  notify((p.kind==='air'?'下次换乘 · ':'')+spec.name,1500)
  }
  let paintGT,wasGT=false
  const initial=()=>spawn('car',-255,422,0)
@@ -157,7 +157,8 @@ function init(){
    html=heading('PILOT MANUAL','操作说明')+'<div class="hotkeys">'
     +hot('W S','前进 / 刹车或后退')+hot('A D','转向')+hot('Space','汽车手刹漂移 / 飞行器垂直上升')
     +hot('X Ctrl','飞行下降，推荐 X 以免触发浏览器快捷键')+hot('Q F','飞行器向左 / 右平移')
-    +hot('B','进入车库选车，飞行时可预选换乘车型')+hot('1 2 3 4','超跑 / 漂移街车 / 越野 SUV / 纯电轿跑')
+    +hot('B','进入车库选车，飞行时可预选换乘车型')+hot('1–4','超跑 / 漂移街车 / 越野 SUV / 纯电轿跑')
+    +hot('5–8','Model 3 / Model Y / 911 GT3 / F8 Tributo')
     +hot('Shift','持续加速，松开后恢复能量')+hot('E','H 区停稳后换乘，其他位置打开地图')
     +hot('C','驾驶舱 / 跟车视角，拖动鼠标环顾')+hot('G M','挑战列表 / 城市地图')
     +hot('R','恢复到安全位置 / 重试挑战')+hot('V Esc','声音 / 暂停')+'</div>'+btn('pause','返回设置')+' '+btn('close','继续游戏','strong')
@@ -207,7 +208,7 @@ function init(){
  addEventListener('keydown',e=>{
   const k=arrow[e.code]||e.code
   if(e.metaKey||e.altKey||e.ctrlKey&&!['ControlLeft','ControlRight'].includes(k))return
-  if(/^(Digit|Numpad)[1-4]$/.test(k)){
+  if(/^(Digit|Numpad)[1-8]$/.test(k)){
    if(!mode||mode==='garage'){
     e.preventDefault()
     if(e.repeat)return
@@ -260,6 +261,7 @@ function init(){
   const air=p.kind==='air',veh=vehicles[p.kind],s=Math.abs(p.speed)
   const gt=first&&!air
   if(gt!==wasGT)el('hud').classList.toggle('gt',gt)
+  el('hud').classList.toggle('tesla',!!(gt&&p.car.tesla))
   const qt=1-Math.exp(-delta*8)
   yaw+=Math.atan2(Math.sin(p.yaw-yaw),Math.cos(p.yaw-yaw))*qt
   if(!pointer&&time>relax&&(s>1||air||first)){look*=1-qt*.54;elev*=1-qt*.54}

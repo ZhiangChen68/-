@@ -41,7 +41,7 @@ export function swapStation(p){
 const limits=[13,23,35,48,62,75]
 function transmission(p){
  const v=abs(p.speed)
- if(p.car.id==='electric'){
+ if(p.car.ev){
   p.gear=v<.4?'N':p.speed<0?'R':'D'
   p.rpm=9400*v/p.car.max
   return
@@ -79,7 +79,7 @@ function drive(p,i,dt){
  else if(reverse)v-=8*dt
  const edge=smoothRoad(p.x,p.z)
  const off=min(...edge)>13.5
- const rolling=gas||reverse?.22:car.id==='electric'?4.6:1.9
+ const rolling=gas||reverse?.22:car.ev?4.6:1.9
  v=sign(v)*max(0,abs(v)-dt*(rolling+s*.028+(drift?10:0)+(off?(.14*s+2)*car.dirt:0)))
  if(v>car.cruise&&!p.boost)v=max(car.cruise,v-dt*15)
  p.speed=v=clamp(v,-14,car.max)

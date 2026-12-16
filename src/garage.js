@@ -35,7 +35,7 @@ export function makeGarage(environment,getCar){
  let root,selected=0,current,air,angle=-1.02,drag=null
  function draw(i,width,height,thumb=false){
   if(!width||!height)return
-  const car=cars[i],suv=car.id==='trail'
+  const car=cars[i],rise=Math.max(0,car.height-1.5)
   const source=getCar(car)
   source.animate({dt:0,speed:0,steer:0,time:0,brake:false,boost:false})
   if(!models.has(car)){
@@ -47,9 +47,9 @@ export function makeGarage(environment,getCar){
   sweep.color.set(car.tint);back.color.set(car.tint)
   platform.visible=!thumb
   const aspect=width/height,heading=thumb?-1.16:angle
-  const span=Math.max(suv?3.42:2.98,(thumb?5.91:6.52)/aspect)
+  const span=Math.max(2.98+.73*rise,(thumb?5.91:6.52)/aspect)
   const dist=span/(2*Math.tan(camera.fov*Math.PI/360))
-  const target=thumb?(suv?.94:.7):suv?.79:.53
+  const target=(thumb?.7:.53)+.43*rise
   camera.position.set(dist*Math.sin(heading),target+dist*(thumb?.16:.166),-dist*Math.cos(heading))
   camera.aspect=aspect;camera.lookAt(0,target,0);camera.updateProjectionMatrix()
   if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
@@ -68,8 +68,8 @@ export function makeGarage(environment,getCar){
   root.style.setProperty('--paint',spec.tint)
   root.querySelectorAll('.carOption').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)))
   root.querySelector('.spec').innerHTML=
-   '<div class="carType"><i></i>'+spec.label+'</div><h2>'+spec.code+'</h2><p>'+spec.description+'</p>'+
-   '<div class="metrics"><div><small>最高时速</small><strong>'+Math.round(spec.max*3.6)+'</strong> km/h</div>'+
+   '<div class="carType"><i></i>'+(spec.brand?spec.brand+' · ':'')+spec.label+'</div><h2 class="'+(spec.code.length>7?'long':spec.code.length>5?'medium':'')+'">'+spec.code+'</h2><p>'+spec.description+'</p>'+
+   '<div class="metrics"><div><small>游戏极速</small><strong>'+Math.round(spec.max*3.6)+'</strong> km/h</div>'+
    '<div><small title="铺装路面，未使用额外加速">0–100 km/h</small><strong>'+sprint(spec)+'</strong> s</div></div>'
   root.querySelector('.driveBtn').innerHTML=(same?air?'继续飞行':'继续驾驶':air?'预选 '+spec.code:'驾驶 '+spec.code)+key('Enter')
   preview()
@@ -85,11 +85,11 @@ export function makeGarage(environment,getCar){
    '<div class="garageTitle">'+icon('car')+'我的车库<span>PUJIANG　/　GARAGE</span></div>'+
    '<div class="showFloor"><div class="spec" aria-live="polite"></div><div class="studio"><span>↔　拖动旋转</span></div></div>'+
    '<div class="carList">'+cars.map((v,i)=>
-    '<button class="carOption" style="--swatch:'+v.tint+'" data-action="pick'+i+'" aria-label="'+v.code+' '+v.label+'">'+
+    '<button class="carOption" style="--swatch:'+v.tint+'" data-action="pick'+i+'" aria-label="'+v.name+'">'+
     '<span class="cardTop">'+key(i+1)+(v===car?'<em>'+(air?'已预选':'当前')+'</em>':'')+'</span>'+
-    '<span class="cardBottom"><strong>'+v.code+'</strong><span>'+v.label+'</span></span></button>'
+    '<span class="cardBottom"><strong>'+v.code+'</strong><span>'+(v.brand||v.label)+'</span></span></button>'
    ).join('')+'</div><div class="garageFoot"><div>'+key('←')+key('→')+' 选车　'+key('Esc')+' 返回</div>'+
-   '<small>'+(air?'在换乘站落稳后按 E 换车':'驾驶中按 1–4 快速换车')+'</small>'+
+   '<small>'+(air?'在换乘站落稳后按 E 换车':'驾驶中按 1–8 快速换车')+'</small>'+
    '<button class="driveBtn" data-action="useCar"></button></div>'
   root.querySelectorAll('.carOption').forEach((button,i)=>{
    if(!pictures.has(i)){
