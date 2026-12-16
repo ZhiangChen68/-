@@ -7,6 +7,7 @@ import {steeringHands} from './driving-gloves.js'
 import {footwell} from './driver-fit.js'
 import {dashPad,mirrorBase} from './cabin-shell.js'
 import {secondRow} from './tesla-seats.js'
+import {comfortSeats} from './tesla-comfort.js'
 import {sportSeats,sportBelts} from './sport-seats.js'
 import {lockstitch} from './upholstery.js'
 import {horse,crest,teslaLetters} from './insignia.js'
@@ -36,6 +37,7 @@ export function cabinDetail(body,m,kit,id){
  const color=tesla?0x89bfff:gt?0xb9ad85:f8?0xf6b51d:0xad4a4d
  const stitch=std(color,.17,.375,ds)
  const red=std(0xb52c29,.14,.366,ds)
+ const comfort=tesla?comfortSeats(main,kit,m,id,{base}):null
  const sportTrim=gt||f8?sportSeats(main,kit,m,id,{base,dark:satin,inlay,stitch}):null
  const floor=suv?.462:ev?(id==='modely'?.265:.22):id==='drift'?.235:.199
  const dashZ=ev?-.79:-.685
@@ -114,7 +116,7 @@ export function cabinDetail(body,m,kit,id){
    }
    box(main,satin,x-.24*s,y+.153,o-.018,.038,.092,.064,-.14)
    box(main,red,x-.24*s,y+.194,o-.027,.029,.016,.045,-.14)
-   if(sportTrim)continue
+   if(sportTrim||tesla)continue
    inset(main,satin,[[.001,.81,.213],[.017,.96,.238],[.071,1,.244],[.086,.97,.222]]
     .map(([h,w,d])=>ellipse(x,y+h,o-.116,baseW*w,d)))
    // Scalloped pan flanked by high bolsters on the coupe seats.
@@ -146,20 +148,6 @@ export function cabinDetail(body,m,kit,id){
      .map(([v,k],i)=>[x+w*v,Y,back+d*k-(i>0&&i<14?Math.max(0,1-Math.abs(Math.abs(v)-.83)*4)*wing:0)])
    }
    const cushion=profile.map(mapRow)
-   if(tesla&&!rear){
-    // A fluted hard shell wraps around each front seat, with a flexible
-    // pocket sewn to the lower edge and piping around the shoulders.
-    const back=cushion.slice(1,7).map(a=>a.slice(14).map(([x,y,z])=>[x,y,z+.005]))
-    for(const j of [0,4])rail(main,leather,back.map(a=>a[j]),.004,15)
-    rail(main,satin,back.at(-1),.004,15)
-    const pocket=steps(26,-1,1,u=>{
-     const f=1-u**4,X=x+u*.184
-     return [[X,y+.131,fulcrum+.125+.031*f],[X,y+.193,fulcrum+.148+.03*f],
-      [X,y+.257,fulcrum+.165+.042*f],[X,y+.328-.029*f,fulcrum+.164+.052*f]]
-    })
-    loft(main,shadow,pocket)
-    rail(main,leather,pocket.map(a=>a.at(-1)),.006,24)
-   }
    inset(main,leather,cushion)
    loft(main,inlay,cushion.map(row=>row.slice(5,10).map(([a,b,c])=>[a,b,c-.002])))
    loft(main,satin,cushion.map(row=>row.slice(14).map(([a,b,c])=>[a,b,c+.003])))
@@ -219,7 +207,7 @@ export function cabinDetail(body,m,kit,id){
   }
   strut(main,cage,[-.608,.817,.471],[.608,.817,.471],.021)
  }
- if(tesla)secondRow(main,m,kit,id,{leather,shadow,satin,mat,stitch,base,floor,height,ellipse,inset})
+ if(tesla)secondRow(main,m,kit,id,{leather:comfort.hide,shadow,satin,mat,stitch,base,floor,height,ellipse,inset})
  else if(!sport){
   inset(main,leather,[.081,.396,.536,.576].map(h=>ellipse(0,base+h,.877+.229*h,.216,.112)))
   inset(main,leather,[[.595,.103],[.62,.131],[.729,.123],[.758,.086]].map(([h,w])=>ellipse(0,base+h,.991,w,.078)))
@@ -434,8 +422,9 @@ export function cabinDetail(body,m,kit,id){
   const tint=state.car?.mods?.trim||0
   if(last===tint)return
   last=tint
-  stitch.color.set([color,0xff3136,0x68d4ff,0xff9f2e][tint])
-  inlay.color.set([insertColor,0x733033,0x42616b,0x765332][tint])
+  stitch.color.set([color,0xff3136,0x68d4ff,0xff9f2e,0xf8f6ed,0x87929d][tint])
+  inlay.color.set([insertColor,0x733033,0x42616b,0x765332,0xe7e3dc,0x191c21][tint])
+  comfort?.update(tint)
   sportTrim?.(tint)
  }
  bake(main)

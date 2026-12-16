@@ -12,14 +12,15 @@ const notes=[
  '半热熔适合干地，全地形胎更适合雨天和草地。悬架会改变转弯时的侧倾。'
 ]
 export function makeWorkshop(garage,effective,access){
- let root,car,draft,original,section=0
+ let root,car,draft,original,section=0,showSeat=false
  const node=id=>root.querySelector('#'+id)
  function open(container,v){
-  root=container;car=v;section=0
+  root=container;car=v;section=0;showSeat=false
   original=effective(car).mods;draft={...original}
   root.innerHTML='<div class="garageTitle">'+icon('car')+'改装工坊<span>CUSTOMS　/　'+car.code+'</span></div>'+
     '<div class="tuningBody"><div class="tuneDisplay"><div class="tuneHead"><small>PUJIANG　/　CUSTOMS</small><h2>'+car.code+'</h2></div>'+
-    '<div class="studio"><span>↔　拖动旋转</span></div><div class="tuneReadout" id="reading"></div></div>'+
+    '<div class="studio"><span>↔　拖动旋转</span><div class="trimViews" role="group" aria-label="内饰预览">'+
+    btn('dashPreview','仪表')+btn('seatPreview','座椅')+'</div></div><div class="tuneReadout" id="reading"></div></div>'+
     '<div class="workControls"><div class="workTabs" id="modTabs"></div><div id="workFields"></div><p id="explain"></p></div></div>'+
     '<div class="garageFoot tuneFoot">'+btn('fromWorkshop','返回车库')+btn('factory','恢复原厂')+
     '<span id="cost"></span>'+btn('applyMods','保存改装','driveBtn')+'</div>'
@@ -62,17 +63,23 @@ export function makeWorkshop(garage,effective,access){
   const valid=!draft.plate||/^[A-Z][A-Z0-9]{5,6}$/.test(draft.plate)
   node('cost').textContent=!valid?'请补全沪牌':fee?'本次 ¥ '+fee.toLocaleString()+'　余额 ¥ '+access.cash.toLocaleString():access.career?'本次免费':'自由模式 · 免费改装'
   root.querySelector('[data-action=applyMods]').disabled=!valid||fee>access.cash
-  node('explain').textContent=notes[section]
-  garage.refresh(model,section===2,angle)
+  const trim=section===2
+  root.querySelector('[data-action=seatPreview]').setAttribute('aria-pressed',String(showSeat))
+  root.querySelector('[data-action=dashPreview]').setAttribute('aria-pressed',String(!showSeat))
+  node('explain').textContent=trim&&showSeat?'内饰配色会改变座椅面料与缝线。点「仪表」查看驾驶位效果。':notes[section]
+  garage.refresh(model,trim&&(showSeat?'seats':true),angle)
  }
  function handle(k){
-  if(/^section[0-3]$/.test(k)){
+  if(section===2&&(k==='seatPreview'||k==='dashPreview')){
+   showSeat=k==='seatPreview';draw()
+  }else if(/^section[0-3]$/.test(k)){
    section=Number(k.slice(-1));fields();draw(section===1?2.04:2.32)
   }else if(/^color\d+$/.test(k)){
    draft={...draft,color:paintColors[Number(k.slice(5))]}
    fields();draw()
   }else if(k.startsWith('mod-')){
    const [,part,i]=k.split('-')
+   if(section===2)showSeat=part==='trim'
    draft={...draft,[part]:Number(i)}
    fields();draw(part==='rim'?1.48:part==='wing'?2.63:part==='wrap'?2.3:undefined)
   }else if(k==='factory'){draft=modValues();fields();draw()}

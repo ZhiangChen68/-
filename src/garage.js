@@ -15,6 +15,8 @@ export function makeGarage(getCar,effective,env,access){
  const canvas=renderer.domElement
  canvas.setAttribute('aria-label','车辆三维预览，可左右拖动旋转')
  const camera=new T.PerspectiveCamera(16.4,2,.1,50)
+ const trimCam=new T.PerspectiveCamera(61,2,.016,12)
+ const readingLamp=new T.PointLight(0xfff6eb,.642,2.3,1.58)
  lightStudio(studio)
  const pictures=new Map()
  const platform=new T.Group()
@@ -37,15 +39,15 @@ export function makeGarage(getCar,effective,env,access){
   const source=getCar(car)
   source.reflections.strength.value=0
   const tuned=draft||effective(car),tone=tuned.mods.color||car.tint
-  const expanded=!thumb&&viewer.active
+  const expanded=!thumb&&viewer.active,seatView=interior==='seats'
   source.animate({dt:0,speed:0,steer:0,time:0,brake:false,boost:false,car:tuned,
    ...(expanded?viewer.demo:null),
-   opening:expanded&&!viewer.rearView?viewer.opening:0,rearView:expanded&&viewer.showTrim,
+   opening:expanded&&!viewer.rearView?viewer.opening:0,rearView:seatView||expanded&&viewer.showTrim,
    rearOpening:expanded&&viewer.rearView?viewer.opening:undefined,studioNight:viewer.night,
    hatch:expanded?viewer.hatch:0,cargoFloor:expanded?viewer.cargoFloor:0,
    popup:expanded?viewer.popup:1,wipe:expanded?viewer.wipe:0,lift:expanded?viewer.lift:0,doorSide:expanded?viewer.doorSide:0,light:expanded?viewer.light:'low'})
   if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
-  if(interior||viewer.inside){
+  if(interior===true||viewer.inside){
    cabin??=makeGT()
    const visitor=spawn('car',0,0);visitor.car=tuned;visitor.rpm=3580;visitor.gear=tuned.ev?'D':'3';visitor.speed=25
    renderer.clear()
@@ -57,7 +59,7 @@ export function makeGarage(getCar,effective,env,access){
   studio.add(model);model.visible=true
   model.position.set(0,0,0);model.rotation.set(0,0,0)
   sweep.color.set(tone);back.color.set(tone)
-  platform.visible=!thumb
+  platform.visible=!thumb&&!seatView
   const aspect=width/height,heading=thumb?-1.16:angle
   const span=Math.max(2.98+.73*rise,(thumb?5.91:6.52)/aspect)
   const dist=span/(2*Math.tan(camera.fov*Math.PI/360))
@@ -66,7 +68,24 @@ export function makeGarage(getCar,effective,env,access){
   camera.far=dist+12
   camera.aspect=aspect;camera.lookAt(0,target,0);camera.updateProjectionMatrix()
   try{
-   if(expanded)viewer.draw(camera,model,aspect)
+   if(seatView){
+    const seatY=source.seat.y+model.children[0].position.y
+    trimCam.position.set(-.14,seatY+.512,-.427)
+    trimCam.lookAt(.414,seatY+.289,.132)
+    trimCam.aspect=aspect
+    trimCam.fov=T.MathUtils.clamp(64*Math.max(1,1.14/aspect),56,91)
+    trimCam.updateProjectionMatrix()
+    readingLamp.position.set(0,seatY+.704,-.192)
+    studio.add(readingLamp)
+    const tone=renderer.toneMapping
+    try{
+     renderer.toneMapping=T.NeutralToneMapping
+     renderer.render(studio,trimCam)
+    }finally{
+     readingLamp.removeFromParent()
+     renderer.toneMapping=tone
+    }
+   }else if(expanded)viewer.draw(camera,model,aspect)
    else renderer.render(studio,camera)
   }finally{
    studio.remove(model);parent?.add(model)

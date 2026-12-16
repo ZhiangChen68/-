@@ -220,8 +220,19 @@ export function tesla(body,m,kit,suv,finish){
   // return along the glass seal, so body paint stops at the opening.
   run(headliner,start+.06,end-.04,69,z=>{
    const strip=roofAt(z).slice(5,10)
-   return strip.map(([x,y,z],k)=>[x-s*(.008+.006*k),y-.01-.009*Math.sin(k*.82),z])
+   const inset=strip.map(([x,y,z],k)=>[x-s*(.008+.006*k),y-.01-.009*Math.sin(k*.82),z])
+   return [[strip[0][0]-.001*s,strip[0][1]-.001,z],...inset,
+    [strip[4][0]-.011*s,strip[4][1]-.008,z],[strip[4][0]-.003*s,strip[4][1]-.002,z]]
   })
+  // The shadow band behind the rear glass terminates against the lower
+  // rubber seal. It rises with the SUV liftgate but stays on the saloon.
+  run(silk,end-.073,end-.008,7,z=>roofAt(z).slice(0,6).map(([x,y,z])=>[x,y-.004,z]))
+  surf(silk,roofAt(end-.012).slice(0,6).map(([x,y,z])=>[
+   [x,y-.004,z],[x,y-.034,z-.034],[x,y-.064,z-.063],[x,y-.127,z-.067],
+   [x,y-.144,z-.035],[x,y-.143,z+.008]
+  ]))
+  run(headliner,windowEnd+.011,end-.012,24,z=>roofAt(z).slice(8,13).map(([x,y,z],k)=>
+   [x-s*(.021+k*.01),y-.028-k*.025,z]))
   line(seam,trace(5,start,end,.002,.001),.005)
   for(const z of [start,cross,header,end])line(silk,roofAt(z).slice(0,6),z===header?.005:.01)
   // One continuous rubber gasket turns back on itself at the quarter

@@ -388,6 +388,30 @@ export function checkModels(){
     check(leather?.map,'untextured lumbar cushion')
     check((cast(0,.572)?.object.material!==leather)===(id==='ferrari'),'misplaced centre stripe')
    }
+  }
+  const seats=frame.getObjectByName('Tesla seats')
+  if(fourDoor){
+   const panels=seats?.getObjectByName('perforated panels')
+   const shell=seats?.getObjectByName('moulded seat backs')
+   const hide=seats?.getObjectByName('seat bolsters')
+   check(panels?.material.map&&shell&&hide,'incomplete two-row seating')
+   const uv=panels.geometry.attributes.uv
+   check(uv.count===panels.geometry.attributes.position.count&&uv.array.every(Number.isFinite),'invalid seat mapping')
+   const dark=shell.material.color.getHex()
+   for(const trim of [4,5,0]){
+    vehicle.animate({...view,seated:false,opening:0,car:{...view.car,mods:{...view.car.mods,trim}}})
+    const light=trim===4||(!trim&&id==='modely')
+    check((hide.material.color.r>.4)===light&&(panels.material.color.r>.4)===light,'seat trim '+trim)
+    check(shell.material.color.getHex()===dark,'changed seat backing')
+   }
+   const down=eye.clone().set(0,-1,0).transformDirection(frame.matrixWorld)
+   for(let j=-16;j<=16;j++){
+    g.cast.set(frame.localToWorld(eye.clone().set(.04*j,seat.y+.3,.695)),down)
+    const hit=g.cast.intersectObject(seats,true)[0]
+    check(hit&&hit.distance>.17&&hit.distance<.317,'gap across bench at '+j)
+   }
+  }
+  if(buckets||seats){
    // Sample the back of the actual helmet and jacket through a full
    // turn. Cast from the seat towards the driver, then compare both
    // surfaces in world space, including the suspension transform.
@@ -396,14 +420,14 @@ export function checkModels(){
    for(const steer of [-1,0,1]){
     vehicle.animate({...view,steer,seated:false,opening:0,rearView:true})
     body.updateWorldMatrix(true,true)
-    for(const [h,offsets] of [[.994,[-.06,0,.06]],[.655,[-.14,-.067,0,.067,.14]]]){
+    for(const [h,offsets] of [[seats?seat.y+.677:.994,[-.06,0,.06]],[seats?seat.y+.298:.655,[-.14,-.067,0,.067,.14]]]){
      for(const dx of offsets){
       const start=frame.localToWorld(eye.clone().set(seat.x+dx,h,0))
       g.cast.set(start,back)
-      const pad=g.cast.intersectObject(buckets,true)[0]
+      const pad=g.cast.intersectObject(buckets||seats,true)[0]
       g.cast.set(start.clone().addScaledVector(back,.5),forward)
       const jacket=g.cast.intersectObject(driver,true)[0]
-      check(pad&&jacket&&pad.distance+jacket.distance>.502,'driver through bucket '+[steer,h,dx,pad?.distance,jacket?.distance])
+      check(pad&&jacket&&pad.distance+jacket.distance>.502,'driver through backrest '+[steer,h,dx,pad?.distance,jacket?.distance])
      }
     }
    }
@@ -887,5 +911,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 4 bucket seats, 48 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
 }

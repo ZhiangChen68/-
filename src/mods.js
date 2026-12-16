@@ -12,7 +12,7 @@ export const options={
  neon:['关闭','冰蓝','烈焰','电紫','琥珀','青柠'],
  cabin:['原车','竞速仪表','极简大屏'],
  wheel:['原车','赛道平底','简约圆盘','方形运动'],
- trim:['原车','赤焰','冰川','琥珀'],
+ trim:['原车','赤焰','冰川','琥珀','云白','曜黑'],
  engine:['原厂','一级','二级','三级'],
  brakes:['原厂','一级','二级','三级'],
  tyres:['原厂','运动','半热熔','全地形'],
@@ -40,7 +40,7 @@ export function tune(car,mods){
  const {engine,brakes,tyres,nitro,spring,ride,cabin}=mods
  const lift=rideHeight(car.id,ride)
  const handling=[1,1.05,1.095,.97][tyres]*[1,.97,1.04,1.085][spring]*[1,1.018,.973][ride]
- return {...car,mods,paint:mods.color||car.paint,stitch:[null,'#ff3136','#68d4ff','#ff9f2e'][mods.trim],tesla:cabin?cabin===2:!!car.tesla,
+ return {...car,mods,paint:mods.color||car.paint,stitch:[null,'#ff3136','#68d4ff','#ff9f2e','#f8f6ed','#87929d'][mods.trim],tesla:cabin?cabin===2:!!car.tesla,
   cabinMap:cabin?cabin===2:car.id==='porsche'||!!car.tesla,
   max:car.max*(1+engine*.041+nitro*.014),cruise:car.cruise*(1+engine*.039),
   launch:car.launch*(1+engine*.079),boost:car.boost*(1+nitro*.17),

@@ -65,12 +65,27 @@ export function secondRow(main,m,kit,id,finish){
   box(main,satin,s*.694,height-.147,post-.006,.024,.078,.051)
   box(main,m.metal,s*.683,height-.167,post-.04,.009,.04,.041)
   box(main,shadow,s*.7,height-.167,post-.06,.007,.016,.013)
-  const rearBelt=steps(12,0,1,t=>{
-   const h=mix(height+.083,bench+.077,t),w=.694+.009*t,d=1.108-.311*t+shift*.69
-   return [pt(w,h,d-.023),pt(w-.005,h,d+.023)]
+  // Stow the rear belt on the face of the outboard shoulder, including
+  // the return over its upper guide on the parcel shelf.
+  const point=t=>{
+   const y=mix(height+.096,bench+.066,t),x=.647-.018*Math.sin(t*Math.PI)+.009*t
+   const d=1.002-.199*t-.036*Math.sin(Math.PI*t)
+   return pt(x,y,d)
+  }
+  const clip=point(.574),edge=point(0)
+  const rearBelt=steps(20,0,1,t=>{
+   const [x,y,z]=point(t)
+   return [[x-.021*s,y,z-.006],[x+.021*s,y,z+.007]]
   })
+  rearBelt.unshift(...[[.687,height+.097,1.171],[.677,height+.109,1.116],[.661,height+.108,1.04]]
+   .map(([x,y,z])=>[pt(x-.023,y,z),pt(x+.023,y,z)]))
   loft(main,shadow,rearBelt)
-  rail(main,satin,rearBelt.map(a=>a[0]),.0021,11)
+  for(const j of [0,1])rail(main,satin,rearBelt.map(a=>a[j]),.00157,20)
+  pod(main,satin,s*.673,edge[1]+.003,1.118,.053,.026,.072)
+  box(main,shadow,s*.687,height+.081,1.175,.067,.066,.101)
+  box(main,m.metal,clip[0],clip[1]-.008,clip[2]-.007,.041,.043,.012,.398,-s*.195)
+  box(main,shadow,clip[0],clip[1]+.013,clip[2]-.008,.053,.031,.017,.353,-s*.195)
+  box(main,m.metal,clip[0],clip[1]-.04,clip[2]-.019,.019,.034,.006,.373,-s*.212)
   // Rear floor mats, raised binding and outboard seat-belt anchor.
   const carpet=steps(13,0,1,t=>{
    const x=.105+.568*t,d=.042*Math.pow(2*t-1,8)
@@ -80,8 +95,6 @@ export function secondRow(main,m,kit,id,finish){
   rail(main,shadow,carpet.map(a=>a[1]),.004)
   for(const row of [carpet[0],carpet.at(-1)])rail(main,satin,row,.003)
   box(main,satin,s*.697,bench+.116,.79+shift*.69,.028,.042,.079)
-  box(main,m.metal,s*.696,bench+.281,.916+shift*.69,.015,.049,.054,-.57)
-  box(main,shadow,s*.702,bench+.287,.918+shift*.69,.014,.034,.049,-.57)
   // Weather strip up the C pillar behind the stationary rear quarter light.
   const upper=steps(18,0,1,t=>{
    const d=door.quarter-.037*t
@@ -89,6 +102,19 @@ export function secondRow(main,m,kit,id,finish){
    return [pt(x,h,d-.017),pt(x-.029,h,d),pt(x-.008,h,d+.025),pt(x+.008,h,d-.017)]
   })
   inset(main,shadow,upper)
+ }
+ if(!suv){
+  const shelf=steps(28,-1,1,t=>{
+   const x=.576*t,y=1.042-.042*t**6
+   return [[x,y-.136,1.237],[x,y-.027,1.251],[x,y,1.282],[x,y+.003,1.406],
+    [x,y+.004,1.698],[x,y-.015,1.813],[x,y-.063,1.812]]
+  })
+  loft(main,mat,shelf)
+  rail(main,shadow,shelf.map(a=>a[2]),.0057,31)
+  for(const s of sides){
+   pod(main,satin,s*.302,1.046,1.482,.126,.006,.086)
+   for(let i=-4;i<=4;i++)box(main,shadow,s*.302,1.052,1.482+i*.013,.183-i*i*.003,.002,.004)
+  }
  }
  // Carpeted closure behind the backrests and a continuous side bolster.
  inset(main,mat,steps(17,0,1,t=>{
@@ -110,24 +136,17 @@ export function secondRow(main,m,kit,id,finish){
   [bench+.097,.672,.236]].map(([h,w,d])=>ellipse(0,h,.652+shift,w,d,36)))
  inset(main,leather,[[.029,.599,.227],[.05,.636,.236],[.078,.663,.253],[.122,.65,.238]]
   .map(([h,w,d])=>ellipse(0,bench+h,.659+shift,w,d,42)))
- const pad=steps(16,0,1,t=>{
-  const z=.407+.461*t+shift,h=bench+.137+.028*(1-t)**4
-  return [[-.228,-.017],[-.171,.002],[-.118,.005],[0,.009],[.118,.005],[.171,.002],[.228,-.017]]
-   .map(([x,y])=>[x,h+y,z])
- })
- loft(main,leather,pad)
- loft(main,leather,pad[0].map(([x,y,z])=>[[x,y,z],[x,y-.026,z-.014],[x,bench+.075,z+.006]]))
  // Integrated centre armrest and the recessed fifth head restraint.
  const arm=steps(19,0,1,t=>{
-  const d=.776+.128*t+shift,h=bench+.159+.407*t
+  const d=.812+.102*t+shift,h=bench+.14+.426*t
   return [[-.213,.028],[-.175,.009],[-.142,.004],[-.117,.011],[0,.019],
    [.117,.011],[.142,.004],[.175,.009],[.213,.028],[.211,.131],[-.211,.131],[-.213,.028]]
    .map(([x,a])=>[x,h,d+a])
  })
  inset(main,leather,arm)
- for(const k of [2,6])rail(main,shadow,arm.map(a=>a[k]),.0039,18)
+ for(const k of [2,6])rail(main,shadow,arm.map(a=>a[k]),.0021,18)
  rail(main,mat,[arm.at(-1)[2],arm.at(-1)[4],arm.at(-1)[6]],.004,10)
- box(main,shadow,0,bench+.534,.915+shift,.047,.014,.019)
+ box(main,shadow,0,bench+.534,.92+shift,.047,.014,.019)
  for(const s of sides)cyl(main,m.metal,s*.073,bench+.596,.967+shift,.008,.008,.113)
  inset(main,leather,[[.548,.093,.043],[.565,.124,.064],[.611,.127,.072],[.684,.117,.069],[.704,.087,.035]]
   .map(([y,w,d])=>ellipse(0,bench+y,.966+shift+.25*(y-.54),w,d)))

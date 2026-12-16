@@ -47,7 +47,8 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  const luggage=cargoMotion(),driver=driverPreview()
  const dome=new T.PointLight(0xffebcf,1,1.82,2)
  let secondRow=false,buckets=false,lookingBack=false
- const cabinView=()=>view==='row'||view==='bucket'
+ const frontSeat=()=>view==='bucket'||secondRow&&view==='seats'
+ const cabinView=()=>view==='row'||frontSeat()
  let bayName='俯视',canLift=false,raised=false,lift=0,sweep=0
  let view='whole',model,heading=-.867,pitch=.158,zoom=1,reference=3,span=3,dirty=false
  let drag=null,pinch=null,floor,timer
@@ -88,8 +89,8 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   tools.classList.toggle('sixSwitches',secondRow&&!inside&&!cargo&&view!=='dash')
   button('turn').hidden=!inside
   const turn=button('turn')
-  turn.lastChild.textContent=buckets?(lookingBack?'副驾':'主驾'):lookingBack?'向前':'回看'
-  turn.title=buckets?'主副驾座椅切换 P':'后排视角换向 P'
+  turn.lastChild.textContent=frontSeat()?(lookingBack?'副驾':'主驾'):lookingBack?'向前':'回看'
+  turn.title=frontSeat()?'主副驾座椅切换 P':'后排视角换向 P'
   turn.setAttribute('aria-label',turn.title)
   const flip=model?.id==='drift'
   button('light').lastChild.textContent=flip?'跳灯':'车灯'
@@ -98,9 +99,11 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   button('door').lastChild.textContent=view==='row'?'后门':'车门'
   button('bucket').hidden=!buckets
   button('row').hidden=!secondRow
-  button('seats').textContent=secondRow?'前排':'内饰'
+  const seats=button('seats')
+  seats.textContent=seats.title=secondRow?'前排':'内饰'
+  seats.setAttribute('aria-label',seats.title)
   button('door').disabled=button('wiper').disabled=button('lid').disabled=button('light').disabled=view==='dash'
-  const text=cargo?'U 开合尾门　·　F 掀起地板　·　拖动环绕　·　滚轮变焦':view==='bucket'?'拖动环顾　·　P 切换主副驾　·　Q 车手　·　滚轮变焦':view==='row'?'拖动环顾　·　P 前后换向　·　O 后门　·　滚轮变焦':view==='dash'?'驾驶席预览　·　仪表使用演示数据':matchMedia('(pointer:coarse)').matches?'单指环绕　·　双指缩放和移动':'拖动环绕　·　滚轮缩放　·　右键平移　·　双击复位'
+  const text=cargo?'U 开合尾门　·　F 掀起地板　·　拖动环绕　·　滚轮变焦':frontSeat()?'拖动环顾　·　P 切换主副驾　·　Q 车手　·　滚轮变焦':view==='row'?'拖动环顾　·　P 前后换向　·　O 后门　·　滚轮变焦':view==='dash'?'驾驶席预览　·　仪表使用演示数据':matchMedia('(pointer:coarse)').matches?'单指环绕　·　双指缩放和移动':'拖动环绕　·　滚轮缩放　·　右键平移　·　双击复位'
   tools.querySelector('.viewerHint').textContent=text
   tools.querySelector('output').textContent=Math.round(zoom*100)+'%'
  }
@@ -156,22 +159,22 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    open=false;heading=-2.856;pitch=.163
    focus.set(0,h*.651,1.772)
   }
-  if(k==='seats'){
+  if(k==='seats'&&!secondRow){
    heading=-2.166;pitch=.196;open=true
    focus.set(-.522,h*.492,-.223)
   }
   if(cabinView()){
    open=false;opening=0
-   orient(k==='bucket'&&driver.enabled)
+   orient(frontSeat()&&driver.enabled)
   }
   if(driver.angle)heading=pitch=0
   update();dirty=true
  }
  function orient(reverse){
   lookingBack=reverse
-  if(view==='bucket'){
-   heading=reverse?2.372:-2.372
-   pitch=.224
+  if(frontSeat()){
+   heading=(reverse?1:-1)*(secondRow?2.383:2.372)
+   pitch=secondRow?.266:.224
   }else{heading=reverse?pi:0;pitch=reverse?.257:.57}
   zoom=1
  }
@@ -211,7 +214,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
     backdrop(ctx,night,view==='dash')
     ctx.drawImage(canvas,0,0)
    }finally{repaint()}
-   const label=driver.angle?['','车手','踏板'][driver.angle]:view==='bay'?bayName:view==='bucket'?(lookingBack?'主驾桶椅':'副驾桶椅'):views[view]
+   const label=driver.angle?['','车手','踏板'][driver.angle]:view==='bay'?bayName:frontSeat()?(lookingBack?'主驾':'副驾')+(buckets?'桶椅':'座椅'):views[view]
    await downloadPNG(image,model.code+'-'+label)
    status.textContent='已生成 '+image.width+' × '+image.height+' PNG'
   }catch{status.textContent='未能保存照片，请重试'}
@@ -226,7 +229,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   if(k==='back'){activate(false);return}
   if(k==='save'){savePhoto();return}
   if(k==='next'||k==='prev'){pick(k==='next'?1:-1);return}
-  if(k==='driver'&&view==='bucket'){
+  if(k==='driver'&&frontSeat()){
    driver.set(!driver.enabled)
    if(driver.enabled)orient(true)
   }
@@ -245,10 +248,10 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   }
   else if(k==='night')night=!night
   else if(k==='lid'&&view!=='dash'&&!cabinView()&&canLift)raised=!raised
-  else if(k==='hatch'&&secondRow&&view!=='row'&&view!=='dash'){
+  else if(k==='hatch'&&secondRow&&!cabinView()&&view!=='dash'){
    luggage.set(!luggage.open)
   }
-  else if(k==='floor'&&secondRow&&view!=='row'&&view!=='dash'){
+  else if(k==='floor'&&secondRow&&!cabinView()&&view!=='dash'){
    if(driver.angle)driver.set(true)
    if(view!=='trunk')preset('trunk')
    luggage.toggleBoard()
@@ -330,11 +333,14 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    camera.position.y+=body.children[0].position.y
   }else if(cabinView()){
    const base=model.id==='modely'?.495:.371
-   if(view==='bucket')camera.position.set(lookingBack?.157:-.157,.942,-.389)
+   const crew=secondRow&&frontSeat()&&lookingBack&&driver.enabled
+   if(crew)camera.position.set(.186,base+.705,-.467)
+   else if(secondRow&&frontSeat())camera.position.set(lookingBack?.142:-.142,base+.656,-.456)
+   else if(view==='bucket')camera.position.set(lookingBack?.157:-.157,.942,-.389)
    else camera.position.set(0,base+.628,lookingBack?-.012:.744)
    camera.position.y+=body.children[0].position.y
-   camera.rotation.set(-pitch,heading,0,'YXZ')
-   const lens=(view==='bucket'?73:lookingBack?72:83)*Math.max(1,1.14/aspect)
+   camera.rotation.set(-pitch+(crew?.164:0),heading,0,'YXZ')
+   const lens=(crew?77:frontSeat()?(secondRow?64:73):lookingBack?72:83)*Math.max(1,1.14/aspect)
    camera.fov=clamp(lens/zoom,23,101)
    camera.near=.018
   }
@@ -445,7 +451,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   get lift(){return active?lift:0},
   get hatch(){return active?luggage.hatch:0},
   get cargoFloor(){return active?luggage.board:0},
-  get doorSide(){return view==='seats'?-1:view==='bucket'?(lookingBack?-1:1):0},
+  get doorSide(){return frontSeat()?(lookingBack?-1:1):view==='seats'?-1:0},
   get popup(){return popup},
   get light(){return lamps?'low':'off'}
  }
