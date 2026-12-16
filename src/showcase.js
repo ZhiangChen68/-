@@ -11,6 +11,7 @@ const paths={
  light:'M3 12Q3 5 10 5L13 6V18L10 19Q3 19 3 12ZM16 7L21 5M16 12L21 10M16 17L21 15',
  lid:'M3 18L4 13L13 12L16 9L21 10V18H3ZM4 12L10 5L14 11M7 18V20M18 18V20',
  door:'M3 11L10 4H20V20H3ZM4 11H20M14 14H17',
+ wiper:'M6 18L2 8Q12 3 22 8L18 18Q12 16 6 18ZM11 19L17 11M7 10Q12 8 17 10',
  night:'M11 2A10 10 0 1 0 22 13A9 9 0 0 1 11 2Z',
  plus:'M5 12H19M12 5V19',minus:'M5 12H19',reset:'M4 10A8 8 0 1 1 5 17M4 4V10H10'
 }
@@ -26,7 +27,7 @@ const chrome='<div class="showcaseTools">'+
  control('save','保存展厅照片 F2','','camera')+'<button class="viewerDrive" data-action="useCar"></button></div>'+
  '<div class="viewerStatus" role="status"></div>'+
  '<div class="viewerSwitches">'+control('door','车门 O','车门')+control('lid','机盖 H','机盖')+control('light','车灯 L','车灯')+
- control('night','切换展厅灯光','夜景')+'</div>'+
+ control('wiper','试刮一次 T','雨刮')+control('night','切换展厅灯光','夜景')+'</div>'+
  '<div class="viewerScale">'+control('plus','放大')+'<output></output>'+control('minus','缩小')+control('reset','恢复视角')+'</div>'+
  '<div class="viewerDock"><div class="viewerViews">'+Object.entries(views).map(([k,v])=>control(k,v,v,null)).join('')+
  '</div><div class="viewerHint">拖动环绕　·　滚轮缩放　·　右键平移　·　双击复位</div></div></div>'
@@ -35,7 +36,7 @@ const chrome='<div class="showcaseTools">'+
 // controls change the road camera, save data, engine or parked vehicle state.
 export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  let root,menu,tools,active=false,night=false,lamps=true,open=false,opening=0
- let bayName='俯视',canLift=false,raised=false,lift=0
+ let bayName='俯视',canLift=false,raised=false,lift=0,sweep=0
  let view='whole',model,heading=-.867,pitch=.158,zoom=1,reference=3,span=3,dirty=false
  let drag=null,pinch=null,floor,timer
  const focus=new T.Vector3()
@@ -60,9 +61,9 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    bg.dataset.light=key
   }
   for(const k of Object.keys(views))button(k).setAttribute('aria-pressed',String(k===view))
-  for(const [k,on] of Object.entries({door:open,lid:raised,light:lamps,night}))button(k).setAttribute('aria-pressed',String(on))
+  for(const [k,on] of Object.entries({door:open,lid:raised,light:lamps,wiper:sweep>0,night}))button(k).setAttribute('aria-pressed',String(on))
   button('lid').hidden=!canLift
-  button('door').disabled=button('lid').disabled=button('light').disabled=view==='dash'
+  button('door').disabled=button('wiper').disabled=button('lid').disabled=button('light').disabled=view==='dash'
   const text=view==='dash'?'驾驶席预览　·　仪表使用演示数据':matchMedia('(pointer:coarse)').matches?'单指环绕　·　双指缩放和移动':'拖动环绕　·　滚轮缩放　·　右键平移　·　双击复位'
   tools.querySelector('.viewerHint').textContent=text
   tools.querySelector('output').textContent=Math.round(zoom*100)+'%'
@@ -70,7 +71,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function select(index,car,label,count){
   model=car
   bayName=car.id==='ferrari'?'机舱':car.hasFrunk?'前备箱':'俯视'
-  canLift=bayName!=='俯视';raised=false;lift=0
+  canLift=bayName!=='俯视';raised=false;lift=0;sweep=0
   if(!tools)return
   button('bay').textContent=bayName
   button('bay').setAttribute('aria-label',bayName);button('bay').title=bayName
@@ -84,8 +85,9 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  }
  function preset(k){
   const h=model.height,high=Math.max(0,h-1.42)
-  view=k;zoom=1;raised=k==='bay'&&canLift
+  view=k;zoom=1;raised=k==='bay'&&canLift;sweep=0
   heading=-.85;pitch=.148;focus.set(0,h*.474,0)
+  if(k==='front'||k==='rear')focus.y=h*.388
   if(k==='front'){heading=0;pitch=.089}
   if(k==='side'){heading=-pi/2;pitch=.048}
   if(k==='rear'){heading=pi;pitch=.083}
@@ -115,7 +117,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function activate(value){
   active=value;menu.classList.toggle('inspecting',active)
   menu.scrollTop=0;drag=pinch=null;pointers.clear()
-  night=false;open=false;opening=0;lamps=true;lift=0;raised=false
+  night=false;open=false;opening=0;lamps=true;lift=0;raised=false;sweep=0
   if(active){
    preset('whole')
    tools.querySelector('.viewerDrive').focus({preventScroll:true})
@@ -164,19 +166,27 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   else if(k==='lid'&&view!=='dash'&&canLift)raised=!raised
   else if(k==='door'&&view!=='dash')open=!open
   else if(k==='light'&&view!=='dash')lamps=!lamps
+  else if(k==='wiper'&&view!=='dash'&&!sweep)sweep=.0001
   else if(k==='reset')preset('whole')
   else if(k==='plus'||k==='minus')magnify(k==='plus'?1.25:.8)
   dirty=true;update()
  }
  function key(k){
   if(!active)return false
-  const a={F2:'save',KeyO:'door',KeyH:'lid',KeyL:'light',KeyN:'night',KeyC:view==='dash'?'whole':'dash',Escape:'back',
+  const a={F2:'save',KeyO:'door',KeyH:'lid',KeyL:'light',KeyT:'wiper',KeyN:'night',KeyC:view==='dash'?'whole':'dash',Escape:'back',
    NumpadAdd:'plus',Equal:'plus',NumpadSubtract:'minus',Minus:'minus',Digit0:'reset',Home:'reset'}[k]
   if(!a)return false
   alter(a);return true
  }
  function tick(dt){
   if(!active)return
+  if(sweep){
+   sweep+=clamp(dt,0,.12)/1.48
+   if(sweep>=1){
+    sweep=0;button('wiper').setAttribute('aria-pressed','false')
+   }
+   dirty=true
+  }
   if(opening!==+open){
    const delta=clamp(dt,0,.12)*2.75
    opening=open?Math.min(1,opening+delta):Math.max(0,opening-delta)
@@ -193,8 +203,9 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function draw(camera,body,aspect){
   const tall=Math.max(0,model.height-1.44)
   const detail=view==='bay'&&canLift
+  const fullHeight=clamp(.986+100/canvas.clientHeight,1.055,1.238)
   const lower=detail?(model.id==='ferrari'?2.44:2.78):view==='wheels'?1.49+tall*.51:view==='seats'?1.885+tall*1.15:
-   view==='front'||view==='rear'?2.582+tall*1.71:2.977+tall*1.52
+   view==='front'||view==='rear'?(2.582+tall*1.71)*fullHeight:2.977+tall*1.52
   const narrow=canvas.clientWidth<=640
   const wide=detail?(narrow?2.43:3.25):view==='wheels'?(narrow?1.61:2.44):view==='seats'?(narrow?2.63:3.43):
    view==='front'||view==='rear'?(narrow?2.91:3.79)+opening*1.65:(narrow?5.57:6.85)+opening*.91
@@ -298,6 +309,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   get active(){return active},
   get inside(){return active&&view==='dash'},
   get night(){return night},
+  get wipe(){return active?(.5-.5*Math.cos(2*pi*sweep)):0},
   get opening(){return active?opening:0},
   get lift(){return active?lift:0},
   get doorSide(){return view==='seats'?-1:0},

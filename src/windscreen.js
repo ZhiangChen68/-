@@ -73,7 +73,7 @@ export function makeWindscreen(){
  // excluding its contact width when testing the swept angular sector.
  const size=new T.Vector2()
  const water=[]
- let phase=0,age=0,amount=0,texture=null,last=-1,raining=false
+ let amount=0,texture=null,last=-1,raining=false
  function spawn(){
   const r=.78+Math.pow(Math.random(),3.3)*4.55
   const x=8+Math.random()*(W-16)
@@ -85,21 +85,10 @@ export function makeWindscreen(){
   const right=p.car.tesla?969:998
   const rain=covered(p)?0:env.rain
   const speed=Math.abs(p.speed)
-  const wiping=env.wiper!=='off'
-  const slow=env.wiper==='slow'
-  // Keep sweeping to the park position when the motor is switched off.
-  const before=phase
-  if(age>0)age=Math.max(0,age-dt)
-  if(phase>0||(wiping&&age<=0)){
-   phase+=dt/(slow?1.48:.86)
-   if(phase>=1){
-    phase=0;age=slow?.62:.069
-   }
-  }
-  const a=t=>startAngle+(endAngle-startAngle)*(.5-.5*Math.cos(2*Math.PI*t))
+  const before=env.previousArm,phase=env.arm
+  const a=t=>startAngle+(endAngle-startAngle)*t
   const angle=a(phase),prev=a(before)
-  env.sweep=Math.abs(Math.sin(phase*2*Math.PI))
-  const low=Math.min(prev,angle)-.024,high=before<.5&&phase>=.5?endAngle+.024:Math.max(prev,angle)+.024
+  const low=Math.min(prev,angle)-.024,high=env.crossedTop?endAngle+.024:Math.max(prev,angle)+.024
   for(const [i,arm] of blades.entries()){
    arm.visible=phase>0
    arm.position.set(i?right:left,-base,i*10);arm.rotation.z=angle
@@ -142,8 +131,7 @@ export function makeWindscreen(){
  return function draw(renderer,p,env,q){
   const dt=Math.max(0,Math.min(.12,env.time-last))
   last=env.time
-  env.sweep=0
-  if(env.rain<.001&&!water.length&&!phase&&env.wiper==='off')return
+  if(env.rain<.001&&!water.length&&!env.arm&&env.wiper==='off')return
   update(p,env,dt,q)
   if(glass.mesh.visible){
    renderer.getDrawingBufferSize(size)

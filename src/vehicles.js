@@ -4,6 +4,7 @@ import {reflectiveCoat} from './clearcoat.js'
 import {makeAvatar} from './avatar.js'
 import {makeCosmetics} from './cosmetics.js'
 import {bodywork} from './bodywork.js'
+import {makeWiperRig} from './wiper-rig.js'
 import {drift} from './drift.js'
 import {trail} from './trail.js'
 import {electric} from './electric.js'
@@ -438,6 +439,7 @@ export function makeVehicle(kind,id='gt') {
   if(wing)bake(wing)
   if(!air)smoothCentre(body.children[0],m.paint)
   const parts=air?null:bodywork(body,id,m,kit)
+  const sweep=air?null:makeWiperRig(body.children[0],id,kit)
   const customize=air?null:makeCosmetics(body,id,m,kit)
   const reflections=air?null:reflectiveCoat(body,m)
   const cabin=body.getObjectByName('passenger compartment'),wheel=cabin?.getObjectByName('steering wheel')
@@ -445,6 +447,7 @@ export function makeVehicle(kind,id='gt') {
   return {body,cockpit,customize,reflections,animate(state) {
     if(!air)customize(state.car?.mods)
     parts?.(state)
+    sweep?.(state.wipe)
     body.children[0].userData.lift?.(state.lift)
     if(cabin){
       wheel.rotation.z=-(state.steer||0)*.615

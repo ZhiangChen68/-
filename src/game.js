@@ -269,7 +269,7 @@ function init(){
    v.body.visible=!a.finished&&dist(a,p)<405
    if(!v.body.visible)continue
    v.body.position.set(a.x,.056,a.z);v.body.rotation.y=a.yaw
-   v.animate({dt:delta,time,occupied:true,light:env.light,steer:a.steer,speed:a.speed,brake:a.brake,boost:false})
+   v.animate({dt:delta,time,occupied:true,wipe:env.arm,light:env.light,steer:a.steer,speed:a.speed,brake:a.brake,boost:false})
   }
  }
  let opponent
@@ -687,7 +687,7 @@ function init(){
   veh.body.visible=!!car
   if(car){
    veh.body.position.set(car.x,car.y,car.z);veh.body.rotation.set(car.pitch,car.yaw,car.roll,'YXZ')
-   veh.animate({...car,dt:delta,time,light:env.light})
+   veh.animate({...car,dt:delta,time,wipe:env.arm,light:env.light})
   }
   walk.camera(cam,p,delta,first,elev)
   if(mode==='photo')photo.camera(cam,p,world)
@@ -710,7 +710,7 @@ function init(){
    const speed=opponentSpeed(clock)
    opponent.body.visible=true
    opponent.body.position.set(rival[0].x,.056,opponentZ(clock))
-   opponent.animate({dt:delta,time,occupied:true,speed,steer:0,boost:false,brake:false,light:env.light})
+   opponent.animate({dt:delta,time,occupied:true,wipe:env.arm,speed,steer:0,boost:false,brake:false,light:env.light})
   }
   if(p.indoor){collection.render(renderer,cam,p,delta,time,first,elev,mode==='photo'?photo:null,quality);return}
   if(p.kind==='foot'){renderFoot();return}
@@ -725,7 +725,7 @@ function init(){
   for(const a of Object.values(vehicles)){a.body.visible=a===veh&&!first;a.cockpit.visible=a===veh&&first&&air}
   veh.body.position.set(p.x,p.y,p.z)
   veh.body.rotation.set(p.pitch,p.yaw,p.roll,'YXZ')
-  veh.animate({...p,dt:delta,time,occupied:true,altitude:p.y,light:env.light})
+  veh.animate({...p,dt:delta,time,wipe:env.arm,occupied:true,altitude:p.y,light:env.light})
   const fov=(gt?61:first?63:air?55:56)+Math.min(7,s*.096)+(p.boost?3:0)
   cam.fov=mix(cam.fov,fov,qt);cam.near=first?.055:air?clamp(p.y*.017,.19,2.5):.19;cam.updateProjectionMatrix()
   const shakeY=Math.sin(time*66)*shake*.075

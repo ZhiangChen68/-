@@ -38,8 +38,26 @@ export function makeClimate(saved){
   wipers:pick(wipers,saved?.wipers,'auto'),
   ambient:pick(ambient,saved?.ambient,'ice')
  }
- const env={time:0,wet:0,rain:0,cloud:0,haze:0,sweep:0,sheltered:false}
- let autoTime=0
+ const env={time:0,wet:0,rain:0,cloud:0,haze:0,sweep:0,arm:0,previousArm:0,crossedTop:false,sheltered:false}
+ let autoTime=0,phase=0,rest=0,period=.86
+ // A single motor drives the exterior linkage, cockpit sweep and swish.
+ // Turning off mid-stroke lets it finish at the selected speed and park.
+ function motor(dt){
+  if(dt<=0)return
+  env.previousArm=env.arm
+  const before=phase,setting=env.wiper
+  const drive=Math.max(0,dt-rest)
+  rest=Math.max(0,rest-dt)
+  if(setting!=='off')period=setting==='slow'?1.48:.86
+  if(phase>0||setting!=='off')phase+=drive/period
+  env.crossedTop=before<.5&&phase>=.5
+  if(phase>=1){
+   rest=setting==='slow'?.62:setting==='fast'?.069:0
+   phase=0
+  }
+  env.arm=.5-.5*Math.cos(phase*Math.PI*2)
+  env.sweep=Math.abs(Math.sin(phase*Math.PI*2))
+ }
  function update(dt,preview=false,instant=false){
   env.time+=dt
   if(!preview){
@@ -74,6 +92,7 @@ export function makeClimate(saved){
   env.ambient=ambient[data.ambient]
   env.light=data.lamps==='auto'?(env.lit>.22?'low':'off'):data.lamps
   env.wiper=data.wipers==='auto'?(env.rain>.69?'fast':env.rain>.09?'slow':'off'):data.wipers
+  motor(dt)
   return env
  }
  function set(key,value){
