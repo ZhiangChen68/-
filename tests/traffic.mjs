@@ -3,6 +3,72 @@ import * as T from 'three'
 import {applyImpact,dents} from '../src/impact.js'
 import {makeTraffic,signal} from '../src/traffic.js'
 import {spawn,solids,move} from '../src/physics.js'
+// Check what reaches the renderer as well as the traffic simulation.
+function streetDetail(){
+ const scene=new T.Scene(),city=makeTraffic(scene)
+ const part=name=>{
+  const node=scene.getObjectByName('traffic '+name)
+  assert.ok(node,name)
+  return node
+ }
+ const at=(name,i=0)=>{
+  const m=new T.Matrix4()
+  part(name).getMatrixAt(i,m)
+  assert.ok(Math.abs(m.determinant()-1)<.00001,'proper transform for '+name)
+  return m
+ }
+ const matrix=part('wheels'),fleet=city.cars.slice()
+ const signalColor=()=>{const c=new T.Color();part('stop lamps').getColorAt(0,c);return c}
+ for(const model of [0,1,2]){
+  const car=fleet.find(c=>c.model===model)
+  city.cars.splice(0,city.cars.length,car)
+  const show=(x,time=0,lit=0)=>city.update(0,time,{x:car.x+x,z:car.z,y:car.y},{lit})
+  car.brake=false
+  const body=part('near '+model+' paint'),glass=part('near '+model+' glazing'),low=part('far '+model+' paint')
+  for(const [d,near] of [[98,true],[109,true],[116,false],[107,false],[98,true],[5,true]]){
+   show(d)
+   assert.equal(body.visible,near)
+   assert.equal(glass.visible,near)
+   assert.equal(low.visible,!near)
+   assert.equal(matrix.count,near?4:0)
+   assert.equal(part('headlights').count,1)
+   assert.equal(part('stop lamps').count,1)
+   assert.equal(part('high stop').count,0)
+  }
+  const day=signalColor()
+  show(2,.5,1)
+  assert.ok(day.r<signalColor().r)
+  car.brake=true
+  for(const dir of [-1,1]){
+   car.signal=dir
+   show(9)
+   const lamp=part('blinkers '+dir)
+   assert.ok(lamp.visible&&!part('blinkers '+(-dir)).visible)
+   at('blinkers '+dir)
+   lamp.geometry.computeBoundingBox()
+   assert.ok(lamp.geometry.boundingBox.min.x*dir>.63)
+   assert.ok(signalColor().r>1&&part('high stop').count===1)
+   show(9,.5)
+   assert.equal(lamp.visible,false)
+  }
+  const pose=at('wheels'),angle=car.spin,s=car.s
+  show(8)
+  assert.ok(pose.equals(at('wheels'))&&car.spin===angle)
+  city.update(.015,.4,{x:car.x+65,y:0,z:car.z})
+  assert.ok(Math.abs(car.spin-angle-(car.s-s)/.337)<1e-8)
+  assert.ok(!pose.equals(at('wheels')))
+  for(let i=0;i<4;i++)at('wheels',i)
+ }
+ city.closeRoad(true)
+ city.update(0,0)
+ assert.ok(!matrix.visible)
+ assert.ok(!part('headlights').visible&&!part('high stop').visible)
+ for(const obj of scene.getObjectByName('滨江车流').children){
+  if(!obj.name.startsWith('traffic '))continue
+  for(const key of ['normal','position'])assert.ok(obj.geometry.attributes[key].array.every(Number.isFinite),obj.name)
+ }
+}
+streetDetail()
 const traffic=makeTraffic(new T.Scene())
 assert.equal(traffic.cars.length,64)
 assert.equal(new Set(traffic.cars.map(c=>c.model)).size,6)

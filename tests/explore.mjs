@@ -13,6 +13,27 @@ try{
   }
   const go=g.action
   const original=g.p
+  const plate=g.vehicles.car.body.parent.getObjectByName('traffic registration')
+  const ids=plate.geometry.attributes.plateCell
+  const center={x:0,z:0,y:0},fleet=g.traffic.cars
+  const savedCars=fleet.slice()
+  try{
+   const actors=[0,1,2].map((model,k)=>({...savedCars.find(c=>c.model===model),x:k*4,y:.05,z:-10}))
+   fleet.splice(0,fleet.length,...actors)
+   g.traffic.update(0,1,center)
+   const id=i=>ids.getX(i)+8*ids.getY(i)
+   const first=id(0)
+   assert(plate.count===6&&id(0)===id(1)&&id(2)===id(3)&&id(4)===id(5),'front and rear tags match')
+   assert(new Set([first,id(2),id(4)]).size===3,'distinct traffic plates')
+   g.traffic.update(0,1,{x:160,y:0,z:0})
+   assert(!plate.visible,'skip small distant plates')
+   fleet.reverse()
+   g.traffic.update(0,1,center)
+   assert(plate.visible&&id(4)===first,'same plate after changing distance and draw order')
+  }finally{
+   fleet.splice(0,fleet.length,...savedCars)
+   g.traffic.update(0,1,original)
+  }
   go('density0')
   original.speed=.8;go('walk')
   assert(g.p===original,'exit while moving')

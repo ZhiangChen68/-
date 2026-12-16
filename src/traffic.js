@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {cityVehicle,dimensions} from './street-fleet.js'
 import {halos} from './lighting.js'
+import {passengerFleet} from './street-pool.js'
+import {tyreRadius} from './street-car.js'
 
 // Right-hand lanes. A route consists of tangent straights and quarter circles,
 // indexed by distance so speed stays continuous when a car enters a corner.
@@ -149,6 +151,7 @@ function step(car,dt,time,player,cars) {
   if(move<travel)car.speed=0;
   if(car.claim) car.claim.remaining-=move;
   if(move>=gap && !locked) car.next=(car.next+1)%r.stops.length;
+  car.spin=(car.spin+move/tyreRadius)%(Math.PI*2)
   car.s=(car.s+move)%r.length;
   sample(car);
 }
@@ -189,69 +192,6 @@ function batch(){
 }
 
 const PAINTS=[0xf8f4e8,0x517796,0xf6f4ee,0x435664,0x95aaad,0xc6d1e1,0xf4efec,0x478e96,0x623b4c,0x2f394a];
-function carShape(model){
-  const body=batch(), trim=batch(), hatch=model===1, taxi=model===2;
-  const paint=0xffffff, glass=0x203541, black=0x141822, chrome=0xc7ccd0;
-  const y=hatch?1.52:1.42, tail=hatch?1.20:0.74, back=hatch?1.69:1.62;
-  const profiles=[
-    [-2.26,.73,.69],[-2.06,.90,.79],[-1.79,.94,.84],[-1.58,.96,.85],[-1.39,.96,.87],
-    [-1.15,.96,.89],[-.96,.95,.89],[-.55,.94,.89],[.94,.95,.91],
-    [1.12,.96,.91],[1.36,.96,.91],[1.58,.96,.91],[1.79,.94,.90],[2.06,.90,.88],[2.19,.76,.81]
-  ].map(([z,w,h])=>{
-    const d=Math.abs(z)-1.365, bottom=Math.abs(d)<.40 ? .34+Math.sqrt(.16-d*d) : .18;
-    const half=[[0,.16,z],[w-.055,bottom,z],[w,Math.max(.39,bottom+.03),z],[w,h-.09,z],[w-.13,h,z],[0,h+.014,z]];
-    return half.concat(half.slice(1,-1).reverse().map(([x,y,z])=>[-x,y,z]));
-  });
-  for(let i=1;i<profiles.length;i++){
-    const a=profiles[i-1], b=profiles[i];
-    for(let j=0;j<a.length;j++){
-      const k=(j+1)%a.length;
-      body.quad(paint,a[j],b[j],b[k],a[k]);
-    }
-  }
-  body.box(paint,0,.40,-2.225,1.50,.50,.09);
-  body.box(paint,0,.49,2.14,1.58,.62,.11);
-  body.box(paint,0,y-.015,(tail-.34)/2,1.33,.074,tail+.36);
-  trim.quad(glass,[-.79,.86,-1.20],[.79,.86,-1.20],[.65,y,-.34],[-.65,y,-.34]);
-  trim.quad(0x29404d,[.79,.88,back],[-.79,.88,back],[-.65,y,tail],[.65,y,tail]);
-  trim.box(black,0,.33,-2.28,1.16,.23,.036);
-  trim.box(black,0,.145,-2.231,1.52,.066,.195);
-  trim.box(0x244b82,0,.36,-2.304,.47,.145,.02);
-  trim.box(chrome,0,.37,-2.316,.31,.055,.005);
-  trim.box(chrome,0,.546,-2.283,.13,.036,.02);
-  trim.box(black,0,.20,2.205,1.44,.105,.04);
-  trim.box(0x244b82,0,.465,2.20,.47,.145,.02);
-  trim.box(chrome,0,.468,2.215,.32,.05,.005);
-  trim.box(chrome,0,.605,2.20,.16,.031,.018);
-  trim.box(0x27303b,0,.20,0,1.61,.12,3.91);
-  if(taxi){
-    trim.box(0xe8c04d,0,y+.12,.12,.72,.20,.26);
-    trim.box(0x126563,0,y+.12,.12,.52,.11,.274);
-  }
-  for(const side of [-1,1]){
-    const a=[side*.835,.85,-1.21], b=[side*.66,y,-.34], c=[side*.66,y,tail], d=[side*.84,.88,back];
-    trim.quad(glass,a,b,c,d);
-    body.quad(paint,a,[.77*side,.85,-1.21],[.595*side,y,-.34],b);
-    body.quad(paint,c,[.515*side,y,tail],[.67*side,.87,back],d);
-    trim.quad(black,[.845*side,.864,.18],[.675*side,y,.13],[.675*side,y,.245],[.845*side,.864,.325]);
-    trim.box(black,side*.936,.31,0,.025,.068,1.93);
-    trim.box(black,side*.907,.942,-.755,.27,.102,.15);
-    body.box(paint,side*.96,.977,-.78,.16,.061,.155);
-    for(const z of [.04,1.02]) trim.box(chrome,side*.935,.794,z,.034,.033,.184);
-    if(taxi) trim.box(0x137476,side*.958,.55,0,.014,.205,1.93);
-    for(const z of [-1.365,1.365]){
-      trim.cylinder(black,side*.837,.34,z,.339,.339,.226,16,0,Q);
-      trim.cylinder(0x455361,side*.954,.34,z,.222,.24,.018,12,0,Q);
-      const point=(a,r)=>[side*.97,.34+r*Math.cos(a),z+r*Math.sin(a)];
-      for(let k=0;k<6;k++){
-        const a=k*Math.PI/3;
-        trim.quad(chrome,point(a-.59,.044),point(a-.16,.207),point(a+.14,.207),point(a+.59,.044));
-      }
-    }
-  }
-  return [body.geometry(),trim.geometry()];
-}
-
 function lampShape(front){
   const g=batch();
   for(const s of [-1,1]){
@@ -333,7 +273,7 @@ export function makeTraffic(scene){
       const model=j%17===7?3:j%13===9?4:j%9===3?5:j%5===0?2:j%3===1?1:0
       const d=dimensions[Math.max(0,model-2)]
       const car={id:j+1,route:path,x:0,y:.05,z:0,dx:0,dz:0,yaw:0,speed:10,cruise:(model>=3?7:11)+random()*5.8,
-        ...d,shift:0,lateral:0,avoid:0,yieldUntil:-1,signal:0,
+        ...d,spin:0,shift:0,lateral:0,avoid:0,yieldUntil:-1,signal:0,
         claim:null,next:0,model,brake:false,paint:model===3?0x1eb497:model===4?0x47a6fa:model===5?0xfabe33:model===2?0xffbc36:PAINTS[Math.floor(random()*PAINTS.length)]};
       for(let trial=0;trial<50;trial++){
         car.s=random()*path.length;
@@ -371,7 +311,8 @@ export function makeTraffic(scene){
   }
   const paint=new THREE.MeshStandardMaterial({roughness:.32,metalness:.30,side:THREE.DoubleSide});
   const trim=new THREE.MeshStandardMaterial({roughness:.47,metalness:.18,vertexColors:true,side:THREE.DoubleSide});
-  const models=[0,1,2,3,4,5].map(model=>(model<3?carShape(model):cityVehicle(model,batch)).map((g,i)=>inst(g,i?trim:paint,capacity)));
+  const passenger=passengerFleet(inst,capacity)
+  const models=[3,4,5].map(model=>cityVehicle(model,batch).map((g,i)=>inst(g,i?trim:paint,capacity)));
   const amber=inst(new THREE.BoxGeometry(.237,.128,.076),new THREE.MeshBasicMaterial({color:0xffab14,toneMapped:false}),capacity)
   const stretch=new THREE.Matrix4()
   const front=inst(lampShape(true),new THREE.MeshBasicMaterial({color:0xfff2ce,toneMapped:false}),capacity);
@@ -419,31 +360,34 @@ export function makeTraffic(scene){
     const x=player?.x??-255, z=player?.z??330;
     const lit=env?.lit??0
     if(density===4)setDensity(4,env?.hour??12)
+    passenger.reset(lit)
     amber.count=0
     front.material.color.setRGB(.36+.64*lit,.43+.55*lit,.51+.49*lit)
     groundLight.visible=lit>.02
     groundLight.material.opacity=.29*lit
-    let n=0;
+    let n=0,services=0;
     for(const [a,b] of models) a.count=b.count=0;
     for(const car of cars){
       if(dt>0) step(car,dt,time,player,cars);
-      if((car.x-x)**2+(car.z-z)**2>970*970)continue;
+      const distance=(car.x-x)**2+(car.z-z)**2
+      if(distance>970*970)continue;
       m.makeRotationY(car.yaw).setPosition(car.x,car.y,car.z);
-      const [a,b]=models[car.model];
-      a.setColorAt(a.count,tint.setHex(car.paint));
-      a.setMatrixAt(a.count++,m);
-      b.setMatrixAt(b.count++,m);
-      if(car.signal&&time%.8<.4){
-        lens.makeTranslation(car.signal*(car.radius*.76),car.height+.1,car.half+.065)
-        amber.setMatrixAt(amber.count++,stretch.multiplyMatrices(m,lens))
-      }
-      if(car.model>=3){
+      if(car.model<3)passenger.add(car,m,distance+(car.y-(player?.y??0))**2,time%.8<.4)
+      else{
+        const [a,b]=models[car.model-3];
+        a.setColorAt(a.count,tint.setHex(car.paint));
+        a.setMatrixAt(a.count++,m);
+        b.setMatrixAt(b.count++,m);
+        if(car.signal&&time%.8<.4){
+          lens.makeTranslation(car.signal*(car.radius*.76),car.height+.1,car.half+.065)
+          amber.setMatrixAt(amber.count++,stretch.multiplyMatrices(m,lens))
+        }
         lens.makeScale(car.model===5?.26:1.36,car.height/.63,car.half/2.17)
         m.multiply(lens)
+        front.setMatrixAt(services,m);
+        rear.setMatrixAt(services,m);
+        rear.setColorAt(services++,car.brake?brake:red);
       }
-      front.setMatrixAt(n,m);
-      rear.setMatrixAt(n,m);
-      rear.setColorAt(n,car.brake?brake:red);
       shade.setMatrixAt(n,m);
       groundLight.setMatrixAt(n,m)
       if(lit>.02 && (car.x-x)**2+(car.z-z)**2<250**2){
@@ -454,7 +398,9 @@ export function makeTraffic(scene){
       }
       n++;
     }
-    front.count=rear.count=shade.count=groundLight.count=n;
+    passenger.finish()
+    front.count=rear.count=services;
+    shade.count=groundLight.count=n;
     for(const obj of mobile){
       obj.instanceMatrix.needsUpdate=true;
       if(obj.instanceColor)obj.instanceColor.needsUpdate=true;
