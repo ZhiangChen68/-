@@ -33,7 +33,9 @@ export function cityHub(life,m){
   hubCard('race','flag','城市挑战','计时、极速与飞行挑战')+
   hubCard('garage','car',on?'购车与改装':'我的车库',on?'用生涯余额购买车辆与配件':'八款车 · 免费改装')+
   hubCard('ledger','ledger','生涯账本','收入、改装、维修与罚单')+
+  hubCard('club','wheel','赛事中心','大奖赛、计时、漂移与排行')+
   hubCard('map','map','城市地图','查看路线与换乘站')+
+  hubCard('photo','camera','拍照模式','自由环绕 · 无界面照片')+
   hubCard('driving','wheel','驾驶设置','交通、车辆维修与倒车影像')+'</div>'+
   '<div class="flex">'+btn('close','继续游戏','strong')+(m?btn('free',m.job!=null?'取消订单':'退出挑战'):'')+btn('help','操作说明')+'</div>'
 }

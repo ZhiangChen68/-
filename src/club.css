@@ -1,0 +1,63 @@
+.raceBanner{position:relative;overflow:hidden;min-height:158px;display:flex;align-items:center;padding:18px 25px;border-radius:13px;background:repeating-linear-gradient(110deg,#ffffff05 0 2px,transparent 2px 8px),linear-gradient(112deg,#124448,#112134 66%,#192b42);border:1px solid #ffffff30;margin-top:14px}
+.raceBanner>div{z-index:1;position:relative}
+.raceBanner small{font:800 13px Arial;color:var(--a)}
+.raceBanner h3{font-size:28px;letter-spacing:.065em;transform:skewX(-8deg)}
+.raceBanner p{font-size:13px;margin-top:7px;display:flex;align-items:center;gap:7px}
+.raceBanner>svg{position:absolute;right:3%;height:95%;width:39%;transform:rotate(-6deg)}
+.heats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:11px}
+.heat{border-radius:12px;padding:15px;background:#ffffff09;border:1px solid #fff2;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:3px}
+.heat small{font-weight:bold;font-size:11px;letter-spacing:.075em;color:var(--o)}
+.heat b{font-size:19px;letter-spacing:.075em}
+.heat span{font-size:12px;color:#c2d0dd}
+.heat:hover,.heat:focus-visible{border-color:var(--a);background:#228e8144}
+.heats~.muted{margin-top:11px}
+.ranks button.soft{padding:9px 12px;font-size:13px}
+.times{margin-top:17px}
+.times>div{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding:8px 3px}
+.times small{color:#bfd1e0}
+.times b{width:42px;color:var(--o)}
+.times strong{font-size:17px;color:var(--a);margin-left:auto}
+#hud #racebox.club{white-space:normal;min-width:min(304px,87vw);border-radius:10px;padding:9px 17px 10px;box-shadow:inset 0 2px 0 #76ffe4}
+#hud #racebox.club i{line-height:1.4;margin-top:2px}
+.club .warning{color:#ff8c72}
+#racebox .countdown{font:bold italic 28px/1 Arial;color:var(--o);margin-right:11px}
+#world #hud.onTrack:not(.gt) #upper{top:3%;left:3.15%;transform:none;text-align:left}
+#hud.onTrack #racebox{margin:0}
+#hud.onTrack .brand,#hud.onTrack #climateHud{display:none}
+#hud.onTrack header{justify-content:flex-end}
+#hud.onTrack #standings{top:calc(3% + 88px)}
+#hud.onTrack #roadInfo{left:50%;transform:translateX(-50%);top:auto;bottom:15%}
+#hud.onTrack #compass{display:none}
+#hud.gt.onTrack #upper{left:calc(1.6% + 115px);top:1.6%;transform:none;text-align:left}
+#hud.gt.onTrack #standings{top:calc(1.6% + 69px)}
+@media(max-width:845px){
+ #hud.onTrack nav b{display:none}
+ #hud.onTrack nav button{padding:0 7px}
+}
+@media(max-width:720px){
+ #world #hud.onTrack:not(.gt) #upper,#hud.gt.onTrack #upper{top:54px;left:50%;transform:translateX(-50%)}
+ #hud.onTrack header{top:1.6%}
+ #hud.onTrack #racebox.club{text-align:center}
+}
+#hud.onTrack .trackKph{color:var(--a);margin-right:6px}
+#standings{position:absolute;left:3.15%;top:29%;background:#091a2ae0;box-shadow:inset 2px 0 var(--a);border-radius:7px;padding:6px;font-size:12px;font-style:italic;font-weight:700}
+#standings>div{display:grid;align-items:center;grid-template-columns:20px 76px auto;gap:6px;padding:3px 7px;border-radius:4px}
+#standings b{font-weight:700}
+#standings strong{text-align:right;font-size:10.5px}
+#standings .me{background:var(--a);color:#11252a}
+#hud.gt #standings{top:16%;left:1.6%;font-size:11px}
+@media(max-width:890px),(max-height:590px){
+ #standings{display:none}
+ .raceBanner{min-height:120px;padding:11px 18px}
+ .raceBanner h3{font-size:23px}
+ .heat{padding:9px}
+}
+@media(max-width:620px){
+ .heats{grid-template-columns:1fr}
+ .heat{flex-direction:row;justify-content:space-between;align-items:center}
+ .heat span{display:none}
+ .heat b{font-size:16px}
+ .raceBanner>svg{opacity:.3}
+ .raceBanner h3{font-size:21px}
+ .times small{display:none}
+}

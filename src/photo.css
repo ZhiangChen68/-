@@ -1,0 +1,39 @@
+#photo,#lens,.thirds{position:absolute;inset:0}
+#lens{cursor:grab;touch-action:none}
+#lens:active{cursor:grabbing}
+.thirds{pointer-events:none;background:linear-gradient(90deg,transparent 33.23%,#ffffff85 33.33%,transparent 33.43%,transparent 66.56%,#ffffff85 66.66%,transparent 66.76%),linear-gradient(transparent 33.23%,#ffffff85 33.33%,transparent 33.43%,transparent 66.56%,#ffffff85 66.66%,transparent 66.76%)}
+.snapBar,.lensPanel,.unhide{position:absolute;box-shadow:0 10px 55px #06121f49;border:1px solid #fff4;background:#0c1b2ae6;border-radius:17px;backdrop-filter:blur(15px)}
+.snapBar{top:22px;left:23px;padding:8px;display:flex;align-items:center;gap:16px;font-size:12px;letter-spacing:.08em}
+.lensPanel{right:22px;top:50%;transform:translateY(-50%);padding:18px 20px;width:246px;max-height:94vh;overflow:auto}
+#photo button{background:#ecffff11;border-radius:9px;padding:7px 9px;font-size:12px;font-weight:bold;border:1px solid #ffffff22}
+#photo button:hover,#photo [aria-pressed=true]{color:var(--a);border-color:var(--a);background:#5effd81c}
+.lensPanel strong{font-size:19px}
+.lensPanel p,#shotState{color:#aec7da;display:block;font-size:12px}
+.angles{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#photo .angles button{flex:1;white-space:nowrap}
+.lensPanel label{display:block;font-size:13px;margin:10px 0;color:#d6eafa}
+.lensPanel output{float:right;color:var(--a);font-weight:bold}
+.lensPanel input{display:block;accent-color:var(--a);width:100%;height:14px;margin:5px 0 0;cursor:ew-resize}
+#photo .shutter{width:100%;background:var(--a);color:#112635;font-size:15px;padding:11px}
+#shotState{text-align:center;margin-top:8px}
+#photo .unhide{display:none;bottom:12px;right:12px;color:#fff9;background:#10222d86}
+#photo.minimal .snapBar,#photo.minimal .lensPanel,#photo.minimal .thirds{display:none}
+#photo.minimal .unhide{display:block;opacity:.65}
+@media(max-width:780px){
+ .snapBar{left:12px;top:12px;gap:5px;padding:4px}
+ .snapBar b{display:none}
+ .lensPanel{width:218px;right:9px;padding:11px 12px}
+ #photo .angles button{padding:6px}
+}
+@media(max-width:535px){
+ .lensPanel{width:calc(100% - 20px);max-height:32%;top:auto;bottom:9px;transform:none}
+ .lensPanel label{display:inline-block;width:47%;margin:6px 1%}
+ .lensPanel p,.lensPanel strong{display:none}
+ .angles{margin:5px 0}
+}
+
+#frameInfo{position:absolute;font-size:13px;letter-spacing:.07em;color:#b7d8d9;pointer-events:none}
+#photo.minimal #frameInfo{display:none}
+#world:has(#photo:not([hidden]):not(.minimal)){background:radial-gradient(ellipse at 32% 50%,#24414a,#101926 70%)}
+#world:has(#photo:not([hidden]):not(.minimal)) #scene{border-radius:10px;box-shadow:0 18px 80px #0006}
+@media(max-width:535px),(max-height:465px){#frameInfo{display:none}}

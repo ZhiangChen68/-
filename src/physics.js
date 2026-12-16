@@ -1,3 +1,4 @@
+import {raceway,locate,asphalt,barrier,entry,openPit,entryX} from './circuit.js'
 import {cars,acceleration} from './cars.js'
 import {H,overBridge,byBridge,smoothRoad,stations} from './roads.js'
 const {abs,sin,cos,sign,hypot,min,max,floor}=Math
@@ -88,7 +89,7 @@ function drive(p,i,dt,wet){
  else if(gas)v+=dt*(acceleration(car,s)+(p.boost?car.boost:0))*power
  else if(reverse)v-=8*dt
  const edge=smoothRoad(p.x,p.z)
- const off=min(...edge)>13.5
+ const off=p.road==='track'||p.road==='highway'?false:p.road==='gravel'||min(...edge)>13.5
  const rolling=gas||reverse?.22:car.ev?4.6:1.9
  v=sign(v)*max(0,abs(v)-dt*(rolling+s*.028+(drift?10:0)+(off?(.14*s+2)*car.dirt:0)))
  if(v>car.cruise&&!p.boost)v=max(car.cruise,v-dt*15)
@@ -141,6 +142,17 @@ export function move(p,i,dt,world,cars,bump,wet=0){
   y=min(y,645)
   if(y>=645)p.vy=min(0,p.vy)
  }else{
+  const track=raceway(x,z)?locate(x,z):null
+  const access=entry(x,z)||x< -1990&&x>=entryX-13&&abs(z+1920)<13
+  p.road=track&&track.d<asphalt+1?'track':access?'highway':x< -2000||z< -2000?'gravel':'street'
+  if(track&&abs(track.d-barrier)<radius+.68&&(p.racing||!openPit(track.s,track.lane))){
+   // Resolve against the curved barrier along its normal, not a grid of
+   // overlapping square boxes. Cars outside can enter only via the pit gate.
+   const prev=locate(oldX,oldZ)
+   const gap=(prev?.d||0)>barrier?radius+.69:-radius-.69
+   const delta=(barrier+gap-track.d)*Math.sign(track.lane)
+   x-=delta*track.dz;z+=delta*track.dx;hit=true
+  }
   const b=byBridge(oldZ)
   if(p.deck&&abs(x)<688){
    if(abs(z-b)>12.05){z=b+sign(z-b)*12.04;hit=true}
@@ -174,7 +186,11 @@ export function move(p,i,dt,world,cars,bump,wet=0){
     if(d<r&&d>.001){x+=dx/d*(r-d+.03);z+=dz/d*(r-d+.03);hit=true}
    }
  }
- if(abs(x)>1982||abs(z)>1982){x=clamp(x,-1982,1982);z=clamp(z,-1982,1982);hit=true}
+ // The race district extends northwest of the original riverfront.
+ const bx=x,bz=z
+ x=clamp(x,z< -1815?-3840:-1982,1982)
+ z=clamp(z,x< -2005?-3660:-1982,1982)
+ if(x!==bx||z!==bz)hit=true
  if(hit){
   if(!p.hitDelay&&s0>3){p.hitDelay=.75;bump(s0,p.speed<0)}
   p.speed*=-.16;p.vx*=.05;p.vz*=.05;p.strafe*=.05

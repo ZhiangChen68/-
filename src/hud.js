@@ -1,9 +1,12 @@
 import {stations,bridges,overBridge} from './roads.js'
 import {dist,clamp,swapStation} from './physics.js'
+import {samples,entryX,raceway,center} from './circuit.js'
+import {chrono} from './motorsport.js'
 import {jobHint} from './jobs.js'
 import {missions} from './routes.js'
 export const el=id=>document.getElementById(id)
 const paths={
+ camera:'M2 7H7L9 4H15L17 7H22V20H2ZM16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13ZM18 10H19',
  hub:'M3 21V9H9V4H15V12H21V21ZM9 9V21M15 12V21M12 8V9M12 13V14M12 17V18M6 12V13M6 17V18M18 16V17',
  briefcase:'M3 7H21V20H3ZM8 7V4H16V7M3 11Q12 16 21 11M12 12V15',
  wheel:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM2 11Q12 7 22 11M12 12V22M3 12Q10 13 10 21M21 12Q14 13 14 21',
@@ -36,6 +39,8 @@ export const heading=(s,t)=>'<span class="label">'+s+'</span><h2>'+t+'</h2>'
 export const key=t=>'<kbd>'+t+'</kbd>'
 export const fmtDist=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
 export function zone(p){
+ if(raceway(p.x,p.z))return '浦江国际赛车场'
+ if(p.x< -1998&&p.z< -1800)return '西北赛区'
  if(overBridge(p.x,p.z)&&p.y>1)return p.z>500?'南浦大桥':p.z< -500?'北滨大桥':'浦江大桥'
  if(Math.abs(p.x)<210)return '黄浦江'
  if(p.x<0)return p.x< -745?'静安街区':p.z< -550?'北外滩':p.z>820?'滨江公园':'外滩大道'
@@ -116,7 +121,7 @@ export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
  const c=canvas.getContext('2d'),size=canvas.width
  c.save();c.clearRect(0,0,size,size);c.translate(size/2,size/2)
  c.scale(size/400,size/400)
- const scale=large?.097:.445,centerX=large?0:p.x,centerZ=large?0:p.z
+ const scale=large?.063:m?.track?.342:.445,centerX=large?-888:p.x,centerZ=large?-840:p.z
  const f=(a,b)=>[(a-centerX)*scale,(b-centerZ)*scale]
  if(!large&&!rect){c.beginPath();c.arc(0,0,181,0,tau);c.clip()}
  if(!large)c.rotate(p.yaw)
@@ -136,7 +141,23 @@ export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
   line(c,...f(-716,z),...f(716,z),'#192738',str+4)
   line(c,...f(-716,z),...f(716,z),'#f4ddbd',str+1)
  }
- if(m){
+ if(large||p.x<-1440&&p.z<-1350){
+  line(c,...f(-1944,-1920),...f(entryX,-1920),'#859799',str)
+  line(c,...f(entryX,-1920),...f(entryX,center.z+550),'#859799',str)
+  c.beginPath()
+  for(let j=0;j<samples.length;j+=7){
+   const a=samples[j],q=f(a.x,a.z)
+   if(!j)c.moveTo(...q);else c.lineTo(...q)
+  }
+  c.closePath();c.strokeStyle='#778ea4';c.lineWidth=large?4:15;c.lineJoin='round';c.stroke()
+  c.strokeStyle=m?.track?orange:'#caf6f5';c.lineWidth=large?2:5;c.stroke()
+  const zero=f(center.x,center.z+550)
+  c.fillStyle='#feffff';c.fillRect(zero[0]-2.2,zero[1]-10,4.4,20)
+  if(large)text(c,'赛车场',...f(center.x,center.z),'bold 11px','#defeea')
+  if(m?.track)for(const bot of m.bots)if(!bot.finished)disk(c,...f(bot.x,bot.z),large?2:6.25,'#ff6147')
+   }
+ if(m?.duel)disk(c,...f(-260,p.z+(m.lead||0)),6,'#3497ff')
+ if(m&&!m.track){
   c.beginPath();c.moveTo(...f(p.x,p.z));for(const v of m.points.slice(index))c.lineTo(...f(v.x,v.z))
   c.strokeStyle=orange;c.lineJoin='round';c.lineWidth=large?2:6;c.stroke()
   for(let j=index;j<m.points.length;j++)disk(c,...f(m.points[j].x,m.points[j].z),j===index?7:3.4,orange)
@@ -145,10 +166,10 @@ export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
   for(let a of ai)disk(c,...f(a.x,a.z),3.9,'#e6edff')
   c.rotate(-p.yaw)
  }else{
-  text(c,'浦西',-101,-119,'bold 14px','#d4e1ee')
-  text(c,'浦东',101,93,'bold 14px','#d4e1ee')
+  text(c,'浦西',...f(-1120,-1230),'bold 14px','#d4e1ee')
+  text(c,'浦东',...f(1160,890),'bold 14px','#d4e1ee')
   text(c,'N',180,-179,'bold 12px')
-  text(c,'滨江公园',-92,127,'bold 11px','#d4e6dd');text(c,'陆家嘴',95,-67,'bold 11px','#dbdded')
+  text(c,'滨江公园',...f(-897,1510),'bold 11px','#d4e6dd');text(c,'陆家嘴',...f(983,-727),'bold 11px','#dbdded')
  }
  function point(x,z){
   const [u,v]=f(x,z)
@@ -179,13 +200,32 @@ export function hud(p,m,index,clock,score,ai,station,nearest,tagPos,selectedCar)
  toHTML('keys',ctrl('WASD',air?'飞行':'驾驶')+ctrl('Space',air?'上升':'手刹')+(air?ctrl('X','下降')+ctrl('Q F','平移'):'')+ctrl('Shift','加速')+ctrl('C',air?'视角':p.car.id==='gt'?'GT 座舱':'驾驶舱','cam')+(m?ctrl('R','重试','retry'):ctrl('E','换乘','swap')))
  let v=''
  if(m)v=m.points[index]?.transfer&&station===0?btn('swap',key('E')+' 换乘 EV-X4',''):''
+ else if(raceway(p.x,p.z)&&p.kind==='car'&&Math.abs(p.speed)<2)v=btn('club',key('Enter')+' 赛事中心','')
  else if(station>=0)v=btn('swap',key('E')+' '+stations[station].name+' · 换乘'+(air?selectedCar.name:'飞行器'),'')
  else if(nearest>=0)v=btn('enter'+nearest,key('Enter')+' '+missions[nearest].name,'')
  else if(air&&p.landed)v=btn('lift',key('Space')+' 垂直起飞','')
  toHTML('call',v)
  el('racebox').hidden=!m
  el('racebox').classList.toggle('jobs',m?.job!=null)
- if(m?.job!=null){
+ el('racebox').classList.toggle('club',!!m?.track)
+ el('hud').classList.toggle('onTrack',!!m?.track)
+ el('standings').hidden=!m?.bots?.length
+ if(m?.track){
+  if(m.bots.length){
+   const all=[...m.bots,{me:true,spec:p.car,progress:m.progress}]
+   all.sort((a,b)=>b.progress-a.progress)
+   toHTML('standings',all.map((v,i)=>'<div class="'+(v.me?'me':'')+'"><b>'+(i+1)+'</b><span>'+v.spec.code+'</span><strong>'+
+    (v.me?'我':v.finished?'完赛':Math.round(Math.abs(m.progress-v.progress))+' m')+'</strong></div>').join(''))
+  }
+  const goal=Math.round(m.advice*3.6)
+  const hint=m.wrong?'<span class="warning">逆向行驶 · 请调头</span>':
+   p.speed>m.advice+1.2?'<span class="warning">S 制动　建议 '+goal+' km/h</span>':
+   m.discipline===2?'按住空格配合转向　×'+Math.min(4,1+.27*m.combo).toFixed(1):
+   m.go>0?'出发！':Math.abs(m.curve)>.0019?(m.curve>0?'前方右弯　▶':'◀　前方左弯'):'直道加速'
+  const lead=m.discipline===0?'第 '+m.position+' / 6 名':m.discipline===2?Math.floor(m.drift+m.chain)+' 分':'单圈计时'
+  const title=!m.started?'按 W 准备发车':m.countdown>0?'<span class="countdown">'+Math.ceil(m.countdown)+'</span>保持油门':lead
+  toHTML('racebox',title+'<em>'+chrono(clock)+'</em><i>第 '+m.lap+' / '+m.laps+' 圈　'+(!m.started?m.name:m.countdown>0?'绿灯起跑':hint)+'</i>')
+ }else if(m?.job!=null){
   const remaining=Math.max(0,m.limit-clock)
   toHTML('racebox',m.name+'　'+(index+1)+' / '+m.points.length+'<em class="'+(remaining<12?'urgent':'')+'">剩余 '+remaining.toFixed(1)+' s</em><i>'+(clock?jobHint(m,index,p):air?'按 W 或空格开始 · '+m.brief:'按 W 开始 · '+m.brief)+'</i>')
  }else if(m)toHTML('racebox',m.name+'　'+Math.min(index+1,m.points.length)+' / '+m.points.length+'<em>'+m.fmt(m.id===1?score:clock)+'</em><i>'+(clock===0?(m.landing?'按住空格起飞，升至 75 米':air?'按 W 或空格开始':'按 W 开始'):m.landing&&index===2?'落在 H 区内 · X 下降':m.air?'目标高度 '+Math.round(m.points[index].y)+' m':m.brief)+'</i>')

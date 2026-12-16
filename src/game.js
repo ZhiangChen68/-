@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {race,advanceRace,record,book,chrono} from './motorsport.js'
+import {club,leaders,podium} from './club.js'
+import {grid,raceway} from './circuit.js'
+import {buildCircuit} from './circuit-view.js'
 import {buildCity} from './buildings.js'
 import {mood} from './sky.js'
 import {makeClimate} from './climate.js'
@@ -14,6 +18,7 @@ import {makeDriving,carKeys} from './driving.js'
 import {makeReverse} from './reverse.js'
 import {makeTraffic} from './traffic.js'
 import {missions,gates,medals,colors} from './routes.js'
+import {makePhoto} from './photo.js'
 import {makePaintProbe} from './clearcoat.js'
 import {makeGT} from './gt.js'
 import {makeVehicle} from './vehicles.js'
@@ -32,6 +37,8 @@ function init(){
  const storage='pujiang.drive.v1'
  let saved
  try{saved=JSON.parse(localStorage.getItem(storage)||'{}')}catch{}
+ const racing=book(saved?.racing)
+ let board=racing.skill
  const records=Array.from({length:6},(_,i)=>Number.isFinite(saved?.best?.[i])?saved.best[i]:null)
  const findCar=id=>cars.find(car=>car.id===id)
  const life=makeLife(saved?.life),profile=life.data
@@ -54,10 +61,11 @@ function init(){
  let sound=false,first=false,savedSound=!!saved?.sound
  const climate=makeClimate(saved?.climate),env=climate.env
  function save(){
-  try{localStorage.setItem(storage,JSON.stringify({quality,sound:sound||savedSound,best:records,mods,car:freeCar.id,life:profile,climate:climate.data,driving:driving.data}));return true}
+  try{localStorage.setItem(storage,JSON.stringify({quality,sound:sound||savedSound,best:records,racing,mods,car:freeCar.id,life:profile,climate:climate.data,driving:driving.data}));return true}
   catch{return false}
  }
  const sky=mood(scene),world=solids(),city=buildCity(scene,world.addBox,sky.u),street=roads(scene,world.addBox,world.blocks,sky.u)
+ const circuit=buildCircuit(scene,world.addBox,sky.u)
  makePlan(world.blocks)
  const traffic=makeTraffic(scene),showGates=gates(scene),audio=makeAudio()
  const marks=tireMarks(scene),paintProbe=makePaintProbe()
@@ -87,6 +95,7 @@ function init(){
  }
  function selectCar(spec){
   if(!spec)return
+  if(m?.track){notify('赛道比赛期间已锁定车辆');return}
   if(m?.loan){notify('试驾期间使用借来的 F8，完成后自动还车');return}
   if(life.cost(spec)){notify(spec.code+' 尚未拥有 · 按 B 进入车库购买');return}
   if(spec!==selectedCar){
@@ -96,7 +105,7 @@ function init(){
   }
   notify((p.kind==='air'?'下次换乘 · ':'')+spec.name,1500)
  }
- let paintGT,windshield,wasGT=false
+ let paintGT,windshield,wasGT=false,photo,resumeFirst,resumeFov
  const initial=()=>spawn('car',-255,422,0)
  let p=initial(),lastSafe=p,mode='',m=null,index=0,clock=0,active=false,top=0,result=null
  let time=0,lag=0,lastFrame=0,delta=0,hudTick=0,step=1/90
@@ -161,10 +170,40 @@ function init(){
   if(m)return -1
   return missions.findIndex(a=>a.kind===p.kind&&Math.hypot(a.start[0]-p.x,a.start[1]-p.z,(a.start[3]||0)-p.y)<27)
  }
+ const contestants=new Map()
+ function clearGrid(){
+  for(const driver of contestants.values())driver.body.visible=false
+  p.racing=false
+ }
+ function startRace(id){
+  clearMission()
+  m=race(id,selectedCar,racing)
+  board=m.slot
+  traffic.closeRoad(true,env.hour)
+  for(const a of m.bots){
+   if(!contestants.has(a.id)){
+    const car=makeVehicle('car',a.id)
+    contestants.set(a.id,car);scene.add(car.body)
+   }
+  }
+  setPlayer(m.vehicle())
+  menu('');audio.ping('mode')
+ }
+ function updateRivals(){
+  if(!m?.track)return
+  for(const a of m.bots){
+   const v=contestants.get(a.id)
+   v.body.visible=!a.finished&&dist(a,p)<405
+   if(!v.body.visible)continue
+   v.body.position.set(a.x,.056,a.z);v.body.rotation.y=a.yaw
+   v.animate({dt:delta,time,light:env.light,steer:a.steer,speed:a.speed,brake:a.brake,boost:false})
+  }
+ }
  let opponent
  const rival=[{x:-260,y:.056,z:705,yaw:0,radius:1,axles:[-1.24,1.24]}]
  function clearMission(){
   const loan=m?.loan
+  if(m?.track)clearGrid()
   if(m?.sport)traffic.closeRoad(false,env.hour)
   if(opponent)opponent.body.visible=false
   m=null;active=false;index=clock=top=0;showGates(null);result=null;hudTick=1
@@ -210,6 +249,17 @@ function init(){
  }
  function updateRun(dt){
   if(!m||result)return
+  if(m.track){
+   clock+=dt;top=Math.max(top,Math.abs(p.speed)*3.6)
+   const status=advanceRace(m,p,dt,clock,env.wet)
+   index=m.sector
+   if(status==='lap'){notify('单圈计时　'+chrono(m.lapsDone.at(-1)));audio.ping('gate')}
+   if(status==='finish'||status==='out'){
+    result=status==='finish'?record(m,clock,racing,life):{reason:'out'}
+    save();audio.ping(result.reason?'stop':'win');menu('result')
+   }
+   return
+  }
   if(!active)active=['KeyW','KeyS','KeyQ','KeyF','Space','ControlLeft'].some(down)
   if(!active)return
   clock+=dt;top=Math.max(top,Math.abs(p.speed)*3.6)
@@ -227,6 +277,9 @@ function init(){
  }
  function hot(a,b){return '<div>'+a.split(' ').map(key).join(' ')+'</div><label>'+b+'</label>'}
  function menu(next){
+  if(mode==='photo'){
+   photo.end();first=resumeFirst;cam.fov=resumeFov
+  }
   if(result&&next!=='result')clearMission()
   const fromShop=mode==='workshop'||mode==='purchase'
   if(mode==='garage'||fromShop)garage.close()
@@ -242,6 +295,13 @@ function init(){
   if(!mode){lastFrame=performance.now();el('racebox').hidden=!m;return}
   audio.update(0,p,true);el('notice').classList.remove('shown')
   menuEl.classList.toggle('compact',['pause','result','help','toggleCareer','purchase'].includes(mode))
+  if(mode==='photo'){
+   resumeFirst=first;resumeFov=cam.fov;first=false;delta=0
+   el('overlay').hidden=true
+   photo??=makePhoto(renderer,renderView,resize,()=>menu(''))
+   photo.begin(p)
+   return
+  }
   if(mode==='climate'){
    weatherPanel.open(el('content'),p.kind==='air')
    menuEl.scrollTop=0
@@ -268,8 +328,11 @@ function init(){
   if(mode==='toggleCareer')html=chooseMode(life,m)
   if(mode==='purchase')html=purchase(life,garage.choice)
   if(mode==='driving')html=driving.panel(p,m?.loan?0:Math.min(profile.cash,life.serviceCost(p)),profile.active)
+  if(mode==='club')html=club(selectedCar,racing)
+  if(mode==='leaders')html=leaders(racing,board)
+  if(mode==='locked')html=heading('PUJIANG CIRCUIT','比赛期间已锁定车辆')+'<div class="flex">'+btn('close','继续比赛','strong')+btn('free','退出比赛')+'</div>'
   if(mode==='race'){
-   html=heading('CITY EVENTS　/　06','城市挑战')+'<p class="muted">选择路线，直接前往起点。起步开始计时，R 键重新挑战。</p><div class="tiles">'
+   html=heading('CITY EVENTS　/　06','城市挑战')+'<div class="flex">'+btn('club','浦江国际赛车场　→','strong')+btn('leaders','本机排行')+'</div>'+'<p class="muted">选择路线，直接前往起点。起步开始计时，R 键重新挑战。</p><div class="tiles">'
    for(const a of missions){
     const best=records[a.id],idx=best==null?3:(a.grade(best)+4)%4
     html+=btn('enter'+a.id,'<strong>'+icon(a.kind)+' 0'+(a.id+1)+'　'+a.type+'</strong><b>'+a.name+'</b><span class="muted">'+a.brief+'</span><span class="stat"><span>金牌 '+a.fmt(a.scores[0])+'</span><span style="color:'+colors[idx]+'">'+(best==null?'未挑战':medals[idx]+' '+a.fmt(best))+'</span></span>','tile')
@@ -277,13 +340,13 @@ function init(){
    html+='</div><div class="flex">'+btn('close','返回')+btn('map','查看地图')+'</div>'
   }
   if(mode==='map'){
-   html=heading('PUJIANG　/　4 KM × 4 KM','城市地图')+'<div class="hdrMap"><canvas id="large" width="840" height="840"></canvas><div><h3>换乘站</h3><p class="muted">点选直达，停稳按 E 换乘</p>'
+   html=heading('PUJIANG　/　CITY MAP','城市地图')+'<div class="hdrMap"><canvas id="large" width="840" height="840"></canvas><div><h3>换乘站</h3><p class="muted">点选直达，停稳按 E 换乘</p>'
    stations.forEach((s,i)=>{html+=btn('pad'+i,String.fromCharCode(65+i)+'　'+s.name+'<span>'+fmtDist(dist(s,p))+'</span>','')})
-   html+='<div class="sep"></div><p class="muted">白色箭头代表你，橙色标记为'+(m?'当前挑战路线。换站将退出挑战。':'挑战起点。')+'</p>'+btn('race','查看城市挑战　→','')+'</div></div>'
+   html+='<div class="sep"></div><p class="muted">白色箭头代表你，橙色标记为'+(m?'当前挑战路线。换站将退出挑战。':'挑战起点。')+'</p>'+btn('club','前往赛车场　→','')+btn('race','查看城市挑战　→','')+'</div></div>'
   }
   if(mode==='pause'){
    html=heading('P A U S E　/　'+(p.kind==='air'?'EV–X4':selectedCar.code),'已暂停')
-    +'<div class="flex">'+btn('close','继续游戏','strong')+btn('hub','城市大厅')+btn('garage','车库')+btn('map','城市地图')+btn('race','挑战')+btn('climate','时间与天气')+btn('driving','驾驶设置')+btn('help','操作说明')+'</div>'
+    +'<div class="flex">'+btn('close','继续游戏','strong')+btn('hub','城市大厅')+btn('photo','拍照模式')+btn('garage','车库')+btn('map','城市地图')+btn('race','挑战')+btn('climate','时间与天气')+btn('driving','驾驶设置')+btn('help','操作说明')+'</div>'
     +'<div class="sep"></div><div class="flex">画质 '
     +['流畅','均衡','精细'].map((label,i)=>btn('quality'+i,label,'soft'+(quality===i?' active':''))).join('')
     +btn('sound',icon(sound?'sound':'mute')+(sound?'有声':'静音'))+'</div>'
@@ -291,7 +354,7 @@ function init(){
   }
   if(mode==='help'){
    html=heading('PILOT MANUAL','操作说明')+'<div class="hotkeys">'
-    +hot('Tab','城市大厅、订单、生涯与收支')+hot('W S','前进 / 刹车或后退')+hot('A D','转向')+hot('Space','汽车手刹漂移 / 飞行器垂直上升')
+    +hot('Tab','城市大厅、订单、生涯与收支')+hot('G','城市挑战和专业赛道入口')+hot('F2','拍照模式，拖动环绕、滚轮变焦、Enter 保存')+hot('W S','前进 / 刹车或后退')+hot('A D','转向')+hot('Space','汽车手刹漂移 / 飞行器垂直上升')
     +hot('X Ctrl','飞行下降，推荐 X 以免触发浏览器快捷键')+hot('Q F','飞行器向左 / 右平移')
     +hot('B','进入车库选车，飞行时可预选换乘车型')+hot('1–4','超跑 / 漂移街车 / 越野 SUV / 纯电轿跑')
     +hot('5–8','Model 3 / Model Y / 911 GT3 / F8 Tributo')
@@ -303,7 +366,8 @@ function init(){
     +hot('C','驾驶舱 / 跟车视角，拖动鼠标环顾')+hot('G M','挑战列表 / 城市地图')
     +hot('R','恢复到安全位置 / 重试挑战')+hot('V Esc','声音 / 暂停')+'</div>'+btn('pause','返回设置')+' '+btn('close','继续游戏','strong')
   }
-  if(mode==='result'&&m.job!=null)html=jobResult(m,result)
+  if(mode==='result'&&m.track)html=podium(m,result)
+  else if(mode==='result'&&m.job!=null)html=jobResult(m,result)
   else if(mode==='result'){
    const {tier,v,better}=result
    html=heading('EVENT　0'+(m.id+1)+'　/　FINISH',m.name+' · '+medals[tier])+'<div class="bigNumber" style="color:'+colors[tier]+'">'+m.fmt(v)+'</div><h3>'+(better?'刷新个人纪录':'个人最佳　'+m.fmt(records[m.id]))+'</h3><div class="sep"></div><p class="muted">'+m.scores.map((v,i)=>medals[i]+' '+m.fmt(v)).join('　')+'</p>'+settlement(result.reward)+'<div class="flex">'+btn('retry','再来一次','strong')+btn('race','其他挑战')+btn('free','继续探索')+'</div>'
@@ -321,6 +385,16 @@ function init(){
    return
   }
   if(k==='workshop'&&mode==='garage'&&!access.cost(garage.choice)){menu(k);return}
+  if(k==='garage'&&m?.track){menu('locked');return}
+  if(k==='club'||k==='leaders'||k==='photo'){menu(k);return}
+  if(/^board[0-4]$/.test(k)){board=Number(k.at(-1));menu('leaders');return}
+  if(/^skill[0-2]$/.test(k)){board=racing.skill=Number(k.at(-1));save();menu('club');return}
+  if(k==='assist'){racing.assist=!racing.assist;if(m?.track)m.assist=racing.assist;save();menu('club');return}
+  if(/^heat[0-2]$/.test(k)){startRace(Number(k.at(-1)));return}
+  if(k==='practice'){
+   clearMission();const pad=grid(4);setPlayer(spawn('car',pad.x,pad.z,pad.yaw))
+   menu('');notify('浦江国际赛车场 · 按 G 参加比赛');return
+  }
   if(k==='garage'&&m?.loan){
    if(!mode)notify('请先结束试驾再进入车库')
    else menu('loan')
@@ -359,7 +433,7 @@ function init(){
   if(k==='close'){if(result)clearMission();menu('');return}
   if(['pause','help','race','map','garage','climate','driving','hub','orders','ledger','toggleCareer'].includes(k)){menu(k);return}
   if(k==='free'){clearMission();menu('');notify('自由探索');return}
-  if(k==='retry'){if(m?.job!=null)startJob(m.job);else if(m)start(m.id);else {setPlayer({...lastSafe});notify('已恢复到安全位置')}return}
+  if(k==='retry'){if(m?.track)startRace(m.discipline);else if(m?.job!=null)startJob(m.job);else if(m)start(m.id);else {setPlayer({...lastSafe});notify('已恢复到安全位置')}return}
   if(k==='resetplace'){clearMission();atPad(nearestPad());menu('');return}
   if(k==='home'){clearMission();first=false;el('hud').classList.remove('pilot');setPlayer(initial(),true);menu('');return}
   if(k==='cam'){first=!first;hudTick=1;el('hud').classList.toggle('pilot',first);yaw=p.yaw;look=elev=0;return}
@@ -382,13 +456,14 @@ function init(){
    audio.ping('mode');notify(p.kind==='air'?'已换乘 EV-X4 · 按住空格垂直起飞，X 下降':'已换乘 '+selectedCar.code+' · 按 W 出发')
   }
  }
- const bound={Tab:'hub',KeyB:'garage',KeyE:'swap',KeyC:'cam',KeyV:'sound',KeyR:'retry',Escape:'pause',KeyG:'race',KeyM:'map',KeyH:'help',
+ const bound={F2:'photo',Tab:'hub',KeyB:'garage',KeyE:'swap',KeyC:'cam',KeyV:'sound',KeyR:'retry',Escape:'pause',KeyG:'race',KeyM:'map',KeyH:'help',
   KeyU:'climate',KeyN:'time',KeyY:'weather',KeyL:'lights',KeyK:'beam',KeyT:'wipe'}
  const arrow={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
  function gesture(){if(savedSound)soundToggle()}
  addEventListener('keydown',e=>{
   const k=arrow[e.code]||e.code
   if(e.metaKey||e.altKey||e.ctrlKey&&!['ControlLeft','ControlRight'].includes(k))return
+  if(mode==='photo'){photo.key(e);return}
   if(k==='Tab'&&mode&&mode!=='hub')return
   if(mode==='workshop'&&e.target.matches('input')&&k!=='Escape')return
   if(mode==='climate'&&e.target.matches('input')&&!bound[k])return
@@ -426,6 +501,7 @@ function init(){
   }
   if(carKeys[k]&&p.kind==='car')action(carKeys[k])
   else if(bound[k])action(bound[k])
+  else if(k==='Enter'&&raceway(p.x,p.z)&&!m)menu('club')
   else if(k==='Enter'&&nearRace()>=0)start(nearRace())
   else keys.add(k)
  })
@@ -469,6 +545,7 @@ function init(){
   el('cityHub').classList.toggle('active',profile.active)
   const badge='Lv.'+(life.level()+1)
   if(el('level').textContent!==badge)el('level').textContent=badge
+  updateRivals()
   if(m?.duel){
    const speed=opponentSpeed(clock)
    opponent.body.visible=true
@@ -509,9 +586,10 @@ function init(){
    world.cameraSafe(anchor,pos);cam.position.copy(pos);cam.lookAt(target)
    cam.rotateZ(p.roll*.11)
   }
-  sky.update(cam,p,first,env);street(p.x,p.z,quality,time,env);city.update(p.x,p.z,quality)
+  if(mode==='photo')photo.camera(cam,p,world)
+  sky.update(cam,p,first,env);street(p.x,p.z,quality,time,env);city.update(p.x,p.z,quality);circuit(p,m,env)
   rain(p,env,quality,canvas.height,first)
-  if(!first&&!air)paintProbe(renderer,scene,p,veh,quality,env)
+  if(!first&&!air)paintProbe(renderer,scene,p,veh,mode==='photo'?2:quality,env,mode==='photo')
   sky.reflect(renderer,scene,cam,p,quality,env)
   renderer.render(scene,cam)
   if(gt){
@@ -528,6 +606,7 @@ function init(){
   wasGT=gt
  }
  function goal(){
+  if(m?.track)return null
   let k=m?m.points[index]:stations[nearestPad()]
   const distance=dist(k,p)
   if(m?.landing&&index===m.points.length-1&&distance<23)return {x:innerWidth*.5,y:innerHeight*.37,title:distance<20?(p.y-k.y<11?'已对准 · 轻点 X 着陆':'已对准 · X 下降　'+fmtDist(Math.max(0,p.y-k.y))):'再靠近一点'}
@@ -544,12 +623,21 @@ function init(){
  }
  function simulate(dt){
   time+=dt;shake=Math.max(0,shake-dt*2.6)
+  if(m?.track&&m.countdown>0){
+   if(!m.started&&down('KeyW')){m.started=true;audio.ping('relay')}
+   if(!m.started)return
+   const previous=Math.ceil(m.countdown)
+   m.countdown=Math.max(0,m.countdown-dt)
+   if(!m.countdown){audio.ping('gate');m.go=1.6}
+   else if(Math.ceil(m.countdown)<previous)audio.ping('relay')
+   return
+  }
   driving.before(p,down,dt)
   const {x,z}=p
   if(m?.duel)rival[0].z=opponentZ(clock)
-  move(p,down,dt,world,m?.duel?rival:traffic.cars,(speed,rear)=>{
+  move(p,down,dt,world,m?.track?m.bots.filter(a=>!a.finished):m?.duel?rival:traffic.cars,(speed,rear)=>{
    shake=1;driving.impact(p,speed,rear)
-   if(m?.job!=null)m.taps++
+   if(m?.job!=null||m?.track)m.taps++
    if(p.kind==='car'&&profile.active&&!m?.loan){
     profile.damage[selectedCar.id]=p.damage;save()
    }
@@ -560,6 +648,7 @@ function init(){
  function tick(now){
   requestAnimationFrame(tick)
   const real=(now-lastFrame)/1000;lastFrame=now
+  if(mode==='photo'){photo.tick();return}
   if(mode==='climate'){
    // Live preview without advancing the vehicle, AI, race timer or game clock.
    delta=0
@@ -583,7 +672,7 @@ function init(){
   if(fast>7&&qualityScale<1){qualityScale=Math.min(1,qualityScale+.06);fast=0;resize()}
  }
  if(typeof __TESTS__!=='undefined'&&__TESTS__){
-  window.testGame={life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
+  window.testGame={racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
  }
  setPlayer(initial(),true);tick(performance.now());el('boot').hidden=true
 }
