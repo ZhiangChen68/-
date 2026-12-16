@@ -60,6 +60,16 @@ function mesh(c,n){
 export function upholsteryMap(group,material,kit,carbon=false){
  const tile=kit.texture(128,128,carbon?weave:mesh)
  tile.wrapS=tile.wrapT=T.RepeatWrapping
+ applyMapping(group,material,tile,carbon)
+}
+
+// Reuse a single twill across both doors, centre tunnel and seat shells.
+export function carbonTrim(group,material,tile){
+ applyMapping(group,material,tile,true)
+ for(const m of group.children)if(m.material===material)m.name='carbon trim'
+}
+
+function applyMapping(group,material,tile,carbon){
  material.map=tile
  for(const mesh of group.children){
   if(mesh.material!==material)continue

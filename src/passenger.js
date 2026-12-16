@@ -7,6 +7,7 @@ import {steeringHands} from './driving-gloves.js'
 import {footwell} from './driver-fit.js'
 import {dashPad,mirrorBase} from './cabin-shell.js'
 import {doorMaterials} from './door-lining.js'
+import {sportConsole} from './sport-console.js'
 import {teslaConsole} from './tesla-console.js'
 import {secondRow} from './tesla-seats.js'
 import {comfortSeats} from './tesla-comfort.js'
@@ -39,7 +40,7 @@ export function cabinDetail(body,m,kit,id){
  const color=tesla?0x89bfff:gt?0xb9ad85:f8?0xf6b51d:0xad4a4d
  const stitch=std(color,.17,.375,ds)
  const red=std(0xb52c29,.14,.366,ds)
- const lining=tesla?doorMaterials(m,kit,id,{satin,shadow,stitch}):null
+ const lining=tesla||gt||f8?doorMaterials(m,kit,id,{satin,shadow,stitch}):null
  const comfort=tesla?comfortSeats(main,kit,m,id,{base}):null
  const sportTrim=gt||f8?sportSeats(main,kit,m,id,{base,dark:satin,inlay,stitch}):null
  const floor=suv?.462:ev?(id==='modely'?.265:.22):id==='drift'?.235:.199
@@ -219,8 +220,9 @@ export function cabinDetail(body,m,kit,id){
 
  // Sculpted centre tunnel. The EV uses a covered charging tray and two
  // cup holders. The sports cars have a raised shifter and a switch bank.
- const shutters=tesla?teslaConsole(main,m,kit,{base,floor,suv:id==='modely',satin,mat,shadow,ellipse,inset}):null
- if(!tesla){
+ const consoleUpdate=tesla?teslaConsole(main,m,kit,{base,floor,suv:id==='modely',satin,mat,shadow,ellipse,inset}):
+  gt||f8?sportConsole(main,m,kit,id,ellipse,inset):null
+ if(!consoleUpdate){
   const lid=base+.266
   const tunnel=steps(18,-.696,.39,d=>{
    const lofted=Math.max(0,(-.19-d)*1.5)**2,high=lid-.054+lofted*.237,w=.141+lofted*.065
@@ -244,18 +246,9 @@ export function cabinDetail(body,m,kit,id){
    }
   }else{
    box(main,shadow,0,lid-.029,-.275,.203,.022,.304,.132)
-   if(f8){
-    for(const [i,d] of [-.368,-.276,-.184].entries()){
-     const y=lid-.003+.014*(2-i)
-     cyl(main,satin,0,y,d,.041,.047,.041,.179)
-     hoop(main,m.chrome,0,y+.022,d,.036,.0035,half+.179)
-     box(main,m.chrome,0,y+.023,d,.019,.003,.006,.18)
-    }
-   }else{
-    strut(main,m.metal,[0,lid-.027,-.281],[0,lid+.087,-.245],.029,.019)
-    pod(main,leather,0,lid+.096,-.237,.037,.034,.044)
-    for(const g of sides)for(let i=0;i<4;i++)box(main,m.metal,.072*g,lid+.012-.007*i,-.353+.046*i,.031,.017,.03,.132)
-   }
+   strut(main,m.metal,[0,lid-.027,-.281],[0,lid+.087,-.245],.029,.019)
+   pod(main,leather,0,lid+.096,-.237,.037,.034,.044)
+   for(const g of sides)for(let i=0;i<4;i++)box(main,m.metal,.072*g,lid+.012-.007*i,-.353+.046*i,.031,.017,.03,.132)
   }
  }
  // Sweep the fascia back towards the doors and blend its crown around
@@ -420,7 +413,7 @@ export function cabinDetail(body,m,kit,id){
   if(detailed&&!hands)hands=steeringHands(main,column,seat,kit)
   hands?.(detailed)
   pedals(state)
-  shutters?.(state)
+  consoleUpdate?.(state)
   if(stowed)stowed.visible=!state.occupied
   if((state.seated||state.demo)&&!controls)controls=seatControls(main,column,id,kit,m)
   controls?.(state)

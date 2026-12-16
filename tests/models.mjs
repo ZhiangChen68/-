@@ -389,6 +389,56 @@ export function checkModels(){
     check((cast(0,.572)?.object.material!==leather)===(id==='ferrari'),'misplaced centre stripe')
    }
   }
+  if(buckets){
+   const consoleBody=frame.getObjectByName('centre console')
+   const weave=consoleBody?.getObjectByName('carbon trim')?.material.map
+   const plates=consoleBody?.getObjectByName('console legends')
+   check(weave&&plates?.material.map,'missing console detail')
+   for(const door of hinges){
+    const carbon=door.getObjectByName('carbon trim')
+    const grille=door.getObjectByName('door speaker')
+    const uv=carbon?.geometry.attributes.uv
+    check(carbon?.material.map===weave&&uv.count===carbon.geometry.attributes.position.count&&uv.array.every(Number.isFinite),'broken carbon weave')
+    check(grille?.material.map&&door.getObjectByName('door insert'),'missing sport trim')
+   }
+   const gt=id==='porsche'
+   consoleBody.updateWorldMatrix(true,true)
+   const down=eye.clone().set(0,-1,0).transformDirection(frame.matrixWorld)
+   for(let i=-1;i<16;i++){
+    const x=i<0?0:.026*Math.cos(i*Math.PI/8),z=i<0?0:.026*Math.sin(i*Math.PI/8)
+    g.cast.set(consoleBody.localToWorld(eye.clone().set(x,.77,(gt?-.074:-.352)+z)),down)
+    const hit=g.cast.intersectObject(consoleBody,true)[0]
+    const height=hit?.point&&consoleBody.worldToLocal(hit.point).y
+    check(hit&&Math.abs(height-(gt?.398:.385))<.004,'blocked cup well '+[x,z,height])
+   }
+   const cap=consoleBody.getObjectByName('PDK handle'),marker=consoleBody.getObjectByName('selector light')
+   const lamps={}
+   consoleBody.traverse(o=>{if(o.isMesh&&o.material.name)lamps[o.material.name]=o.material})
+   let angle=-1
+   for(const gear of ['P','R','N','1','7']){
+    vehicle.animate({...view,gear,boost:false,steer:0})
+    const d=Number(gear)>0
+    if(gt){
+     const i=d?3:'PRN'.indexOf(gear)
+     check(Math.abs(marker.position.z-(-.326+i*.031))<.0001,'PDK index '+gear)
+     check(gear==='7'?cap.rotation.x===angle:cap.rotation.x>angle,'PDK travel '+gear)
+     angle=cap.rotation.x
+    }else{
+     check((lamps['gear R'].color.r>.72)===(gear==='R'),'R key '+gear)
+     check((lamps['gear AUTO'].color.r>.72)===d,'automatic indicator '+gear)
+    }
+   }
+   vehicle.animate({...view,gear:'P',displayGear:'R'})
+   if(gt)check(Math.abs(marker.position.z+.295)<.0001,'PDK preview')
+   else{
+    check(lamps['gear R'].color.r>.72,'gear preview')
+    vehicle.animate({...view,gear:'5',boost:true,turn:2,blink:.2})
+    check(lamps['gear LAUNCH'].color.r>.7&&lamps['hazard key'].color.r>.87,'bridge indicator')
+    vehicle.animate({...view,gear:'5',boost:false,turn:2,blink:.5})
+    check(lamps['gear LAUNCH'].color.r<.1&&lamps['hazard key'].color.r<.65,'stuck bridge indicator')
+   }
+   vehicle.animate(view)
+  }
   const seats=frame.getObjectByName('Tesla seats')
   if(fourDoor){
    const panels=seats?.getObjectByName('perforated panels')
@@ -940,5 +990,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 8 trimmed doors, 24 sliding cover and cup well samples, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 12 trimmed doors, 2 sport consoles, 34 cup samples, 24 sliding cover and cup well samples, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
 }

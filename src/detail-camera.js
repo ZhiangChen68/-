@@ -25,6 +25,13 @@ export function cardCamera(camera,id,s,travel,aspect,zoom,heading,pitch,rise){
 }
 
 export function consoleCamera(camera,id,aspect,zoom,heading,pitch,rise){
+ if(id==='porsche'||id==='ferrari'){
+  const gt=id==='porsche'
+  camera.position.set(gt?.237:-.209,(gt?.865:.922)+rise,.013)
+  aim(camera,heading,pitch,0,(gt?.503:.452)+rise,gt?-.218:-.233)
+  camera.fov=T.MathUtils.clamp((gt?58:54)*Math.max(1,.896/aspect)/zoom,17,99)
+  return
+ }
  const base=(id==='modely'?.495:.371)+rise
  camera.position.set(.189,base+.675,.068)
  aim(camera,heading,pitch,0,base+.22,-.287)

@@ -51,7 +51,9 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  let secondRow=false,buckets=false,lookingBack=false
  const frontSeat=()=>view==='bucket'||secondRow&&view==='seats'
  const cabinView=()=>view==='row'||frontSeat()||view==='console'
- let panel=false,covered=false,cover=0
+ let panel=false,covered=false,cover=0,selector=0
+ const options=()=>model.id==='ferrari'?'DR':'PRND'
+ const displayGear=()=>view==='console'&&buckets?options()[selector]:undefined
  let bayName='俯视',canLift=false,raised=false,lift=0,sweep=0
  let view='whole',model,heading=-.867,pitch=.158,zoom=1,reference=3,span=3,dirty=false
  let drag=null,pinch=null,floor,timer
@@ -93,15 +95,20 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   button('panel').lastChild.textContent=panel?'座椅':'门板'
   button('panel').title=panel?'返回座椅 H':'查看门板 H'
   button('panel').setAttribute('aria-label',button('panel').title)
-  button('console').hidden=!secondRow
+  button('console').hidden=!secondRow&&!buckets
   button('trunk').hidden=!secondRow
   tools.classList.toggle('sixSwitches',secondRow&&!inside&&!cargo&&view!=='dash')
   button('turn').hidden=!inside
   const turn=button('turn')
-  turn.lastChild.textContent=tunnel?(covered?'开盖':'合盖'):frontSeat()?(lookingBack?'副驾':'主驾'):lookingBack?'向前':'回看'
-  turn.title=tunnel?'开关中控滑盖 P':frontSeat()?'主副驾座椅切换 P':'后排视角换向 P'
+  if(tunnel&&buckets){
+   turn.lastChild.textContent=displayGear()+' 挡'
+   turn.title='演示挡位 P，当前 '+displayGear()+' 挡'
+  }else{
+   turn.lastChild.textContent=tunnel?(covered?'开盖':'合盖'):frontSeat()?(lookingBack?'副驾':'主驾'):lookingBack?'向前':'回看'
+   turn.title=tunnel?'开关中控滑盖 P':frontSeat()?'主副驾座椅切换 P':'后排视角换向 P'
+  }
   turn.setAttribute('aria-label',turn.title)
-  if(tunnel)turn.setAttribute('aria-pressed',String(covered))
+  if(tunnel&&secondRow)turn.setAttribute('aria-pressed',String(covered))
   else turn.removeAttribute('aria-pressed')
   const flip=model?.id==='drift'
   button('light').lastChild.textContent=flip?'跳灯':'车灯'
@@ -115,7 +122,8 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   seats.setAttribute('aria-label',seats.title)
   button('door').disabled=button('wiper').disabled=button('lid').disabled=button('light').disabled=view==='dash'
   let text
-  if(tunnel)text='拖动环顾　·　P 开合滑盖　·　滚轮变焦'
+  if(tunnel&&buckets)text='P 切换演示挡位　·　拖动环顾　·　滚轮变焦'
+  else if(tunnel)text='拖动环顾　·　P 开合滑盖　·　滚轮变焦'
   else if(panel)text='H 返回座椅　·　P 切换左右门　·　O 开关车门'
   else if(cargo)text='U 开合尾门　·　F 掀起地板　·　拖动环绕　·　滚轮变焦'
   else if(frontSeat())text='P 切换主副驾　·　H 门板　·　Q 车手　·　滚轮变焦'
@@ -131,7 +139,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   buckets=car.id==='porsche'||car.id==='ferrari'
   if((view==='row'&&!secondRow)||(view==='bucket'&&!buckets))view='seats'
   if(view==='trunk'&&!secondRow)view='rear'
-  if(view==='console'&&!secondRow)view=buckets?'bucket':'seats'
+  if(view==='console'&&!secondRow&&!buckets)view='seats'
   luggage.reset()
   bayName=car.id==='ferrari'?'机舱':car.hasFrunk?'前备箱':'俯视'
   canLift=bayName!=='俯视';raised=false;lift=0;sweep=0
@@ -148,13 +156,14 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  }
  function hasView(k){
   if(k==='bucket')return buckets
-  return secondRow||!['row','trunk','console'].includes(k)
+  if(k==='console')return buckets||secondRow
+  return secondRow||!['row','trunk'].includes(k)
  }
  function preset(k){
   const h=model.height,high=Math.max(0,h-1.42)
   if(!hasView(k))return
   if(cabinView())open=false
-  panel=covered=false;cover=0
+  panel=covered=false;cover=selector=0
   view=k;zoom=1;raised=k==='bay'&&canLift;sweep=0
   luggage.set(k==='trunk')
   heading=-.85;pitch=.148;focus.set(0,h*.474,0)
@@ -273,7 +282,10 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    driver.set(enabled,angle)
    if(reset)preset('whole')
   }
-  else if(k==='turn'&&view==='console')covered=!covered
+  else if(k==='turn'&&view==='console'){
+   if(buckets)selector=(selector+1)%options().length
+   else covered=!covered
+  }
   else if(k==='turn'&&cabinView())orient(!lookingBack)
   else if(k in views){
    if(!hasView(k))return
@@ -400,6 +412,12 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
     const y=body.getObjectByName('passenger compartment').userData.seat.y
     dome.position.set(0,y+.709+body.children[0].position.y,-.21)
     dome.color.set(night?0xffd2a8:0xfff7ec);dome.intensity=night?.862:.716
+    if(panel&&opening>0){
+     const x=T.MathUtils.smoothstep(opening,.16,1)
+     dome.position.x=(lookingBack?-1:1)*.991*x
+     dome.position.z+=.303*x
+     dome.intensity+=(buckets?.73:.284)*x
+    }
     studio.add(dome)
    }
    floor??=polishedFloor(renderer,studio)
@@ -488,6 +506,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   get inside(){return active&&view==='dash'},
   get rearView(){return active&&view==='row'},
   get consoleClosed(){return active&&view==='console'?cover:0},
+  get displayGear(){return displayGear()},
   get showTrim(){return active&&cabinView()},
   get night(){return night},
   get wipe(){return active?(.5-.5*Math.cos(2*pi*sweep)):0},

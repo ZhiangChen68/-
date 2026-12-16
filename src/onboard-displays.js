@@ -168,13 +168,14 @@ export function onboardDisplays(main,m,kit,id,dx,height,at,satin,shadow,red){
  const parked={engine:true,steer:0,opening:0,damage:0,gear:'P',rpm:0,charge:1,hour:12,time:0}
  return state=>{
   const live=!!state.car&&(state.seated||state.occupied&&state.engine!=null)
-  const p=live?state:parked
+  const p=live?(state.displayGear?{...state,gear:state.displayGear}:state):parked
   if(!live){
+   parked.gear=state.displayGear||'P'
    parked.car=state.car;parked.studioNight=state.studioNight;parked.rearView=state.rearView
   }
   const km=live?Math.round(Math.abs(state.speed)*3.6):0
   nav?.(p,km)
-  const key=state.demo?'demo'+[p.rpm,p.opening]:live?Math.floor(state.time*(state.seated?41:12)):'parked'
+  const key=state.demo?'demo'+[p.rpm,p.opening,p.gear]:live?Math.floor(state.time*(state.seated?41:12)):'parked'+p.gear
   if(last===key)return
   last=key
   if(dial){

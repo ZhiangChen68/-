@@ -244,6 +244,7 @@ export function sportSeats(parent,kit,m,id,{base,dark,inlay,stitch}){
  }
  kit.bake(g)
  upholsteryMap(g,carbon,kit,true)
+ m.lining.weave=carbon.map
  upholsteryMap(g,insert,kit)
  return tint=>{
   thread.color.set(tint?stitch.color:gt?0xdd2533:0xffd475)

@@ -1,3 +1,4 @@
+import {sportLining} from './sport-lining.js'
 import {teslaLining} from './door-lining.js'
 
 // Door edge functions are shared by the exterior cut, jambs and interior trim.
@@ -94,29 +95,38 @@ export function doorTrim(s,shape,layout,panel,jamb,m,kit){
   return [s*(width(z,t)-dx-.026*taper),h+dy,z+dz]
  }
  const seam=(g,mat,a,b,fn,r)=>rail(g,mat,steps(22,a,b,fn),r,22)
+ // Both the interior return and the jamb use these stations. Low on
+ // the GT3 the rounded corner turns almost horizontally into the sill.
+ const stations=[0,.001,.003,.006,.01,.016,.021,.032,.044,.054,
+  ...steps(29,.063,.953,h=>h),.958,.973,.981,.991,1]
+ const skin=t=>t<=.054?mix(.086,.109,Math.sqrt(t/.054)):t<.341?
+  mix(.109,.129,(t-.054)/.287):mix(.129,.114,clamp((t-.341)/.617))
  const outer=steps(30,0,1,u=>[
-  point(u,.01,.023),point(u,.019,.083),point(u,.054,.109),point(u,.341,.129),
-  point(u,.564,.123),point(u,.779,.116),point(u,.958,.114),point(u,.979,.091),
-  point(u,.975,.054),point(u,.952,.016)
+  point(u,0,.019),point(u,0,.054),...stations.map(t=>point(u,t,skin(t))),
+  point(u,1,.09),point(u,.975,.054),point(u,.952,.016)
  ])
  loft(panel,m.trim,outer,s<0)
  // Painted door returns are visible at the hinge and along the trailing edge.
  for(const edge of [0,1]){
-  const tl=steps(34,0,1,t=>[
+  const tl=stations.map(t=>[
    point(edge,t,.001),point(edge,t,.057,0,edge?.002:-.002),
-   point(edge,t,.088),point(edge,t,.101,0,edge?-.006:.006)
+   point(edge,t,.077),point(edge,t,.083,0,edge?-.003:.003)
   ])
   loft(panel,m.paint,tl,s>0)
-  loft(panel,m.rubber,tl.map((row,i)=>[row.at(-1),point(edge,i/34,.131)]),s<0)
-  seam(panel,m.rubber,0,1,t=>point(edge,t,.097),.005)
+  const seal=tl.map((row,i)=>{
+   const t=stations[i]
+   return [row.at(-1),point(edge,t,skin(t))]
+  })
+  loft(panel,m.rubber,seal,s<0)
+  rail(panel,m.rubber,seal.map(r=>r[1]),.0046,51)
   const inset=edge?.009:-.009
-  const wall=steps(30,0,1,t=>[
+  const wall=stations.map(t=>[
    point(edge,t,.015,0,inset),point(edge,t,.047,0,inset*2),point(edge,t,.082,0,inset*2),
    point(edge,t,.137,0,inset),point(edge,t,.226,0,inset*1.6)
   ])
   loft(jamb,m.paint,wall.map(a=>a.slice(0,3)),s>0)
   loft(jamb,m.vent,wall.map(a=>a.slice(2)),s<0)
-  seam(jamb,m.rubber,0,1,t=>point(edge,t,.11,0,inset),.009)
+  rail(jamb,m.rubber,stations.map(t=>point(edge,t,.11,0,inset)),.0085,48)
  }
  loft(panel,m.paint,steps(25,0,1,u=>[
   point(u,.998,.017),point(u,.993,.038),point(u,1,.077),point(u,.976,.097)
@@ -132,9 +142,10 @@ export function doorTrim(s,shape,layout,panel,jamb,m,kit){
  rail(panel,m.trim,sweep.map(r=>r[3]),.0047,31)
  rail(panel,m.rubber,sweep.map(r=>r[1]),.0053,31)
  loft(panel,m.vent,steps(22,0,1,u=>[
-  point(u,.017,.008),point(u,.012,.034),point(u,.019,.107)
+  point(u,0,.002),point(u,0,.019),point(u,.008,.084)
  ]))
  if(tesla)teslaLining(panel,m,kit,s,point,layout.rear,belt>1)
+ else if(gt||f8)sportLining(panel,m,kit,s,point,gt)
  else{
   // Upholstery insert, swept armrest, grip and chrome release.
   const insert=steps(24,0,1,k=>{

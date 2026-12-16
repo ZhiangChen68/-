@@ -7,22 +7,22 @@ const round=(x,a=.56)=>Math.sign(x)*Math.abs(x)**a
 // Use the same group of materials on all doors of one car. Door geometry
 // is only made if the player gets inside, opens a door or inspects the car.
 export function doorMaterials(m,kit,id,{satin,shadow,stitch}){
- const suv=id==='modely'
+ const suv=id==='modely',gt=id==='porsche',f8=id==='ferrari'
  const card=kit.std(0x313336,.022,.704,{side:T.DoubleSide})
  const thread=kit.std(0x707379,.04,.529,{side:T.DoubleSide})
  const leather=kit.std(0x222427,.053,.502,{side:T.DoubleSide})
  m.lining={card,thread,satin,shadow,stitch,leather}
  return tint=>{
   const white=tint===4||!tint&&suv
-  card.color.set([white?0xd1cfca:0x414346,0x823437,0x45616c,0x875936,0xd1cfca,0x25282b][tint])
-  thread.color.set([0x707379,0xef3b3f,0x78d5ed,0xeaa74c,0xe6e5df,0x65696d][tint])
+  card.color.set([white?0xd1cfca:gt?0x20232b:f8?0x2d343f:0x414346,0x823437,0x45616c,0x875936,0xd1cfca,0x25282b][tint])
+  thread.color.set([gt?0xdd2533:f8?0xffd475:0x707379,0xef3b3f,0x78d5ed,0xeaa74c,0xe6e5df,0x65696d][tint])
  }
 }
 
 // A single recessed perforated grille, with real depth around its lip and
 // a tiled perforation pattern in the plane of the door.
 export function doorSpeaker(panel,m,kit,side,centre,ry,rz){
- const {steps,rail,loft,facet}=kit
+ const {steps,rail,loft}=kit
  const {satin,shadow}=m.lining
  const [x,y,z]=centre
  const profile=steps(44,0,2*pi,t=>{
@@ -32,6 +32,11 @@ export function doorSpeaker(panel,m,kit,side,centre,ry,rz){
  })
  loft(panel,satin,profile)
  rail(panel,shadow,profile.map(r=>r[3]),.0017,43)
+ perforatedGrille(panel,m,kit,profile.map(r=>r[4]))
+}
+
+export function perforatedGrille(panel,m,kit,rim){
+ const {facet}=kit
  if(!m.lining.speaker){
   const map=kit.texture(144,144,(c,w,h)=>{
    c.fillStyle='#292a2c';c.fillRect(0,0,w,h)
@@ -46,7 +51,6 @@ export function doorSpeaker(panel,m,kit,side,centre,ry,rz){
   map.wrapS=map.wrapT=T.RepeatWrapping
   m.lining.speaker=kit.std(0xffffff,.18,.51,{side:T.DoubleSide,map})
  }
- const rim=profile.map(r=>r[4])
  const mesh=facet(panel,m.lining.speaker,rim)
  mesh.name='door speaker'
  mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(rim.flatMap(([,h,d])=>[d*24,h*24]),2))
