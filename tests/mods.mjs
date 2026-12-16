@@ -59,3 +59,17 @@ for(const spec of cars.filter(car=>car.shifts)){
  }
 }
 console.log('GT3 and F8 instruments, 7-speed shifts, reverse, neutral and parked RPM passed')
+
+for(const car of cars){
+ const p=spawn('car',-264,630),world=solids()
+ fitCar(p,car)
+ const step=(n,key)=>{for(let i=0;i<n;i++)move(p,k=>k===key,1/90,world,[],()=>{})}
+ step(119,'KeyW')
+ assert(p.squat>.006&&p.squat<.03,'Missing load transfer under acceleration')
+ step(31,'KeyS')
+ assert(p.squat<-.008&&p.squat>-.033,'Missing nose dive')
+ p.park=true
+ step(112,'')
+ assert(Math.abs(p.squat)<.0001&&Math.abs(p.squatSpeed)<.001,'Body must settle when parked')
+}
+console.log('Acceleration squat, braking dive and rebound passed on all eight vehicles')

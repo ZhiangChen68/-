@@ -61,8 +61,8 @@ export function makeParty(scene,snapshot,refresh,notify){
   refresh()
  }
  function send(){
-  const {p,light,horn,mode}=snapshot()
-  peer.send(packet(p,++seq,light,horn||performance.now()<blip,!!mode))
+  const {p,light,horn,mode,wipe}=snapshot()
+  peer.send(packet(p,++seq,light,horn||performance.now()<blip,!!mode,wipe))
  }
  function read(s){
   const now=performance.now()
@@ -113,8 +113,8 @@ export function makeParty(scene,snapshot,refresh,notify){
   model=cache.get(key)
   model.body.visible=true
   model.body.position.set(v.x,v.y,v.z)
-  model.body.rotation.set(v.pitch,v.yaw,v.roll,'YXZ')
-  model.animate({...v,speed:v.paused?0:v.speed,time,dt,occupied:v.engine!==false,altitude:v.y})
+  model.body.rotation.set(v.pitch,v.yaw,v.kind==='air'?v.roll:v.bank,'YXZ')
+  model.animate({...v,speed:v.paused?0:v.speed,time,dt,occupied:!v.unoccupied,altitude:v.y})
  }
  function update(p,dt,time,photo){
   const now=performance.now()

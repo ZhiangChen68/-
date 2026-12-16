@@ -10,15 +10,16 @@ const angle=n=>fixed(atan2(sin(n||0),cos(n||0)))
 const limit=(v,lo,hi)=>Number.isFinite(v)?min(hi,max(lo,v)):0
 // Only send data visible to the other player. No save, balance, settings,
 // clipboard or personal identifier is part of the state packet.
-export function packet(p,seq,light,horn,paused){
+export function packet(p,seq,light,horn,paused,wipe=0){
  const v=p.parked||p
  const mods=v.car?.mods
- const look=mods?[mods.color,mods.plate,mods.finish,mods.wrap,mods.rim,mods.wing,mods.ride,mods.neon]:null
+ const look=mods?[mods.color,mods.plate,mods.finish,mods.wrap,mods.rim,mods.wing,mods.ride,mods.neon,
+  mods.cabin,mods.wheel,mods.trim,fixed(v.bank),fixed(v.squat),v.engine!==false,fixed(wipe)]:null
  return JSON.stringify([seq,kinds.indexOf(p.kind),fixed(p.x),fixed(p.y),fixed(p.z),angle(p.yaw),fixed(p.speed),
-  fixed(p.pitch),fixed(p.roll),fixed(p.steer),!!p.brake,!!p.boost,!!p.landed,angle(p.bearing),
+  fixed(p.kind==='car'?p.slope??p.pitch:p.pitch),fixed(p.roll),fixed(p.steer),!!p.brake,!!p.boost,!!p.landed,angle(p.bearing),
   v.car?.id,look,lamps.indexOf(light),!!horn,fixed(v.opening),v.doorSide||0,v.turn||0,fixed(v.blink),
   fixed(v.damage),p.grade||'',!!p.indoor,!!paused,
-  p.parked?[fixed(v.x),fixed(v.y),fixed(v.z),angle(v.yaw),fixed(v.pitch)]:null])
+  p.parked?[fixed(v.x),fixed(v.y),fixed(v.z),angle(v.yaw),fixed(v.slope??v.pitch)]:null])
 }
 export function receive(text,previous){
  let a
@@ -29,27 +30,28 @@ export function receive(text,previous){
  const kind=kinds[a[1]],spec=cars.find(s=>s.id===a[14])
  if(kind!=='air'&&!spec)return null
  const look=Array.isArray(a[15])?a[15]:[]
- const [color,plate,finish,wrap,rim,wing,ride,neon]=look
- const mods=modValues({color:typeof color==='string'?color:'',plate,finish,wrap,rim,wing,ride,neon})
+ const [color,plate,finish,wrap,rim,wing,ride,neon,cabin,wheel,trim]=look
+ const mods=modValues({color:typeof color==='string'?color:'',plate,finish,wrap,rim,wing,ride,neon,cabin,wheel,trim})
  const stamp=spec?spec.id+JSON.stringify(mods):''
  const car=!spec?null:previous?.stamp===stamp?previous.car:tune(spec,mods)
  const parked=a[26]
  const v={seq:a[0],kind,x:a[2],y:a[3],z:a[4],yaw:limit(a[5],-3.142,3.142),speed:limit(a[6],-120,120),
   pitch:limit(a[7],-1,1),roll:limit(a[8],-1,1),steer:limit(a[9],-1,1),brake:a[10]===true,boost:a[11]===true,
+  bank:limit(look[11],-.22,.22),squat:limit(look[12],-.05,.05),engine:look[13]!==false,wipe:limit(look[14],0,1),
   landed:a[12]===true,bearing:limit(a[13],-3.142,3.142),car,stamp,light:Number.isInteger(a[16])?lamps[a[16]]||'off':'off',
   horn:kind==='car'&&a[17]===true,opening:limit(a[18],0,1),doorSide:limit(a[19],-1,1),
   turn:limit(a[20],-1,2),blink:limit(a[21],0,.81),damage:limit(a[22],0,1),
   grade:typeof a[23]==='string'&&Object.hasOwn(grades,a[23])?a[23]:'',indoor:a[24]===true,paused:a[25]===true}
  if(kind==='foot'&&Array.isArray(parked)&&parked.length===5&&parked.every(Number.isFinite)){
   v.parked={...v,kind:'car',x:limit(parked[0],-3840,3840),y:limit(parked[1],-25,650),z:limit(parked[2],-3840,3840),
-   yaw:limit(parked[3],-3.142,3.142),pitch:limit(parked[4],-1,1),speed:0,steer:0,roll:0,engine:false}
+   yaw:limit(parked[3],-3.142,3.142),pitch:limit(parked[4],-1,1),speed:0,steer:0,roll:0,engine:false,unoccupied:true}
  }
  return v
 }
 export function interpolate(prev,target,t){
  if(!prev||prev.kind!==target.kind||Math.hypot(prev.x-target.x,prev.y-target.y,prev.z-target.z)>21)return {...target}
  const v={...target}
- for(const key of ['x','y','z','speed','steer','pitch','roll','opening'])v[key]=prev[key]+(target[key]-prev[key])*t
+ for(const key of ['x','y','z','speed','steer','pitch','roll','opening','bank','squat','wipe'])v[key]=prev[key]+(target[key]-prev[key])*t
  for(const key of ['yaw','bearing']){
   const d=target[key]-prev[key]
   v[key]=prev[key]+atan2(sin(d),cos(d))*t

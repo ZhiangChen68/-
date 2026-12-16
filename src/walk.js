@@ -23,7 +23,7 @@ export function walking(scene,world,traffic){
    Object.assign(p,{bearing:car.yaw,landed:true,engine:false,gear:'P',deck:car.deck,grade:car.grade,section:car.section,car:car.car,road:car.road})
    parked=car;timer=car.door?0:1.18
    returnEngine=car.engine;returnPark=car.park
-   Object.assign(parked,{engine:false,park:true,gear:'P',speed:0,brake:false,boost:false,steer:0,
+   Object.assign(parked,{engine:false,park:true,gear:'P',speed:0,brake:false,boost:false,steer:0,squat:0,squatSpeed:0,roll:0,
     doorSide:car.door?0:side,door:true,opening:Math.max(car.opening,.34),vy:0,vx:0,vz:0,strafe:0,radius:1.007,axles:[-1.275,0,1.275]})
    return p
   }

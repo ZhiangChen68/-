@@ -34,7 +34,7 @@ export function solids(){
 export function spawn(kind,x,z,yaw=0,y=.055){
  return {kind,car:kind==='car'?cars[0]:null,x,z,yaw,y,speed:0,steer:0,brake:false,throttle:0,boost:false,
   engine:true,park:false,door:false,opening:0,turn:0,blink:0,damage:0,
-  gear:'N',rpm:900,charge:1,roll:0,pitch:0,strafe:0,vy:0,vx:0,vz:0,landed:kind==='car'||y<=.23,
+  gear:'N',rpm:900,charge:1,roll:0,pitch:0,bank:0,slope:0,squat:0,squatSpeed:0,strafe:0,vy:0,vx:0,vz:0,landed:kind==='car'||y<=.23,
   deck:overBridge(x,z)&&H(x)<1,hitDelay:0}
 }
 export function swapStation(p){
@@ -83,6 +83,15 @@ export function fitCar(p,car){
  }
  transmission(p)
 }
+// The wheels follow the road plane. The body alone takes a damped pitch
+// displacement under acceleration and braking, independent of hill grade.
+function loadTransfer(p,accel,dt){
+ const rate=p.car.rollRate??1
+ const target=clamp(accel*.00125*rate,-.028,.023)
+ const omega=17/Math.sqrt(rate)
+ p.squatSpeed+=((target-p.squat)*omega*omega-1.47*omega*p.squatSpeed)*dt
+ p.squat+=p.squatSpeed*dt
+}
 function drive(p,i,dt,wet){
  const car=p.car
  wet*=car.wetGrip??1
@@ -90,6 +99,7 @@ function drive(p,i,dt,wet){
   p.speed=p.strafe=p.vx=p.vz=p.throttle=0
   p.steer*=Math.exp(-dt*12);p.roll*=Math.exp(-dt*8)
   p.brake=p.park;p.boost=false
+  loadTransfer(p,0,dt)
   return
  }
  const power=1-.48*p.damage
@@ -109,7 +119,9 @@ function drive(p,i,dt,wet){
  const rolling=gas||reverse?.22:car.ev?4.6:1.9
  v=sign(v)*max(0,abs(v)-dt*(rolling+s*.028+(drift?10:0)+(off?(.14*s+2)*car.dirt:0)))
  if(v>car.cruise&&!p.boost)v=max(car.cruise,v-dt*15)
- p.speed=v=clamp(v,-14,car.max*(1-.37*p.damage))
+ v=clamp(v,-14,car.max*(1-.37*p.damage))
+ loadTransfer(p,(v-p.speed)/Math.max(dt,.00001),dt)
+ p.speed=v
  const yawSpeed=p.steer*clamp(s*.16,0,1)*sign(v)*(1.84*car.turn/(1+s*.034))*(drift?1.45:1)*(1-.045*wet)*(1-.19*p.damage)
  p.yaw-=yawSpeed*dt
  p.strafe=mix(p.strafe,-yawSpeed*s*(drift?car.slide:.072)*(1+.28*wet),1-Math.exp(-dt*(drift?3.8:8)*(1-.12*wet)))
@@ -161,7 +173,7 @@ export function move(p,i,dt,world,cars,bump,wet=0){
  const high=air?3.05:foot?1.81:p.car.height
  const oldX=p.x,oldZ=p.z
  const pad=stations.some(o=>abs(x-o.x)<26&&abs(z-o.z)<26)
- let base=pad?.19:.056,pitch=0
+ let base=pad?.19:.056,pitch=0,bank=0
  if(air){
   base=water(x,z)?.08:base
   for(const q of nearbyDecks(x,z)){
@@ -185,7 +197,7 @@ export function move(p,i,dt,world,cars,bump,wet=0){
  }else{
   const grade=travelOnGrade(p,x,z,radius)
   x=grade.x;z=grade.z;hit=grade.hit
-  if(p.grade){base=grade.y;pitch=grade.pitch}
+  if(p.grade){base=grade.y;pitch=grade.pitch;bank=grade.bank}
   const track=raceway(x,z)?locate(x,z):null
   const access=entry(x,z)||x< -1990&&x>=entryX-13&&abs(z+1920)<13
   p.road=track&&track.d<asphalt+1?'track':access||p.grade?'highway':
@@ -250,7 +262,13 @@ export function move(p,i,dt,world,cars,bump,wet=0){
    y=base;p.vy=0;p.vx*=.81;p.vz*=.81;p.speed*=.84;p.strafe*=.84
   }
  }else if(!foot){
-  p.pitch=mix(p.pitch,p.deck?Math.atan((H(x-1)-H(x+1))*.5*sin(p.yaw)):pitch,dt*16)
+  if(p.deck){
+   const gradient=(H(x+1)-H(x-1))*.5
+   pitch=Math.atan(-gradient*sin(p.yaw))
+   bank=Math.atan(gradient*cos(p.yaw)*cos(pitch))
+  }
+  p.slope=pitch;p.bank=bank
+  p.pitch=mix(p.pitch,pitch,dt*16)
   transmission(p)
  }
  p.x=x;p.z=z;p.y=y

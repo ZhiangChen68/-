@@ -26,6 +26,7 @@ import {makeReverse} from './reverse.js'
 import {makeTraffic} from './traffic.js'
 import {missions,gates,medals,colors} from './routes.js'
 import {makePhoto} from './photo.js'
+import {roadOcclusion} from './studio-depth.js'
 import {makePaintProbe} from './clearcoat.js'
 import {makeGT} from './gt.js'
 import {makeVehicle} from './vehicles.js'
@@ -78,7 +79,7 @@ function init(){
  makePlan(world.blocks)
  const traffic=makeTraffic(scene),showGates=gates(scene),audio=makeAudio()
  const walk=walking(scene,world,traffic)
- const marks=tireMarks(scene),paintProbe=makePaintProbe()
+ const marks=tireMarks(scene),paintProbe=makePaintProbe(),shadeCar=roadOcclusion(renderer)
  const rain=makeRain(scene,sky.u)
  const fleet=new Map()
  function getCar(spec){
@@ -139,7 +140,7 @@ function init(){
  let reverse
  const weatherPanel=makeClimateUI(climate,save,notify)
  const hornButton=el('horn'),hornInputs=new Set()
- const party=makeParty(scene,()=>({p,mode,light:env.light,horn:!!hornInputs.size}),()=>{
+ const party=makeParty(scene,()=>({p,mode,light:env.light,wipe:env.arm,horn:!!hornInputs.size}),()=>{
   if(mode==='party')party.show(el('content'))
  },notify)
  function startHorn(id){
@@ -686,7 +687,7 @@ function init(){
   vehicles.air.body.visible=vehicles.air.cockpit.visible=false
   veh.body.visible=!!car
   if(car){
-   veh.body.position.set(car.x,car.y,car.z);veh.body.rotation.set(car.pitch,car.yaw,car.roll,'YXZ')
+   veh.body.position.set(car.x,car.y,car.z);veh.body.rotation.set(car.slope,car.yaw,car.bank,'YXZ')
    veh.animate({...car,dt:delta,time,wipe:env.arm,light:env.light})
   }
   walk.camera(cam,p,delta,first,elev)
@@ -695,6 +696,7 @@ function init(){
   rain(p,env,quality,canvas.height,first)
   if(car&&dist(car,p)<130)paintProbe(renderer,scene,car,veh,quality,env,mode==='photo')
   sky.reflect(renderer,scene,cam,p,quality,env);renderer.render(scene,cam)
+  if(car)shadeCar(veh.body,cam,env,quality,qualityScale,mode==='photo')
   party.project(cam,p,mode==='photo')
   driving.show(p)
  }
@@ -724,14 +726,14 @@ function init(){
   const ang=(first?p.yaw:yaw)+look,fx=-Math.sin(ang),fz=-Math.cos(ang)
   for(const a of Object.values(vehicles)){a.body.visible=a===veh&&!first;a.cockpit.visible=a===veh&&first&&air}
   veh.body.position.set(p.x,p.y,p.z)
-  veh.body.rotation.set(p.pitch,p.yaw,p.roll,'YXZ')
+  veh.body.rotation.set(air?p.pitch:p.slope,p.yaw,air?p.roll:p.bank,'YXZ')
   veh.animate({...p,dt:delta,time,wipe:env.arm,occupied:true,altitude:p.y,light:env.light})
   const fov=(gt?61:first?63:air?55:56)+Math.min(7,s*.096)+(p.boost?3:0)
   cam.fov=mix(cam.fov,fov,qt);cam.near=first?.055:air?clamp(p.y*.017,.19,2.5):.19;cam.updateProjectionMatrix()
   const shakeY=Math.sin(time*66)*shake*.075
   if(first){
    cam.position.set(p.x,p.y+(air?1.85:p.car.eye)+shakeY,p.z)
-   cam.rotation.set(clamp(p.pitch+elev-(gt?.119:0),-.46,.24),ang,p.roll*.68,'YXZ')
+   cam.rotation.set(clamp(p.pitch+elev-(gt?.119-p.squat*.67:0),-.46,.24),ang,p.roll*.68+(gt?p.bank:0),'YXZ')
   }else{
    const dest=m?.landing&&index===m.points.length-1?m.points[index]:stations[nearestPad()]
    const ly=p.y-(dest.y||0)
@@ -755,6 +757,7 @@ function init(){
   if(!first&&!air)paintProbe(renderer,scene,p,veh,mode==='photo'?2:quality,env,mode==='photo')
   sky.reflect(renderer,scene,cam,p,quality,env)
   renderer.render(scene,cam)
+  if(!air&&!first)shadeCar(veh.body,cam,env,quality,qualityScale,mode==='photo')
   party.project(cam,p,mode==='photo')
   if(gt){
    windshield??=makeWindscreen()

@@ -6,12 +6,17 @@ import {spawn} from '../src/physics.js'
 import {modValues,tune} from '../src/mods.js'
 
 const car=spawn('car',-310,360,Math.PI-.07)
-car.opening=.95;car.turn=-1
-car.car=tune(cars[5],modValues({plate:'A66666',color:'#ee0203',rim:2}))
+car.opening=.95;car.turn=-1;car.bank=.056;car.slope=-.047;car.squat=.018
+car.car=tune(cars[5],modValues({plate:'A66666',color:'#ee0203',rim:2,trim:3}))
 car.wallet=87349
-const data=packet(car,1,'high',true,false)
+const data=packet(car,1,'high',true,false,.55)
 const v=receive(data)
 assert(v.horn&&v.car.id==='modely'&&v.opening===.95&&v.car.mods.plate==='A66666'&&v.light==='high')
+assert(v.car.mods.trim===3&&v.bank===.056&&v.squat===.018&&v.pitch===-.047&&v.wipe===.55)
+const legacy=JSON.parse(data)
+legacy[15].length=8
+const old=receive(JSON.stringify(legacy))
+assert(old.bank===0&&old.squat===0&&old.wipe===0&&old.car.mods.trim===0&&old.engine)
 assert(!data.includes('87349'))
 assert(!receive(data,v))
 for(const s of ['{' , '[]','42','null',data.replace('-310','999999'),data.replace('modely','fake')])assert(!receive(s))

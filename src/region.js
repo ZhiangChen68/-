@@ -164,7 +164,9 @@ export function travelOnGrade(p,x,z,radius){
    x-=delta*q.dz;z+=delta*q.dx;hit=true
   }
   p.grade=q.road.id;p.section=q.i
-  return {x,z,hit,y:q.y+.079,pitch:Math.atan(q.slope*(-q.dx*sin(p.yaw)-q.dz*cos(p.yaw)))}
+  const pitch=Math.atan(q.slope*(-q.dx*sin(p.yaw)-q.dz*cos(p.yaw)))
+  const bank=Math.atan(q.slope*(q.dx*cos(p.yaw)-q.dz*sin(p.yaw))*cos(pitch))
+  return {x,z,hit,y:q.y+.079,pitch,bank}
  }
  p.grade=null;p.section=0
  if(x>2098&&z>3688){

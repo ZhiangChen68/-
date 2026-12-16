@@ -35,6 +35,20 @@ for(const a of outer){
   if(conflict)break
  }
 }
+// Rotate across the same bridge approach. Forward, backward and lateral
+// slope must describe the same plane under all four tyre contacts.
+for(const yaw of [0,.82,Math.PI/2,Math.PI,-Math.PI/2]){
+ const q=grades.express.pts[26],p=spawn('car',q.x,q.z,yaw)
+ p.grade='express';p.section=26
+ move(p,()=>false,1/90,world,[],()=>{})
+ const grade=onGrade(p,p.x,p.z)
+ for(const lateral of [-.8,.8])for(const longitudinal of [-1.4,1.4]){
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  const along=grade.dx*(c*lateral-s*longitudinal)+grade.dz*(-s*lateral-c*longitudinal)
+  const rise=lateral*Math.tan(p.bank)/Math.cos(p.slope)+longitudinal*Math.tan(p.slope)
+  assert(abs(grade.slope*along-rise)<.00001,'Road normal rotated away from wheel contact')
+ }
+}
 for(const road of decks)for(const dir of [1,-1]){
  const id=road.id
  const a=dir>0?road.pts[0]:road.pts.at(-1)

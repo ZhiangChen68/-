@@ -41,6 +41,12 @@ export function checkModels(){
   const front=axle(-1),rear=axle(1)
   const stroke={speed:8,steer:.2,dt:.05,opening:.91,car:g.p.car,time:0}
   vehicle.animate({...stroke,occupied:true})
+  const fixedHubs=mounts.map(o=>o.position.clone())
+  vehicle.animate({...stroke,roll:.11,squat:-.02,occupied:true})
+  check(frame.rotation.z>0&&frame.rotation.x<0&&frame.rotation.z<.11,'unbounded body roll or missing dive')
+  check(mounts.every((o,k)=>o.position.equals(fixedHubs[k])&&o.rotation.z===0),'body motion lifted a wheel')
+  vehicle.animate({...stroke,occupied:true})
+  check(frame.rotation.z===0&&frame.rotation.x===0,'suspension did not settle')
   const wipers=frame.getObjectByName('windscreen wipers')
   check(wipers?.isMesh&&frame.getObjectByName('windscreen skirt'),'missing wiper linkage')
   const blades=wipers.geometry.attributes.position
@@ -184,5 +190,5 @@ export function checkModels(){
   const frontPlate=frame.getObjectByName('frontLicense')
   check(frontPlate?.material.map&&frontPlate.material.map===frame.getObjectByName('license')?.material.map,'plate mismatch')
  }
- return '8 exteriors, hinges, glass, wiper linkages and water masks, steering, seats, 8 sets of lamp controls, 4 lids, 8 struts, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, suspension travel, wiper linkages and water masks, steering, seats, 8 sets of lamp controls, 4 lids, 8 struts, repairs and 24 metric dimensions verified'
 }
