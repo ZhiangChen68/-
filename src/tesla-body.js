@@ -22,8 +22,8 @@ const juniper=[
 ]
 const highland=[
  [-2.36,.723,.651,.574,.621,.655,.67],[-2.262,.825,.716,.615,.705,.711,.707],
- [-2.053,.87,.763,.725,.758,.765,.748],[-1.881,.902,.838,.773,.838,.836,.769],
- [-1.564,.912,.887,.81,.9,.884,.784],[-1.322,.909,.914,.836,.928,.911,.797],
+ [-2.053,.857,.728,.673,.729,.731,.722],[-1.881,.895,.793,.73,.803,.799,.758],
+ [-1.564,.912,.878,.81,.889,.878,.784],[-1.322,.909,.914,.836,.928,.911,.797],
  [-1.14,.898,.927,.858,.954,.924,.817],[-.959,.891,.936,.866,.962,.94,.826],
  [-.518,.889,.951,.882,.972,.949,.839],[-.05,.888,.966,.898,.991,.968,.843],
  [.44,.891,.989,.925,1.008,.989,.843],[.849,.902,1.016,.948,1.045,1.018,.826],
@@ -80,7 +80,7 @@ export function tesla(body,m,kit,suv,finish){
  const profile=suv?juniper:highland,roof=suv?roofY:roof3
  const frontCut=suv?-2.096:-2.036,rearCut=suv?2.143:2.071
  const start=roof[0][0],end=roof.at(-1)[0]
- const track=suv?.818:.792,r=suv?.355:.334,arch=suv?.431:.397
+ const track=suv?.818:.792,r=suv?.355:.334,arch=suv?.431:.382
  const axles=suv?[-1.5025,1.3875]:[-1.492,1.383],windowEnd=suv?1.584:1.526
  const floor=suv?.167:.138
  const opening=teslaOpenings[id],layout=doorLayout(id,opening)
@@ -361,11 +361,17 @@ export function tesla(body,m,kit,suv,finish){
      surf(trim,[join,...flare.slice(last+2)])
     }else surf(paint,flare)
    }else{
-    const outer=contour(arch+.069,.0015)
-    surf(paint,outer.map(([,y,z],i)=>{
-     const [x]=flank(z,y,.001)
-     return [[x-.005*s,y+.006,z],[x,y,z],upper[i+6]]
-    }))
+    // Run the rolled edge all the way to the sill at each side. The
+    // painted return used to stop with a square edge at axle height.
+    const rim=upper.map(([a,y,b],i)=>{
+     const angle=Math.max(0,Math.min(54,i-6))*Math.PI/54
+     const extra=.027*smooth(floor+.023,r,y)
+     const z=b-extra*Math.cos(angle),height=y+extra*Math.sin(angle)
+     const [x]=flank(z,height,.0006)
+     const bend=(u,v)=>[mix(x,a,u)+s*v,mix(height,y,u),mix(z,b,u)]
+     return [bend(0,-.004),bend(.003,0),bend(.44,.0012),bend(.857,.0005),bend(1,0)]
+    })
+    surf(paint,rim)
    }
   }
   const sill=z=>{

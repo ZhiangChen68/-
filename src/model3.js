@@ -1,30 +1,89 @@
-import {Shape,ExtrudeGeometry} from 'three'
+import {ExtrudeGeometry} from 'three'
+import {teslaBadge} from './insignia.js'
 import {tesla} from './tesla-body.js'
 
 export const model3=(body,m,kit)=>tesla(body,m,kit,false,highland)
-function highland({shell,running,optics,storage,stop,reflector,charge,silk,seam,m,kit,line,surf,run,s,nose,tail}){
+// Project the long lens across the shut line between the bumper and
+// front quarter. Keeping a short list of triangles per column lets us use
+// the exact bevelled surface even where it bends around the wheel opening.
+function wrapLamp(panels,side){
+ const strips=Array.from({length:83},()=>[])
+ const column=a=>Math.floor((a+1.853)*80)
+ for(const {geometry} of panels){
+  const pos=geometry.attributes.position,indices=geometry.index.array
+  const point=i=>{
+   const x=pos.getX(i)*side,y=pos.getY(i),z=pos.getZ(i)
+   return [x+z,y+.28*(z-x),x]
+  }
+  for(let j=0;j<indices.length;j+=3){
+   const [a,b,c]=point(indices[j]),[d,e,f]=point(indices[j+1]),[g,h,i]=point(indices[j+2])
+   if(Math.max(b,e,h)<-.264||Math.min(b,e,h)>.037)continue
+   const lo=Math.max(0,column(Math.min(a,d,g))),hi=Math.min(strips.length-1,column(Math.max(a,d,g)))
+   const det=(d-a)*(h-b)-(g-a)*(e-b)
+   if(lo>hi||Math.abs(det)<1e-11)continue
+   const triangle=[a,b,c,(h-b)/det,(a-g)/det,(b-e)/det,(d-a)/det,f-c,i-c]
+   for(let k=lo;k<=hi;k++)strips[k].push(triangle)
+  }
+ }
+ return (u,v)=>{
+  let depth=-Infinity
+  for(const [a,b,c,k,l,m,n,r,t] of strips[column(u)]){
+   const y=k*(u-a)+l*(v-b),z=m*(u-a)+n*(v-b)
+   if(y>=-.004&&z>=-.004&&y+z<=1.004)depth=Math.max(depth,c+r*y+t*z)
+  }
+  if(!Number.isFinite(depth))throw Error('Headlamp outside fender at '+u+', '+v)
+  return depth
+ }
+}
+
+function highland({shell,running,optics,lightPanels,storage,stop,reflector,charge,silk,seam,m,kit,line,surf,run,s,nose,tail}){
  const {paint,vent,metal,trim,white,chrome}=m
  const {steps}=kit
  const face=nose.at,back=tail.at
  const {hood}=nose
- // Both edges start on the fender side of the lid seam. The light guide
- // runs parallel to the lower edge, then sweeps up to the outer point.
- const optic=(u,r,off)=>{
-  const band=Math.sin(Math.PI*u)**.609
-  const v=.041+.053*u+.598*u**5+band*r*(.589+.134*u)
-  const start=nose.sideLine(v)
-  return hood(start+.002+(.987-start)*u,v,off)
+ // Lower seam, outside edge of the reflector and glass in an oblique
+ // projection. Continue the same curve around onto the side of the wing.
+ const project=wrapLamp(lightPanels,s)
+ const section=[
+  [0,-.16,-.16],[.086,-.174,-.127],[.237,-.192,-.083],
+  [.416,-.206,-.063],[.583,-.195,-.049],[.694,-.176,-.046],
+  [.809,-.144,-.042],[.923,-.078,-.035],[1,-.023,-.023]
+ ]
+ const station=(u,r)=>{
+  const [,low,high]=kit.sample(section,u)
+  return [-1.778+u*.893,low+(high-low)*r]
  }
- const lens=steps(54,0,1,u=>steps(14,0,1,r=>{
+ // Fair the reflector across the sharp ridge of the bumper. Curvature
+ // changes gradually across the lens, which must stay outside the paint.
+ const count=78,bands=22
+ const base=steps(count,0,1,u=>steps(bands,0,1,r=>project(...station(u,r))))
+ let outer=base
+ for(let k=0;k<16;k++){
+  const next=outer.map((row,i)=>row.map((x,j)=>{
+   if(!i||i===count)return x
+   const avg=(outer[i-1][j]+outer[i+1][j]+row[Math.max(j-1,0)]+row[Math.min(j+1,bands)])*.25
+   return Math.max(avg,base[i][j])
+  }))
+  outer=next
+ }
+ const optic=(u,r,off)=>{
+  const [a,b]=station(u,r)
+  const i=Math.min(count-1,Math.floor(u*count)),j=Math.min(bands-1,Math.floor(r*bands))
+  const at=row=>row[j]+(row[j+1]-row[j])*(r*bands-j)
+  const t=u*count-i,x=at(outer[i])*(1-t)+at(outer[i+1])*t+.66*off,z=a-x
+  return [s*x,b+.28*(x-z),z]
+ }
+ const lens=steps(count,0,1,u=>steps(bands,0,1,r=>{
   const roll=Math.max(0,Math.sin(u*Math.PI)*Math.sin(r*Math.PI))**.586
-  return optic(u,r,.005+.024*roll)
+  return optic(u,r,.0063+.021*roll)
  }))
- const backing=steps(54,0,1,u=>[0,.076,.31,.62,.793,.943,1].map(r=>optic(u,r,.003)))
+ const backing=steps(count,0,1,u=>steps(bands,0,1,r=>optic(u,r,.0046)))
+ vent.name='intake and lamp liner'
  surf(vent,backing)
  surf(optics.smoke,lens)
  for(const k of [0,-1]){
   const edge=lens.map(row=>row.at(k))
-  surf(silk,edge.map(([x,y,z])=>[[x,y,z],[x,y-.014,z]]))
+  surf(silk,edge.map(([x,y,z])=>[[x,y,z],[x-s*.008,y-.00448,z+.008]]))
   line(trim,edge,.003,56)
  }
  // The upper reflector and two optical elements share the rising fender.
@@ -37,39 +96,55 @@ function highland({shell,running,optics,storage,stop,reflector,charge,silk,seam,
   optics.projector(surf,(x,y,d)=>optic(u+.091*x,.551+.188*y,d+.003),u<.5)
  }
  const guide=steps(45,.04,.954,u=>{
-  const r=.148+.424*u**5,t=Math.sin(u*Math.PI)**.524
-  return [optic(u,r+.092,.006),optic(u,r+.061,.007+.005*t),
-   optic(u,r,.007+.006*t),optic(u,r-.068,.007+.003*t),optic(u,r-.093,.004)]
+  const r=.236+.316*(1-u)**5+.382*u**6,t=Math.sin(u*Math.PI)**.524
+  return [optic(u,r+.062,.006),optic(u,r+.038,.007+.005*t),
+   optic(u,r,.007+.006*t),optic(u,r-.045,.007+.003*t),optic(u,r-.061,.005)]
  })
  surf(metal,guide.map(row=>row.slice(0,2)))
  surf(running,guide.map(row=>row.slice(1,4)))
  surf(chrome,guide.map(row=>row.slice(3)))
  const drl=guide.map(row=>row[2])
  line(running,drl,.004,47)
- // Distinct lower lip, rolled intake edges and a short rising cheek crease.
- run(paint,0,1,46,t=>{
-  const u=t*.986,h=.327+.087*u**4,v=1-t**4
-  return [face(u,h+.079,.001),face(u,h+.032,.007*v),face(u,h,.014*v),face(u,h-.018,.008*v),face(u,h-.039,.001)]
+ // The return of the grille is deeper than its three curved horizontal
+ // slats. Each end rounds over before meeting the painted chin.
+ const edge=t=>.181+.007*t**6
+ const top=t=>.209+.065*Math.sqrt(Math.max(0,1-t**7))-.003*t*t
+ const centre=t=>edge(t)+.021*t**11
+ const grille=steps(64,0,Math.PI/2,a=>{
+  const t=Math.sin(a),u=.555*t,h=top(t),b=centre(t)
+  return [face(u,h+.001,.001),face(u,h,.009),face(u,h-.004,.013),
+   ...steps(11,0,1,r=>face(u,h-.006-(h-b-.01)*r,.006)),
+   face(u,b,.014),face(u,b-.002,.011),face(u,b-.005,.003)]
  })
- run(vent,0,1,38,t=>[
-  face(.446*t,.285-.018*t**4,.004),face(.53*t,.274-.066*t**8,.013),
-  face(.558*t,.202-.011*t**6,.013),face(.576*t,.18,.011)
- ])
- for(let j=0;j<3;j++)line(trim,steps(24,0,.535-j*.037,t=>face(t,.199+.025*j,.019)),.0036)
- for(let j=1;j<=7;j++)line(trim,steps(9,0,1,u=>face(.064*j,.186+.073*u,.018)),.0021)
- line(metal,steps(34,0,.91,t=>face(t,.189+.031*t**4,.009)),.0038)
+ surf(vent,grille)
+ for(const j of [2,grille[0].length-3])line(silk,grille.map(a=>a[j]),.0034)
+ for(let j=0;j<3;j++){
+  const points=steps(53,0,[.991,.937,.808][j],t=>{
+   const h=.194+j*.024+.007*t*t
+   return [face(.555*t,h+.003,.007),face(.555*t,h+.002,.014),
+    face(.555*t,h-.002,.014),face(.555*t,h-.007,.011)]
+  })
+  surf(trim,points)
+  line(metal,points.map(a=>a[2]),.0012)
+ }
+ for(let j=0;j<9;j++){
+  const u=(j+.5)/9
+  line(trim,steps(12,edge(u)+.005,top(u)-.005,y=>face(.555*u,y,.01)),.0024)
+ }
+ if(s===-1){
+  // Flush circular tow-eye cover in the driver's half of the bumper.
+  const cover=steps(44,0,Math.PI*2,a=>{
+   const point=(r,d)=>face(.409+r*Math.cos(a),.432+r*Math.sin(a),d)
+   return [point(.035,.001),point(.033,.0021),point(.031,.0009),
+    point(.03,.0021),point(.026,.0028),point(.019,.0029),point(.01,.003),point(0,.003)]
+  })
+  surf(seam,cover.map(row=>row.slice(0,3)))
+  surf(paint,cover.map(row=>row.slice(2)))
+ }
  if(s===1){
   // Two stamped pieces. Sample the crown beneath each vertex so the stem
   // and the chamfered cap stay flush even in a close-up at grazing angle.
-  const arc=new Shape(),stem=new Shape()
-  arc.moveTo(-48,33);arc.quadraticCurveTo(0,52,48,33)
-  arc.lineTo(46,28);arc.quadraticCurveTo(0,46,-46,28);arc.closePath()
-  stem.moveTo(0,24);stem.lineTo(7,34)
-  stem.quadraticCurveTo(25,33,45,26);stem.lineTo(36,17)
-  stem.bezierCurveTo(35,23,28,24,8,23);stem.lineTo(0,-46)
-  stem.lineTo(-8,23);stem.bezierCurveTo(-28,24,-35,23,-36,17)
-  stem.lineTo(-45,26);stem.quadraticCurveTo(-25,33,-7,34);stem.closePath()
-  const mark=new ExtrudeGeometry([arc,stem],{curveSegments:7,bevelSegments:2,
+  const mark=new ExtrudeGeometry(teslaBadge(),{curveSegments:7,bevelSegments:2,
    depth:2.2,bevelSize:.36,bevelThickness:.45})
   const p=mark.attributes.position,cache=new Map()
   for(let i=0;i<p.count;i++){

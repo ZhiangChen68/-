@@ -162,6 +162,21 @@ export function checkModels(){
   const rearHinges=frame.children.filter(o=>o.name==='rear door hinge')
   const fourDoor=id==='modely'||id==='model3'
   if(fourDoor){
+   // Count the actual seven / five satin faces around each front wheel,
+   // independently of the deep wells and the central wheel badge.
+   for(const pivot of front){
+    const hub=pivot.children[0],side=Math.sign(pivot.position.x)
+    const cap=hub.children.find(o=>o.material?.name==='aero cover')
+    check(cap,'aero cover did not rotate with rim')
+    const dir=hub.position.clone().set(-side,0,0).transformDirection(hub.matrixWorld)
+    const sample=Array.from({length:112},(_,i)=>{
+     const a=i*Math.PI/56
+     const origin=hub.localToWorld(hub.position.clone().set(side*.33,.17*Math.cos(a),.17*Math.sin(a)))
+     g.cast.set(origin,dir)
+     return g.cast.intersectObject(cap,false).length>0
+    })
+    check(sample.filter((v,i)=>v&&!sample.at(i-1)).length===(id==='model3'?7:5),'wrong number of cover blades')
+   }
    const panel=frame.getObjectByName('rear display')
    check(panel?.material.map?.image.width===512,'missing rear climate display')
    check(rearHinges.length===2,'missing second row')
@@ -359,6 +374,29 @@ export function checkModels(){
      g.cast.set(origin,target.sub(origin).normalize())
      check(g.cast.intersectObjects(solid,false)[0]?.object===o,'blocked '+o.material.name+' '+s)
     }
+    if(id==='model3'){
+     const shell=solid.find(o=>o.geometry?.userData.seams)
+     const mask=solid.find(o=>o.material.name==='intake and lamp liner')
+     const lens=covers[0].geometry
+     const vertices=lens.attributes.position
+     const p=frame.position.clone(),angle=p.clone(),covered=[0,0]
+     for(let i=51;i<lens.index.count;i+=99){
+      // Test inside a triangle. Both ends of each long strip taper to
+      // one point and rays through the very edge are ambiguous.
+      p.setScalar(0)
+      for(let j=0;j<3;j++)p.add(angle.fromBufferAttribute(vertices,lens.index.getX(i+j)))
+      p.multiplyScalar(1/3)
+      if(p.z> -1.76)continue
+      const side=Math.sign(p.x)
+      angle.set(side,.56,-1).transformDirection(frame.matrixWorld)
+      const start=frame.localToWorld(p).addScaledVector(angle,.05)
+      g.cast.set(start,angle.negate())
+      const hits=g.cast.intersectObjects([shell,mask],false)
+      check(hits[0]?.object===mask&&hits[0].distance>.05,'paint crossed lamp liner '+[i,hits[0]?.object===mask,hits[0]?.distance])
+      covered[side<0?0:1]++
+     }
+     check(covered.every(n=>n>90),'missing long lamp covers')
+    }
     for(const rear of [false,true]){
      const tag=frame.getObjectByName(rear?'license':'frontLicense'),sign=rear?1:-1
      for(const x of [-.163,.163]){
@@ -527,5 +565,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views, 16 moving hands, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, GT3 wing and rear glass, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views, 16 moving hands, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 wing and rear glass, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
 }

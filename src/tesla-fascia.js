@@ -52,9 +52,9 @@ export function fascia(ctx,rear){
  const edge=y=>boundary(rim,p=>-p[1],-y)
  const adjacent=edges(limit-sign*.012).slice(3)
  const slope=y=>Math.min(.395,Math.max(.003,(Math.abs(boundary(adjacent,p=>-p[1],-y)[0])-Math.abs(edge(y)[0]))/.012))
- const base=rear?(suv?1.222:1.033):suv?.769:.602
+ const base=rear?(suv?1.222:1.033):suv?.769:.568
  function top(t){
-  const v=rear?t**2*(.326+.674*t*t):t*t*(.337+.663*t*t)
+  const v=rear?t**2*(.326+.674*t*t):suv?t*t*(.337+.663*t*t):t*t*(.243+.757*t**3)
   const crest=rear?.008*bump((t-.77)/.165):.007*bump((t-.78)/.171)
   return mix(base,high,v)+crest*(1-t**12)
  }
@@ -75,11 +75,23 @@ export function fascia(ctx,rear){
    const curl=.0052*(1-clamp(drop/.009))**2
    return .025+under+(.98-.21*t*t)*(ledge+rise+recess-lip)-(edge-curl)*(1-smooth((t-.58)/.346))
   }
-  const plate=suv?.47:.392
+  if(!suv){
+   // One moulded crease runs out towards the wheel. Recess the lower
+   // opening behind the grille and taper it to zero at the outer lip.
+   const belt=.316+.087*t**4,v=y-belt
+   const taper=.036*(1-smooth((y-.358)/.218))*(1-t**4)
+   const shut=.008*smooth((y-.486)/.094)*(1-t**5)
+   const turn=.056*(1-smooth((y-.134)/.14))
+   const lip=.031*bump(v/(v<0?.037:.06))+.018*bump((y-.176)/.037)
+   const fold=.006*bump((v-.064)/.034)
+   const inside=(1-smooth((t-.461)/.138))*smooth((y-.171)/.056)*(1-smooth((y-.246)/.045))
+   return .015+taper+turn+fold-shut+.029*inside-lip
+  }
+  const plate=.47
   const crease=.018*bump((y-(plate+.017))/.067)*(1-t**4)
-  const lip=.021*bump((y-(suv?.39:.316))/.065)
+  const lip=.021*bump((y-.39)/.065)
   const lower=.062*(1-smooth((y-floor)/.199))
-  const upper=Math.max(0,y-(suv?.616:.467))
+  const upper=Math.max(0,y-.616)
   return .032+.32*upper*upper+lower+crease-lip
  }
  function at(t,y,d=0){
@@ -205,6 +217,7 @@ export function fascia(ctx,rear){
   corner.userData.columns=distances.length
   shareEdge(back,wing[0].map((_,i)=>i),corner,wing[0].map((_,i)=>i+(flanks.length-1)*distances.length))
   ctx.storage.skin(cap,s)
+  if(!suv)ctx.lightPanels=[bumper,corner,back,sideskin]
  }
  // The base returns underneath the body and terminates at the rocker.
  surf(m.trim,ts.map(t=>{

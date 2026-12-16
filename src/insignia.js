@@ -1,3 +1,4 @@
+import {Shape} from 'three'
 import {gradient,fill,stroke,panel,label} from './cabin-tools.js'
 
 // Small enamel insert and switch legends, drawn locally at double resolution.
@@ -25,6 +26,19 @@ export function crest(c){
  fill(c,'M-16 -14L16 -14L15 11Q8 20 0 22Q-12 18 -15 10Z',gold)
  label(c,'STUTTGART',0,-10,4,'#34211b','900')
  c.save();c.translate(0,5);c.scale(.41,.39);horse(c);c.restore()
+}
+
+// The two pieces are also stamped into the centres of the wheel covers.
+export function teslaBadge(){
+ const arc=new Shape(),stem=new Shape()
+ arc.moveTo(-48,33);arc.quadraticCurveTo(0,52,48,33)
+ arc.lineTo(46,28);arc.quadraticCurveTo(0,46,-46,28);arc.closePath()
+ stem.moveTo(0,24);stem.lineTo(7,34)
+ stem.quadraticCurveTo(25,33,45,26);stem.lineTo(36,17)
+ stem.bezierCurveTo(35,23,28,24,8,23);stem.lineTo(0,-46)
+ stem.lineTo(-8,23);stem.bezierCurveTo(-28,24,-35,23,-36,17)
+ stem.lineTo(-45,26);stem.quadraticCurveTo(-25,33,-7,34);stem.closePath()
+ return [arc,stem]
 }
 
 // Same stamped lettering on the small rotating wheel and the cabin view.

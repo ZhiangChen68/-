@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {horse,crest} from './insignia.js'
+import {horse,crest,teslaBadge} from './insignia.js'
 const pi=Math.PI,tau=pi*2
 const sides=[-1,1]
 const tireMaps=new Map()
@@ -80,6 +80,49 @@ export function tireSidewall(mark,texture){
  tireMaps.set(mark,map)
  return map
 }
+// One of the seven satin petals and the deep pocket next to it. The lip
+// rolls continuously into the barrel. The narrow centre rib ends beneath
+// the face, leaving a real opening to the fixed caliper and brake disc.
+function sedanCover({hub,h,s,edge,polar,loft,rib,aero,dark,alloy,black,steps},a){
+ const delta=pi/7
+ const at=(r,t,d)=>polar(h+d,edge*r,a+t)
+ const face=[
+  // radial station, angular half-width, height, crown
+  [.226,.002,.006,0],[.242,.047,.007,.0003],[.281,.101,.008,.0008],
+  [.372,.167,.009,.0016],[.516,.211,.01,.0031],[.696,.246,.0095,.0043],
+  [.868,.268,.008,.0044],[.951,.274,.006,.0031],[.974,.276,.004,.0014],
+  [.985,.272,.002,.0001]
+ ]
+ const vane=face.map(([r,w,d,k])=>steps(16,-1,1,t=>
+  at(r,delta+t*w,d+k*(1-t*t)-.0009*t**8)))
+ loft(hub,aero,vane,s>0)
+ for(const g of sides){
+  const bevel=face.map(([r,w,d])=>{
+   const q=delta+g*w
+   return [at(r,q,d-.0009),at(r,q+g*.007,d-.0019),at(r,q+g*.013,d-.0038)]
+  })
+  loft(hub,alloy,bevel,s>0)
+  const pocket=face.map(([r,w,d])=>{
+   const q=(delta-w-.013)*g
+   const k=T.MathUtils.smoothstep(r,.338,.537)*(1-T.MathUtils.smoothstep(r,.894,.984))
+   return [at(r,q,d-.0038),at(r,q*.944,d-.0057),at(r,q*.853,d-.0071-.002*k),
+    at(r,q*.694,d-.009-.015*k),at(r,q*.507,d-.011-.022*k)]
+  })
+  loft(hub,dark,pocket,s>0)
+  for(const row of [pocket[4],pocket.at(-2)]){
+   loft(hub,black,[row,row.map(([x,y,z])=>[x-s*.012,y,z])])
+  }
+ }
+ const sunken=(r,depth,w)=>steps(8,-1,1,k=>at(r,w*k,depth+.0022*k*k))
+ loft(hub,dark,[[.127,.008,delta],[.158,.007,delta],[.206,.005,delta],
+  [.254,.003,delta],[.367,-.002,.327],[.493,-.016,.221]].map(args=>sunken(...args)),s>0)
+ loft(hub,black,[[.846,-.04,.237],[.921,-.022,.237],[.955,-.004,.213],
+  [.973,.001,.196],[.989,.003,.191]].map(args=>sunken(...args)),s>0)
+ const stem=[[.146,.027,.009],[.189,.069,.008],[.288,.103,.005],
+  [.389,.132,0],[.435,.128,-.003],[.454,.125,-.012],[.46,.089,-.023]]
+ loft(hub,alloy,stem.map(([r,w,d])=>steps(6,-1,1,t=>at(r,t*w,d+.001*t))),s>0)
+ for(const g of sides)rib(black,a,stem.map(([r,w,d])=>[r,g*w,g*(w+.021),h+d+g*.001,-.009]))
+}
 // Five folded vanes on the crossover. The side of the pocket tapers back
 // into the centre over a different curve from the ridge on its outer lip.
 // Each row is radius, shoulder, raised spine, return and three local depths.
@@ -149,10 +192,11 @@ export function roadWheels(body,m,kit,axles,style){
  })}):null
  const alloy=std(cap?0x44464b:style==='gt3'?0xb29465:style==='f8'?0xc9ccd2:0xa0a6af,.62,.244,ds)
  const dark=std(cap?0x181a20:0x292c31,.46,.27,ds),machined=std(cap?0x74777f:0xd2d4d6,.72,.213,ds)
- const aero=cap?std(crossover?0x303035:0x434347,.316,.339,ds):null
- const rotor=std(forged?0x444647:0x6e7074,.61,.366,ds),black=std(0x18191c,.07,.82,ds)
+ const aero=cap?std(crossover?0x303035:0x525256,.316,.326,ds):null
+ if(aero)aero.name='aero cover'
+ const rotor=std(cap?0x2d3034:forged?0x444647:0x6e7074,.61,cap?.477:.366,ds),black=std(0x18191c,.07,.82,ds)
  const tread=new T.MeshStandardMaterial({...ds,roughness:.834,map:treadTexture(kit.texture)})
- const caliper=std(cap?0x1f2125:['gt3','f8'].includes(style)?0xffbc00:['drift','gt'].includes(style)?0xd31318:0x55575d,.29,.31,ds)
+ const caliper=std(cap?0x56595f:['gt3','f8'].includes(style)?0xffbc00:['drift','gt'].includes(style)?0xd31318:0x55575d,.29,.31,ds)
  const gold=std(0xffd12a,.14,.34,ds)
  const cache=new Map()
  for(const [z,track,radius,width,rimSize,mark] of axles)for(const s of sides){
@@ -189,9 +233,12 @@ export function roadWheels(body,m,kit,axles,style){
    }else if(style==='gt3'){
     ring(alloy,h+.001,edge-.01,.006)
     loft(hub,alloy,steps(60,0,tau,t=>[[h+.002,edge-.012],[h-.016,edge-.015],[h-.055,edge-.018]].map(([x,r])=>polar(x,r,t))))
+   }else if(style==='3'){
+    ring(dark,h+.0003,edge-.005,.0044)
+    ring(alloy,h+.001,edge-.0008,.0026)
    }else ring(dark,h+(crossover?-.012:.003),edge-(crossover?.011:.015),.009)
    disk(rotor,h-.061,edge*.76,.024)
-   for(const scale of forged?[.453,.49,.741]:[.55,.602,.73,.748])ring(forged?dark:m.metal,h-.048,edge*scale,.00135)
+   for(const scale of forged?[.453,.49,.741]:[.55,.602,.73,.748])ring(forged||cap?dark:m.metal,h-.048,edge*scale,.00135)
    if(forged){
     disk(black,h-.052,edge*.411,.023)
     ring(dark,h-.038,edge*.39,.007)
@@ -257,29 +304,7 @@ export function roadWheels(body,m,kit,axles,style){
     }else if(crossover){
      crossoverCover({hub,h,s,edge,polar,loft,rib,aero,dark,alloy,black,steps},a)
     }else if(cap){
-     const angle=a+pi/count
-     const wedge=[
-      [.163,-.038,.043,.008],[.215,-.108,.113,.011],[.359,-.187,.178,.012],
-      [.533,-.225,.223,.014],[.84,-.26,.266,.011],[.939,-.272,.265,.009],[.974,-.25,.259,.006]
-     ]
-     const surface=wedge.map(([u,lo,hi,d])=>steps(15,0,1,t=>{
-      const roll=.0032*Math.sin(t*pi)+.001*t
-      return polar(h+d+roll,u*edge,angle+lo*(1-t)+hi*t)
-     }))
-     loft(hub,aero,surface,s>0)
-     for(const g of sides){
-      const border=wedge.map(([u,lo,hi],i)=>{
-       const t=g>0?hi:lo,x=surface[i][g>0?15:0]
-       return [u,t,t+.008*g,s*x[0],-.002]
-      })
-      rib(alloy,angle,border)
-      rib(dark,angle,border.map(([u,l,k,x])=>[u,k,k+.017*g,x-.002,-.023]))
-     }
-     const slot=angle-pi/count
-     rib(black,slot,[[.145,-.308,.295,h-.007,.002],[.347,-.274,.261,h+.001,-.002],
-      [.931,-.178,.156,h-.029,-.012]])
-     rib(alloy,slot,[[.153,-.175,.067,h+.019,-.004],[.237,-.13,.07,h+.014,-.003],
-      [.417,-.13,.09,h+.001,-.004],[.436,-.119,.065,h-.022,-.004]])
+     sedanCover({hub,h,s,edge,polar,loft,rib,aero,dark,alloy,black,steps},a+.096)
     }else{
      for(const g of sides){
       const flare=.126
@@ -291,7 +316,7 @@ export function roadWheels(body,m,kit,axles,style){
     }
    }
    if(cap){
-    const a=crossover?5.051:1.841
+    const a=crossover?5.051:1.891
     const q=polar(h-.01,edge*.868,a)
     cyl(hub,black,...q,.0084,.008,.031,0,pi/2,14)
     const tip=polar(h+.009,edge*.868,a)
@@ -310,16 +335,14 @@ export function roadWheels(body,m,kit,axles,style){
    }
    if(crossover)disk(aero,h+.003,.042,.017,44)
    else{
-    disk(cap?alloy:dark,h+.004,cap?.035:f8?.027:.034,.017,36)
-    ring(cap?black:alloy,h+.014,cap?.035:f8?.029:.034,f8?.002:cap?.0024:.0035)
+    disk(cap?aero:dark,h+.004,cap?.032:f8?.027:.034,.017,48)
+    ring(cap?black:alloy,h+.014,cap?.032:f8?.029:.034,f8?.002:cap?.0024:.0035)
    }
    if(style==='electric')ring(m.blue,h+.019,.031,.006)
    else if(cap){
-    const point=(y,z)=>[s*(h+(crossover?.013:.016)),y,s*z]
-    for(const d of sides){
-     facet(hub,crossover?alloy:black,[point(.011,0),point(.011,.019*d),point(.006,.018*d),point(.007,.005*d),point(-.021,0)])
-     facet(hub,crossover?alloy:dark,[point(.016,0),point(.014,.023*d),point(.011,.022*d),point(.013,0)])
-    }
+    const emblem=new T.ExtrudeGeometry(teslaBadge(),{depth:2.7,curveSegments:5,bevelEnabled:false})
+    const relief=kit.mesh(hub,emblem,crossover?alloy:black,s*(h+(crossover?.0117:.0133)),0,0,0,s*pi/2)
+    relief.scale.setScalar(.00046)
    }else if(style==='gt3'){
     disk(alloy,h-.009,.06,.006,64);ring(dark,h,.051,.0034)
     disk(black,h+.004,.049,.019,44)

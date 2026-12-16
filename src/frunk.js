@@ -29,7 +29,10 @@ export function frontStorage(shell,m,kit,id){
   if(s>0)guides.push(...rows)
   const edge=rows.map(row=>row.at(-1))
   rail(shell,seam,edge,.0031,edge.length)
-  const lip=edge.map(([x,y,z])=>[[x,y,z],[x,y-.008,z],[x+s*.018,y-.058,z]])
+  const lip=edge.map(([x,y,z])=>{
+   const inset=gt||suv?0:1-smooth(z,-2.321,-2.27)
+   return [[x,y,z],[x,y-.008,z+.004*inset],[x+s*.018,y-.058,z+.02*inset]]
+  })
   loft(bay,m.paint,lip,s<0)
   loft(lid,m.paint,edge.map(([x,y,z])=>[[x,y,z],[x-s*.006,y-.016,z],[x-s*.046,y-.023,z]]),s>0)
  }
@@ -59,7 +62,12 @@ export function frontStorage(shell,m,kit,id){
    const lip=steps(52,-1,1,u=>[span(u,v,0),span(u*.997,v,.011),span(u*.954,v?.971:.024,.029)])
    loft(lid,m.paint,lip)
    rail(lid,seam,lip.map(r=>r[0]),.0033,54)
-   loft(bay,trim,steps(50,-1,1,u=>[span(u,v,.007),span(u,v,.062),span(u*.962,v?.933:.082,.091)]))
+   // The front apron turns back under the rolled nose of the sedan.
+   loft(bay,trim,steps(50,-1,1,u=>{
+    const a=span(u,v,.007),b=span(u,v,.062)
+    if(!gt&&!suv&&!v){a[2]+=.005;b[2]+=.024}
+    return [a,b,span(u*.962,v?.933:.082,.091)]
+   }))
   }
   const cover=steps(52,.031,.968,v=>steps(34,-.934,.934,u=>span(u,v,.023)))
   loft(lid,m.paint,cover)
