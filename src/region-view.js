@@ -52,7 +52,7 @@ function ground(root,u){
  function land(x1,z1,x2,z2){
   const plane=new T.Mesh(new T.PlaneGeometry(x2-x1,z2-z1),material)
   plane.rotation.x=-PI/2;plane.position.set((x1+x2)*.5,-.037,(z1+z2)*.5)
-  root.add(plane)
+  plane.layers.enable(2);root.add(plane)
  }
  land(-3900,-3900,-2020,3900)
  land(-2020,-3900,-210,-2020)
@@ -81,7 +81,8 @@ function landRoads(root,u){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx)
- root.add(new T.Mesh(geo,mat))
+ const mesh=new T.Mesh(geo,mat)
+ mesh.layers.enable(2);root.add(mesh)
 }
 function bridge(root,road,u,addBox){
  const {box,post,rod,bake}=batch(root)

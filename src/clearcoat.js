@@ -40,8 +40,9 @@ export function showroom(){
  return tex
 }
 
-// One capture for all finishes, sampled directly without re-generating a
-// filtered environment every frame. Layer 1 excludes the car and wet road.
+// The skyline, lamps and traffic on layer 1 are also visible in the river.
+// Layer 2 adds roads and nearby scenery to the paint probe only. Never feed
+// a receiver into its own planar reflection or capture the car itself.
 export function makePaintProbe(){
  const rain=surfaceUpdate()
  let target,camera,face=0,lastX=-9999,lastZ=0,lastHour=-100
@@ -52,10 +53,13 @@ export function makePaintProbe(){
   if(!quality)return
   rain(u.rain,env)
   if(!target){
-   target=new T.WebGLCubeRenderTarget(192,{type:T.UnsignedByteType,colorSpace:T.SRGBColorSpace})
+   target=new T.WebGLCubeRenderTarget(192,{
+    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
+    type:T.UnsignedByteType,colorSpace:T.SRGBColorSpace
+   })
    camera=new T.CubeCamera(.3,5600,target)
    camera.coordinateSystem=renderer.coordinateSystem;camera.updateCoordinateSystem()
-   for(const side of camera.children)side.layers.set(1)
+   for(const side of camera.children){side.layers.set(1);side.layers.enable(2)}
   }
   const fresh=force||Math.hypot(p.x-lastX,p.z-lastZ)>65||Math.abs(env.hour-lastHour)>.1
   lastX=p.x;lastZ=p.z;lastHour=env.hour
@@ -63,13 +67,18 @@ export function makePaintProbe(){
   camera.updateMatrixWorld(true)
   const previous=renderer.getRenderTarget()
   try{
+   // Generate the roughness levels once after the last refreshed face.
    const n=fresh?6:quality===2?2:1
    for(let i=0;i<n;i++){
+    target.texture.generateMipmaps=i===n-1
     renderer.setRenderTarget(target,face)
     renderer.render(scene,camera.children[face])
     face=(face+1)%6
    }
-  }finally{renderer.setRenderTarget(previous)}
+  }finally{
+   target.texture.generateMipmaps=true
+   renderer.setRenderTarget(previous)
+  }
   u.localMap.value=target.texture
   u.dark.value=env.night
  }
@@ -89,18 +98,46 @@ export function reflectiveCoat(body,m){
    previous.call(material,s,r)
    addWetSurface(s,uniforms.rain,glass)
    s.uniforms.pjMap=uniforms.localMap;s.uniforms.pjAmount=uniforms.strength;s.uniforms.pjNight=uniforms.dark
-   s.fragmentShader='uniform samplerCube pjMap;uniform float pjAmount,pjNight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   // Feed the capture to the material's indirect specular lobes. The paint
+   // binder scatters a wider image than the outer clearcoat. Keep the studio
+   // and the low quality renderer on their filtered static environments.
+   s.fragmentShader='uniform samplerCube pjMap;uniform float pjAmount,pjNight;\n'+
+   s.fragmentShader.replace('#include <lights_fragment_maps>',`
+    #include <lights_fragment_maps>
+    vec3 pjShine=vec3(0.);
+    float pjUp=0.;
+    #ifdef RE_IndirectSpecular
     if(pjAmount>.001){
-      vec3 toEye=normalize(vViewPosition);
-      vec3 ray=inverseTransformDirection(reflect(-toEye,normal),viewMatrix);
-      float side=pow(1.-clamp(dot(toEye,normal),0.,1.),3.);
-      float reflectivity=${glass?'.205+.47*side':'(.042+.22*side)*(1.-smoothstep(.23,.83,roughness))'};
-      reflectivity+=pjDrop.z*.297;
-      vec3 exterior=textureCube(pjMap,ray).rgb;
-      float contribution=pjAmount*reflectivity*smoothstep(-.11,.069,ray.y);
-      outgoingLight=mix(outgoingLight,exterior*(1.18+.58*pjNight),contribution);
-      outgoingLight+=exterior*contribution*.14;
-      outgoingLight+=pjDrop.z*(vec3(.024,.036,.045)+exterior*max(0.,ray.y)*.394);
+      vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
+      pjUp=ray.y;
+      float power=pjAmount*(1.-smoothstep(.26,.82,material.roughness));
+      float level=max(.0,log2(max(.74,96.*material.roughness*material.roughness)));
+      float lightScale=(1.+pjNight*.24)*(.368+.703*smoothstep(-.1,.156,ray.y));
+      vec3 exterior=textureLod(pjMap,ray,level*.76).rgb;
+      // Neutralize only the strong blue cast of the daytime sky. Let the
+      // warm sunset and the coloured lights keep their individual hues.
+      vec3 weights=vec3(.28,.534,.186);
+      float sky=smoothstep(.02,.49,exterior.b-exterior.r)*(1.-pjNight)*.838;
+      vec3 base=mix(exterior,vec3(dot(exterior,weights)),sky);
+      vec3 incoming=mix(base,base*base,.676)*lightScale;
+      reflectedLight.directDiffuse*=1.-power*.186;
+      radiance=mix(radiance,incoming*2.49,power*.761);
+      pjShine=exterior;
+      #ifdef USE_CLEARCOAT
+        vec3 topRay=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix);
+        pjShine=textureLod(pjMap,topRay,max(.62,level*.4)).rgb;
+        vec3 coat=mix(pjShine,vec3(dot(pjShine,weights)),sky);
+        clearcoatRadiance=mix(clearcoatRadiance,mix(coat,coat*coat,.676)*lightScale*3.38,power*.761);
+      #endif
+    }
+    #endif
+   `).replace('#include <opaque_fragment>',`
+    if(pjAmount>.001){
+      float side=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);
+      float edge=${glass?'.14+.39*side':'(.012+.055*side)*(1.-smoothstep(.23,.83,roughness))'};
+      float contribution=pjAmount*(edge+pjDrop.z*.297);
+      outgoingLight=mix(outgoingLight,pjShine*(1.32+.58*pjNight),contribution);
+      outgoingLight+=pjDrop.z*(vec3(.024,.036,.045)+pjShine*max(0.,pjUp)*.394);
     }
     #include <opaque_fragment>
    `)

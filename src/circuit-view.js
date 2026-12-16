@@ -22,7 +22,7 @@ export function buildCircuit(scene,addBox,uniforms){
  const field=new T.CanvasTexture(turf);field.wrapS=field.wrapT=T.RepeatWrapping
  field.repeat.set(38,38);field.colorSpace=T.SRGBColorSpace;field.anisotropy=4
  const ground=new T.Mesh(new T.PlaneGeometry(1900,1920),new T.MeshLambertMaterial({map:field}))
- ground.position.set(-2943,-.012,-2790);ground.rotation.x=-pi*.5;hub.add(ground)
+ ground.position.set(-2943,-.012,-2790);ground.rotation.x=-pi*.5;ground.layers.enable(2);hub.add(ground)
  const road=pavement(uniforms)
  flatRoad(hub,road,-2018,-1920,entryX-13,-1920)
  flatRoad(hub,road,entryX,-1933,entryX,-2320,25,.033)

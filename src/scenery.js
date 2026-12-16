@@ -69,6 +69,7 @@ export function strip(parent,rows,material){
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.setIndex(indices);geo.computeVertexNormals()
  const mesh=new T.Mesh(geo,material);parent.add(mesh)
+ if(!material.transparent)mesh.layers.enable(2)
  return mesh
 }
 // The road UVs are metres across the lane and along its centreline. This

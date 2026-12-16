@@ -2,6 +2,45 @@
 // in metres so a misplaced axle, a flat glass panel or a missing cabin fails CI.
 export function checkModels(){
  const g=window.testGame
+ // Compare real pixels in the up/down faces, including a cold refresh
+ // and both incremental budgets. Restore the time before driving routes.
+ {
+  const {renderer:r,climate:c}=g,{weather,minute}=c.data
+  const set=r.setRenderTarget,faces=new Set(),finish=r.getRenderTarget()
+  let target
+  r.setRenderTarget=function(t,face,level){
+   if(t?.isWebGLCubeRenderTarget){target=t;faces.add(face)}
+   set.call(r,t,face,level)
+  }
+  const sample=face=>{
+   const pixels=new Uint8Array(32*32*4),offset=target.width/2-16
+   r.readRenderTargetPixels(target,offset,offset,32,32,pixels,face)
+   let sum=0,low=255,high=0
+   for(let i=2;i<pixels.length;i+=4){
+    sum+=pixels[i];low=Math.min(low,pixels[i]);high=Math.max(high,pixels[i])
+   }
+   return {mean:sum/(pixels.length/4),range:high-low}
+  }
+  try{
+   c.set('minute',770);c.set('weather','clear');c.update(0,false,true)
+   for(const [q,expected] of [[0,0],[2,6],[2,2],[1,1]]){
+    faces.clear()
+    g.action('quality'+q);g.action('close');g.draw()
+    if(faces.size!==expected)throw Error('reflection face count '+faces.size+' at quality '+q)
+   }
+   if(!target.texture.generateMipmaps||target.texture!==g.vehicles.car.reflections.localMap.value)throw Error('missing paint probe')
+   const up=sample(2),down=sample(3)
+   if(down.range<8||up.mean-down.mean<22)throw Error('expected asphalt under the car '+[down.mean,up.mean])
+   // In rain, brightness can match the sky. The surface still has texture.
+   c.set('minute',821);c.set('weather','rain');c.update(0,false,true)
+   g.draw()
+   if(sample(3).range<8)throw Error('missing wet asphalt')
+   if(r.getRenderTarget()!==finish||r.getContext().getError()!==0)throw Error('paint target leaked')
+  }finally{
+   r.setRenderTarget=set
+   c.set('weather',weather);c.data.minute=minute;c.update(0,false,true)
+  }
+ }
  const spec={
   model3:[4.720,1.442,2.875,1.584,1.584,1.848],
   modely:[4.797,1.624,2.890,1.636,1.636,1.92],
@@ -445,5 +484,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views, 16 moving hands, 24 mirror sight lines and close reflections, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views, 16 moving hands, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
 }

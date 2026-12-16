@@ -146,13 +146,13 @@ export function surface(scene,blocks,uniforms){
  }`})
  for(const side of [-1,1]){
   let mesh=new T.Mesh(new T.PlaneGeometry(1810,4040),ground);mesh.rotation.x=-Math.PI/2
-  mesh.position.set(1115*side,0,0);scene.add(mesh)
+  mesh.position.set(1115*side,0,0);mesh.layers.enable(2);scene.add(mesh)
  }
  // Project the same asphalt material over three drivable elevated decks.
  for(const z of bridges){
   const g=new T.PlaneGeometry(1400,27,140,1);g.rotateX(-Math.PI/2)
   const a=g.getAttribute('position');for(let i=0;i<a.count;i++)a.setY(i,H(a.getX(i))+.052)
-  const deck=new T.Mesh(g,ground);deck.position.z=z;scene.add(deck)
+  const deck=new T.Mesh(g,ground);deck.position.z=z;deck.layers.enable(2);scene.add(deck)
  }
 }
 export function roads(scene,addBox,blocks,uniforms){
@@ -304,6 +304,7 @@ export function roads(scene,addBox,blocks,uniforms){
   g.m.forEach((x,i)=>{m.setMatrixAt(i,x);m.setColorAt(i,col.setHex(g.c[i]))})
   m.computeBoundingSphere();scene.add(m)
   if(g.glow||(g.type==='pole'&&g.clip))m.layers.enable(1)
+  else if(!g.clip)m.layers.enable(2)
   if(g.clip)chunks.push(m)
  }
  groups.clear()
@@ -319,7 +320,13 @@ export function roads(scene,addBox,blocks,uniforms){
     point.beacon?0xff2d36:0xffd290,lit*attenuation*(point.beacon?.98:.84))
   }
   glow.flush()
-  for(const m of chunks){const c=m.boundingSphere.center;m.visible=(x-c.x)**2+(z-c.z)**2<[690,940,1300][q]**2}
+  for(const m of chunks){
+   const c=m.boundingSphere.center,d2=(x-c.x)**2+(z-c.z)**2
+   m.visible=d2<[690,940,1300][q]**2
+   // Limit small reflected objects to nearby blocks.
+   if(d2<465*465)m.layers.enable(2)
+   else m.layers.disable(2)
+  }
   for(const b of pads){b.scale.setScalar(1.02+.15*(t%2)/2);b.material.opacity=1-(t%2)/2}
  }
 }

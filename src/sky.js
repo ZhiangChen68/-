@@ -46,6 +46,7 @@ export function mood(scene){
  scene.fog=new T.FogExp2(0x4c628a,.00086)
  scene.environment=day
  const sun=new T.DirectionalLight(),hemi=new T.HemisphereLight()
+ sun.layers.enable(2);hemi.layers.enable(2)
  scene.add(sun,hemi)
  const u={uSun:{value:new T.Vector3()},uMoon:{value:new T.Vector3()},uFog:{value:new T.Color()}}
  for(const key of ['Hour','Time','Night','Dusk','Lit','Sunlight','Cloud','Haze','Rain','Wet','Density'])u['u'+key]={value:0}
@@ -127,9 +128,11 @@ export function mood(scene){
   c=mix(c,uFog,fogMix(max(0.,dist-80.)*.72));
   gl_FragColor=vec4(c,1.);
  }`}))
- water.rotation.x=-Math.PI/2;water.position.y=-2.5;scene.add(water)
+ water.rotation.x=-Math.PI/2;water.position.y=-2.5;water.layers.enable(2);scene.add(water)
  const color=new T.Color()
  function update(cam,p,first,env){
+  // Paint captures see the road surface before this camera's planar pass.
+  u.uReflect.value=0
   sky.position.copy(cam.position)
   u.uSun.value.set(env.sunX,env.sunY,env.sunZ).normalize()
   const phase=(env.hour<12?env.hour+24:env.hour)-20
