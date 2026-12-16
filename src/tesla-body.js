@@ -104,7 +104,7 @@ export function tesla(body,m,kit,suv,finish){
  const stop=led(0xff2936,{side:T.DoubleSide}),reflector=std(0x8f0917,.26,.212,{side:T.DoubleSide,emissive:0x3b0307})
  const charge=led(0x52ecff,{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
  const storage=frontStorage(shell,m,kit,id)
- const repeaters=[]
+ const repeaters=[],plates=new T.Group()
  const frame={storage,optics,suv,profile,frontCut,rearCut,floor,shell,stop,reflector,charge,silk,seam,m,kit}
 
  for(const s of sides){
@@ -404,7 +404,8 @@ export function tesla(body,m,kit,suv,finish){
   bumperTrim(ctx,nose,axles[0]-arch-.0003,false)
   bumperTrim(ctx,tail,axles[1]+arch+.0003,true)
   if(s===1){
-   plateMount(ctx,nose,false);plateMount(ctx,tail,true)
+   const mount={...ctx,shell:plates}
+   plateMount(mount,nose,false);plateMount(mount,tail,true)
    if(suv)rearLetters(ctx,tail,1.103,y=>.025-.234*(y-1.103))
    else rearLetters(ctx,tail,.896,()=>.0015)
   }
@@ -456,6 +457,10 @@ export function tesla(body,m,kit,suv,finish){
   for(const region of o.geometry.userData.panels||[])panelNormals(o,...region)
   if(o.geometry.userData.seams)joinPaint(o.geometry)
  }
+ // The lower bumper returns upward, but the metal plate and its frame
+ // stay flat and move as one piece when the sedan's boot is opened.
+ bake(plates)
+ shell.add(...plates.children)
  mountLid()
  cabinDetail(body,m,kit,id)
  const drive=roadWheels(body,m,kit,axles.map(z=>[z,track,r,suv?.255:.235,suv?19:18,suv?'255 / 45 R19':'235 / 45 R18']),suv?'y':'3')

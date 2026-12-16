@@ -126,7 +126,7 @@ export function halos(scene,count){
 
 const positions={
  gt:[.72,.572,2.39],drift:[.633,.742,2.2],trail:[.73,.861,2.4],electric:[.7,.605,2.29],
- model3:[.7,.588,2.26],modely:[.735,.51,2.26],porsche:[.72,.674,2.06],ferrari:[.713,.555,2.31]
+ model3:[.7,.588,2.26],modely:[.735,.51,2.26],porsche:[.72,.674,2.06],ferrari:[.713,.555,2.42]
 }
 
 export function carLights(scene,u){

@@ -11,7 +11,7 @@ const fittings={
  model3:    [-1.104,.906,-.469,.097,.706,.568,.041],
  modely:    [-1.127,.886,-.486,.102,.76,.596,.041],
  porsche:   [-.894,.81,-.394,.067,.637,.444,.094],
- ferrari:   [-.928,.89,-.389,.066,.642,.453,.119]
+ ferrari:   [-1.036,.964,-.415,.073,.682,.535,.08]
 }
 export const wiperFit=id=>fittings[id]
 // Park angle, travel angle, inner tip and spindle offset for each blade.
@@ -19,7 +19,7 @@ export const blades=[[.059,1.733,.077,.055],[.047,1.911,.065,.038]]
 // Half-width and forward depth of the dark ceramic skirt at the glass base.
 const bases={
  gt:[.61,.078],drift:[.79,.023],trail:[.818,.038],electric:[.618,.083],
- model3:[.765,.032],modely:[.769,.033],porsche:[.576,.13],ferrari:[.594,.098]
+ model3:[.765,.032],modely:[.769,.033],porsche:[.576,.13],ferrari:[.738,.067]
 }
 const fits=new Map()
 // Rasterise a height field from the finished windscreen triangles once for

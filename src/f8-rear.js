@@ -25,18 +25,18 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
   const fx=x=>x-.012*sat(x,.803,.917)
   const lip=steps(56,0,1,t=>{
    const x=fx(.917*t),z=2.384-.025*t*t-.038*t**8
-   const y=.868-.053*t**5+.006*Math.sin(pi*t)
+   const y=.861-.023*t**5+.004*Math.sin(pi*t)
    const foot=hood(t*shoulder,tail,0)
    return [foot,P(mix(Math.abs(foot[0]),x,.44),foot[1]-.008,z-.141),P(x,mix(foot[1],y,.674)-.009,z-.079),
     P(x,y-.002,z-.019),P(x,y,z-.005),P(x,y-.012,z+.002),P(x,y-.049+.035*t**7,z-.003),
-    P(x,y-.075+.051*t**7,z-.022+.008*t**7)]
+    P(x,y-.06+.037*t**7,z-.022+.008*t**7)]
   })
   const deck=surface(paint,lip)
   shareEdge(quarter.skin,quarter.border,deck,lip.map((r,i)=>i*r.length))
   // The third brake lamp follows the crown of the rear lip. Its return flange
   // overlaps the painted edge even when viewed parallel to the body.
   const highBrake=steps(34,0,1,t=>{
-   const x=.213*t,z=2.384-.002*t*t,y=.844+.001*t*t,d=.011-.005*t**7
+   const x=.213*t,z=2.384-.002*t*t,y=.851+.001*t*t,d=.011-.005*t**7
    return [P(x,y+d,z-.013),P(x,y+d,z+.005),P(x,y+d*.582,z+.009),
     P(x,y,z+.010),P(x,y-d*.582,z+.009),P(x,y-d,z+.004),P(x,y-d,z-.012)]
   })
@@ -45,13 +45,13 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
   surface(lamp,highBrake.map(r=>r.slice(2,5).reverse()))
   facet(shell,lens,highBrake.at(-1))
   const row=(x,low,high,open)=>{
-   const inner=1-sat(x,.248,.354)
+   const inner=1-sat(x,.228,.435)
    const lowerPlate=1-sat(x,.234,.338)
    const u=x/.917,b=2.366-.026*u*u,limit=sat(x,.838,.917)
    x=fx(x)
-   const top=.791+.004*limit
+   const top=.805-.007*limit
    // A deep tray for the plate and a continuous return edge at each vent.
-   const edgeHeight=mix(.567,high+.018,open)
+   const edgeHeight=mix(.553,high+.018,open)
    const tray=inner*.051
    const above=[
     P(x,top,b-.061),
@@ -67,13 +67,13 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
     P(x,high,b-.022*open-tray)]
    for(const p of above){
     const dist=Math.hypot(p[1]-.711,Math.min(Math.abs(x-.598),Math.abs(x-.774)))
-    const cup=.087*(1-sat(dist,.075,.116))
+    const cup=.087*(1-sat(dist,.077,.11))
     const bowl=.028*sat(Math.abs(x),.033,.439)*sat(p[1],.508,.738)
     p[2]=mix(p[2]-Math.max(cup,bowl),2.286+.013*(1-sat(p[1],.681,.79)),limit)
    }
    const below=[
     P(x,low,b-tray-.022*open),P(x,low-.004,b-tray-.005*open),P(x,low-.018,b-tray*.836),
-    ...steps(5,0,1,t=>P(x,mix(low-.018,.393+.035*limit,t),b-mix(tray*.836,.032*lowerPlate,t))).slice(1),P(x,.366,b-.008),P(x,.346-.063*limit,b-.004),
+    ...steps(5,0,1,t=>P(x,mix(low-.018,.393+.035*limit,t),b-mix(tray*.836,.032*lowerPlate,t))).slice(1),P(x,.351,b-.008-.036*lowerPlate),P(x,.319-.029*limit,b-.004),
     P(x,.231-.014*limit,b-.011),P(x,.152+.038*limit,b-.024)]
    for(const p of below)p[2]=mix(p[2],2.299+.023*(1-sat(p[1],.425,.678)),limit)
    return {above,below}
@@ -93,9 +93,10 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
   for(const end of [0,1])surface(mask,wings.map((r,i)=>[end?r.above.at(-1):r.below[0],core[i].at(-end)]))
   surface(mask,panels.map(({above})=>{
    const [x,y,z]=above[0],q=Math.abs(x)/fx(.917)
-   const depth=2.36-.054*q**6
+   const bridge=sat(q,.528,.625)*(1-sat(q,.948,.99))
+   const depth=2.36-.054*q**6-.073*bridge
    return [[x,y-.001,z],[x,y-.014+.014*q**8,z+.005],
-    [x,.78+.012*q**6,depth-.019],[x,.786+.008*q**6,depth],[x,.812,depth-.016]]
+    [x,.788+.009*q**6,depth-.019],[x,.797+.003*q**6,depth],[x,.812,depth-.016]]
   }))
   const outer=wings.at(-1)
   const perimeter=[...outer.below].reverse().concat(outer.above.slice(0,-1).reverse())
@@ -146,7 +147,7 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
   facet(shell,carbon,turn[0])
   // Recessed projector and a toroidal light guide. Each ring has its own
   // reflector, lens, gasket, and a clear top coat spanning the housing.
-  const yRing=x=>.704+(x-.598)*.021
+  const yRing=x=>.706+(x-.598)*.018
   const ringPath=x=>steps(40,0,2*pi,t=>P(x+.039*Math.cos(t),yRing(x)+.039*Math.sin(t),2.354-.019*x))
   kit.signals(shell,s,drl.map(([x,y,z])=>[x,y+.005,z-.019]),ringPath(.774),ringPath(.598),.009)
   for(const x of [.598,.774]){
@@ -179,7 +180,7 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
   const cap=[end[0],...end]
   const diffuser=steps(64,0,1,t=>{
    const x=t*fx(.917),v=sat(x,.225,.346),down=sat(x,.714,.914)
-   const y=.348+.041*v-.199*down,z=2.352-.031*t**8
+   const y=.316+.048*v-.186*down,z=2.352-.031*t**8
    const strip=[P(x,y-.005,z-.044),P(x,y,z+.003),P(x,y-.014,z+.017),P(x,.224-.04*down,z+.012),
     P(x,.175,z+.021),P(x,.11,z-.039),P(x,.103,z-.273)]
    const blend=sat(t,.861,1)
@@ -188,13 +189,13 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
   surface(carbon,diffuser)
   line(trim,diffuser.map(r=>r[4]),.006)
   const vents=steps(36,0,1,t=>steps(6,0,1,v=>{
-   const x=.457+.376*t-.081*v*t-.012*(1-v)*(1-t),h=.202+.107*v-.028*t**6*v
+   const x=.457+.376*t-.081*v*t-.012*(1-v)*(1-t),h=.18+.106*v-.028*t**6*v
    return P(x,h,2.373-.025*t**4+.006*v)
   }))
   mesh(vents,s)
   line(trim,vents.map(r=>r.at(-1)),.005)
   const marker=steps(24,0,1,t=>{
-   const x=.487+.229*t,y=.337+.008*t,z=2.372-.003*t
+   const x=.487+.25*t,y=.317+.009*t,z=2.372-.003*t
    return [P(x,y,z),P(x+.007,y+.017,z+.001)]
   })
   line(ink,marker.map(([[x,y,z]])=>[x,y+.008,z-.011]),.013)
@@ -208,9 +209,9 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
   cyl(shell,dark,s*pipe,.264,2.368,.057,.057,.003,half,0,46)
   rolled(mask,[[.055,2.388],[.047,2.377],[.036,2.374]])
   cyl(shell,flare,s*pipe,.264,2.531,.014,.057,.305,half)
-  for(const x of [.271,.581,.739]){
+  for(const x of [.267,.557,.742]){
    const fin=steps(12,0,1,t=>{
-    const z=2.398-.485*t-.034*x,y=.064+.061*t+.024*x
+    const z=2.357-.482*t-.064*x,y=.071+.069*t+.026*x
     const x1=x-.031*t
     return [P(x1-.018,.2,z),P(x1-.009,y,z),P(x1+.008,y,z),P(x1+.016,.2,z)]
    })

@@ -178,8 +178,8 @@ export function coupeMirrors(frame,m,kit,f8){
  const skin=f8?m.paint:kit.std(0x171922,.33,.23,{side:T.DoubleSide})
  for(const s of [-1,1]){
   const start=frame.children.length
-  const root=f8?[.816,.786,-.724]:[.795,.735,-.542]
-  const lens=f8?[.982,.897,-.593]:[.932,.902,-.417]
+  const root=f8?[.858,.744,-.724]:[.795,.735,-.542]
+  const lens=f8?[.982,.842,-.588]:[.932,.902,-.417]
   const [x,y,z]=lens
   // A shallow pivot at the foot of the blade and a sealed aerodynamic stalk.
   const stem=steps(22,0,1,t=>{

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {rearStorage} from './tesla-luggage.js'
-import {doorLayout,doorTrim,rearDoor,teslaOpenings} from './doors.js'
+import {doorLayout,doorTrim,rearDoor,teslaOpenings,sportOpenings} from './doors.js'
 
 // Hinge X, front and rear door edges, sill, belt.
 const outline={
@@ -9,8 +9,7 @@ const outline={
  trail:[.984,-.793,.37,.458,1.139],
  electric:[.976,-1.02,.225,.267,.926],
  ...teslaOpenings,
- porsche:[.913,-.705,.527,.181,.784],
- ferrari:[.934,-.871,.37,.203,.849]
+ ...sportOpenings
 }
 
 // Split the actual baked exterior into hinge pieces on first use. Preserve

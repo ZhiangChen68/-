@@ -4,6 +4,24 @@ const pi=Math.PI,tau=pi*2
 const sides=[-1,1]
 const tireMaps=new Map()
 
+// Rolled perimeter, flat face and a shaped rear flange. Heights and depths
+// are in final body space, so the bumper taper never warps the plate.
+export function plateCarrier(shell,m,{loft,steps},sign,w,h,z,back){
+ const shape=(x,y)=>[
+  [x*.98,h+y*.96,back(Math.abs(x*.98),h+y*.96)],
+  [x,h+y,z-sign*.004],[x*.995,h+y*.98,z-sign*.001],
+  [x*.981,h+y*.953,z],[x*.84,h+y*.83,z],[x*.62,h+y*.51,z],
+  [0,h,z]
+ ]
+ const rim=[0,1,2,3].flatMap(i=>steps(7,0,Math.PI/2,t=>{
+  const a=t+i*Math.PI/2
+  const x=(i===0||i===3?w/2:-w/2)+.008*Math.cos(a)
+  const y=(i<2?.066:-.066)+.008*Math.sin(a)
+  return shape(x,y)
+ }))
+ loft(shell,m.vent,[...rim,rim[0]])
+}
+
 export function runningLamps({led}){
  const guides=sides.map((s,i)=>{
   const mat=led(0xe7fbff,{side:T.DoubleSide})
@@ -485,6 +503,17 @@ export function joinPaint(geometry){
   }
  }
 }
+// After the wheel clears the back of the arch there is little room for
+// the rear corner and taillight pockets. Use short eased ramps either
+// side of a constant slope, keeping every longitudinal section in order.
+function rearRamp(z){
+ const x=z-1.691,d=.596,r=.066
+ if(x<=0)return 0
+ if(x>=d)return 1
+ if(x<r)return .5*x*x/(r*(d-r))
+ if(x>d-r)return 1-.5*(d-x)**2/(r*(d-r))
+ return (x-.5*r)/(d-r)
+}
 export function shapeSport(frame,id){
  // Apply the same continuous section change to lamps, vents and emblems.
  // Keep the suspension out of the transform to avoid distorting the tyres.
@@ -494,35 +523,39 @@ export function shapeSport(frame,id){
   const bumper=smooth(u,1.64,2.31)
   const sill=1-smooth(y,.155,.48)
   const lower=smooth(u,1.57,2.32)*sill
-  const extra=gt?(nose?.018:.064):nose?.158:.081
+  const extra=gt?(nose?.018:.064):.158
   const arc=bumper*extra*Math.pow(a,2.28)
   const scale=gt?.956-.057*smooth(z,-.54,1.06):.962
-  const width=scale*(1-.051*lower)
+  const width=scale*(1-.051*lower*(gt||nose?1:smooth(a,.65,.913)))
   const dx=Math.sign(x)*(gt?.069:.051)*smooth(a,.89,1.148)*(1-smooth(u,.74,1.02))
-  const h=gt?(y*.951+smooth(y,.12,.81)*.005):y*.989
-  const tuck=lower*(gt?.021:.048)
+  let h=gt?(y*.951+smooth(y,.12,.81)*.005):y*.989
+  const tuck=gt?.021*lower:nose?.048*lower:0
   let depth
   if(gt){
    depth=z-(nose?-.059:.106)*smooth(u,1.57,2.354)
    depth+=nose?arc:-arc
+  }else if(nose){
+   // F8 front / rear overhangs are 1155 / 806 mm. Move the whole
+   // apron and rear body including optics, mounts, hatch and exhausts.
+   depth=z+.072*smooth(u,1.643,2.36)+arc-.18975*smooth(u,1.734,2.311)
+   h+=.019*smooth(u,1.741,2.283)
   }else{
-   depth=z-(nose?-.072:.093)*smooth(u,1.643,2.36)
-   depth+=nose?arc:-arc
-   // Cut back the light panel beneath the ducktail. Move the entire
-   // socket, four lamp rings and signal lenses with the painted recess.
-   if(z>1.735){
-    const outside=smooth(a,.279,.697)*smooth(z,1.735,2.284)
-    const side=smooth(a,.849,.997)
-    const bevel=smooth(y,.411,.642+.044*side)*(1-smooth(y,.779-.061*side,.818+.039*side))
-    depth-=outside*(.089*bevel*(1-.759*side)+.092*(1-smooth(y,.127,.423)))
-   }
+   // Carry the sockets, lamp rings and turn signals with the recess.
+   const side=smooth(a,.849,.997),r=rearRamp(z)
+   const bevel=smooth(y,.411,.619+.034*side)*(1-smooth(y,.799-.022*side,.844+.013*side))
+   const recess=smooth(a,.279,.697)*(.089*bevel*(1-.759*side)+.071*(1-smooth(y,.127,.423)))
+   depth=z-(.284+.081*a**2.28+recess)*r
+   // The two bores and four ring lamps lie on constant-offset bands.
+   // The diffuser and deck can turn upward without stretching the rings.
+   h+=r*(.064*(1-smooth(y,.39,.592))+.016*smooth(y,.528,.598))+
+    .017*smooth(y,.8,.868)*smooth(z,1.28,1.989)
   }
   // Narrow the outermost lip of the splitter and the duct shoulder,
   // without moving the inboard cabin or changing the wheel track.
   const side=x*width-dx
   const reduce=gt?.01545:.0147
   const inset=reduce*smooth(Math.abs(side),gt?.841:.91,gt?.941:1.003)
-  const longitudinal=(gt?(nose?.006:.005):(nose?.002:.002))*smooth(u,1.71,2.254)
+  const longitudinal=(gt?(nose?.006:.005):.002)*smooth(u,1.71,2.254)
   return [side-Math.sign(side)*inset,h+tuck,depth-Math.sign(z)*longitudinal]
  }
  for(const obj of frame.children.flatMap(o=>o.userData.swing||o.userData.section||o.userData.indicator||o.name==='reverse lamps'?o.children:[o])){

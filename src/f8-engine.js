@@ -48,17 +48,23 @@ export function f8Engine(shell,m,kit,roof){
  box(bay,satin,0,.858,.651,1.031,.092,.028)
  const partition=std(0x111720,.18,.129,{...ds,transparent:true,opacity:.628,depthWrite:false})
  partition.name='glazing'
+ const cap=z=>sample(roof,z)[2]
  const divider=steps(34,-1,1,t=>{
-  const h=1.147-.031*t*t,x=.536*t
-  return [[x,.876,.624],[x,.926,.603],[x,h,.527],[x,h+.026,.512]]
+  const h=cap(.527)-.044-.019*t*t,x=.536*t
+  return [[x,.876,.624],[x,.926,.603],[x,h,.527],[x,h+.032,.512]]
  })
  loft(bay,partition,divider.map(a=>a.slice(1,3)))
  loft(bay,satin,divider.map(a=>a.slice(0,2)))
  loft(bay,satin,divider.map(a=>a.slice(2)))
  for(const edge of [1,2])rail(bay,dark,divider.map(r=>r[edge]),.016,32)
  for(const s of sides){
-  box(bay,rubber,s*.535,1.001,.58,.112,.304,.067,-.323)
-  rail(bay,dark,[[s*.469,.916,.608],[s*.493,1.028,.582],[s*.469,1.111,.546]],.021,14)
+  const pillar=steps(13,0,1,t=>{
+   const z=.634-.102*t,y=mix(.861,cap(.532)-.032,t)
+   const w=.551+.033*t
+   return [[s*.489,y,z-.03],[s*w,y,z-.03],[s*w,y,z+.03],[s*.489,y,z+.03],[s*.489,y,z-.03]]
+  })
+  mould(bay,rubber,pillar)
+  rail(bay,dark,pillar.map(row=>row[0]),.015,16)
  }
  box(bay,dark,0,.638,1.89,.854,.368,.111)
  const lip=steps(38,-1,1,t=>{
@@ -86,7 +92,6 @@ export function f8Engine(shell,m,kit,roof){
   cyl(bay,mat,x,y,z,r,r,.008,0,0,6)
   cyl(bay,dark,x,y+.004,z,r*.38,r*.38,.002,0,0,6)
  }
- const cap=z=>sample(roof,z)[2]
  const offset=z=>.755*sample(roof,z)[1]
  // The hard pipes turn towards the rear bulkhead through a ribbed sleeve.
  for(const s of sides){
@@ -258,9 +263,9 @@ export function f8Engine(shell,m,kit,roof){
  for(const s of sides){
   box(lid,satin,s*.43,.924,1.524,.041,.019,.082,.225)
   box(bay,satin,s*.47,.962,.846,.067,.113,.052)
-  box(lid,satin,s*.361,1.165,.554,.096,.022,.063, .16)
-  cyl(lid,alloy,s*.361,1.163,.54,.014,.014,.107,0,half,16)
+  box(lid,satin,s*.361,cap(.554)-.02,.554,.096,.022,.063, .16)
+  cyl(lid,alloy,s*.361,cap(.54)-.022,.54,.014,.014,.107,0,half,16)
  }
  bake(bay);bake(lid)
- return ()=>hinge(shell,lid,m,kit,[0,1.166,.51],-1.132,[.454,.952,.841],[.414,.914,1.522])
+ return ()=>hinge(shell,lid,m,kit,[0,cap(.51)-.019,.51],-1.132,[.454,.952,.841],[.414,.896,1.522])
 }

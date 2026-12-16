@@ -16,7 +16,7 @@ function shield(shell,kit,profile){
  })
  const uv=[]
  const body=kit.steps(20,0,1,t=>{
-  const y=.474+.04*t
+  const y=.495+.037*t
   let i=0
   while(i<profile.length-2&&profile[i+1][1]>y)i++
   const [,h,z]=profile[i],[,h2,z2]=profile[i+1]
@@ -31,6 +31,31 @@ function shield(shell,kit,profile){
  badge.name='nose emblem'
 }
 
+// Split the central outlet from the bonnet itself. The lip, channel sides
+// and flared ramp use the actual perimeter vertices so there is no overlay.
+export function f8Duct({surface,paint,liner,carbon,bonnet,rows}){
+ const start=16,end=25,cols=rows[0].length
+ const g=bonnet.geometry,index=g.index,remain=[]
+ for(let i=0;i<index.count;i+=6){
+  const j=index.getX(i),row=Math.floor(j/cols)
+  if(row>=start&&row<end&&j%cols<2)continue
+  for(let k=i;k<i+6;k++)remain.push(index.getX(k))
+ }
+ g.setIndex(remain)
+ const inside=rows.slice(start,end+1).map((edge,i)=>{
+  const t=i/(end-start)
+  return edge.slice(0,3).map(([x,y,z])=>[x*(.989+.011*t),y-.077*(1-t)**.72,z])
+ })
+ const nose=rows[start].slice(0,3).map(([x,y,z],i)=>[
+  [x,y,z],[x,y-.004,z+.005],[x*.997,y-.011,z+.007],
+  [x*.996,y-.025,z+.005],inside[0][i]])
+ surface(paint,nose.map(row=>row.slice(0,3)))
+ surface(carbon,nose.map(row=>row.slice(2)))
+ surface(liner,inside.slice(0,6))
+ surface(paint,inside.slice(5))
+ surface(carbon,inside.map((row,i)=>[rows[i+start][2],row[2]]))
+}
+
 // The splitter and fascia reach further forward than the intakes. The
 // perimeter of each aperture rolls back into a recessed radiator housing.
 export function f8Nose({shell,kit,m,carbon,surface,line,P,s,mix,sat,section,hook,hood,nose,bonnet,quarter,flankEdge}){
@@ -42,16 +67,16 @@ export function f8Nose({shell,kit,m,carbon,surface,line,P,s,mix,sat,section,hook
  const pi=Math.PI
  function aperture(t,v){
   const x=t*(.883-.018*v+.005*Math.sin(v*pi))-.025*t**12*(2*v-1)**4
-  const low=.158+.033*t**3+.027*t**16
-  const high=.436+.037*t**5-.031*t**21
+  const low=.159+.055*t**3+.034*t**16
+  const high=.444+.031*t**5-.026*t**21
   const y=mix(low,high,v)
-  const cut=.043*Math.sin(Math.PI*v)**.735
-  const z=-2.35+.014*v+.029*t*t+cut*t**3.5
+  const cut=(.048+.109*(1-v))*Math.sin(Math.PI*v)**.69
+  const z=-2.35+.014*v+.029*t*t+(.066*(1-v)+cut)*t**3.5
   return P(x,y,z)
  }
  function throat(t,v,step=0){
   const [x,y,z]=aperture(t,v)
-  return [x*.967,y+.014*(1-2*v),mix(z,-2.136+.081*t**4,.827)+step]
+  return [x*.967,y+.014*(1-2*v),mix(z,-2.136+.125*t**4,.827)+step]
  }
  const shapeAt=steps(17,0,1,v=>aperture(1,v))
  const intake=steps(54,0,1,t=>steps(14,0,1,v=>throat(t,v)))
@@ -111,7 +136,7 @@ export function f8Nose({shell,kit,m,carbon,surface,line,P,s,mix,sat,section,hook
    const t=n/(wing.length-1),q=at(row)
    const dx=(p[0]-first[0])*(1-t)**2.838
    const dy=(p[1]-first[1])*(1-t)**1.385
-   const dz=(p[2]-first[2])*(1-t)**1.439
+   const dz=(p[2]-first[2])*(1-t)**1.056
    return [q[0]+dx+s*.016*roll*Math.sin(pi*t)**1.45,q[1]+dy,q[2]+dz]
   })
  })
@@ -125,10 +150,11 @@ export function f8Nose({shell,kit,m,carbon,surface,line,P,s,mix,sat,section,hook
  shareEdge(face,top.map((p,i)=>(brow.length-1)*top.length+i),wall,top.slice(0,6).map((p,i)=>(shoulder.length-i-1)*cols))
  // Curved fins split the side passages from the honeycomb core.
  const blade=steps(28,0,1,t=>{
-  const x=.785-.128*t,y=.181+.274*t
-  const z=-2.253-.051*t-.046*t*t
-  return [P(x-.054,y,z+.088),P(x-.048,y,z+.029),P(x-.026,y,z+.005),
-   P(x+.008,y,z-.005),P(x+.025,y,z+.009),P(x+.036,y,z+.075)]
+  const x=.805-.122*t,y=.217+.241*t
+  const z=-2.185-.062*t-.095*t*t
+  const v=.618+.382*t**1.3
+  return [P(x-.054*v,y,z+.088),P(x-.048*v,y,z+.029),P(x-.026*v,y,z+.005),
+   P(x+.008*v,y,z-.005),P(x+.025*v,y,z+.009),P(x+.036*v,y,z+.075)]
  })
  surface(paint,blade)
  for(const row of [blade[0],blade.at(-1)])facet(shell,paint,row)
@@ -154,7 +180,7 @@ export function f8Nose({shell,kit,m,carbon,surface,line,P,s,mix,sat,section,hook
   return [q(-.095,.013),q(-.021,.005),q(0,.003),q(d-.004,-.002),
    q(d,-.006),q(d,-.014),q(d-.021,-.024),q(-.145,-.023)]
  }
- const splitter=lower.map((r,i)=>profile(r[4],.636*i/54,.043-.007*(i/54)**6))
+ const splitter=lower.map((r,i)=>profile(r[4],.636*i/54,.04825-.01125*(i/54)**6))
  for(const [i,p] of shoulder[0].entries()){
   if(!i)continue
   const u=i/(cols-1)
@@ -177,7 +203,7 @@ export function f8Headlights({kit,m,ink,hood,surface,line,mix,running,beam}){
   const forward=-2.326+.095*u**1.35+.008*(1-u)**12
   const z=mix(forward,back,v)
   const [a,b]=hood(x,z,0)
-  const y=b+.006+.004*Math.sin(pi*u)
+  const y=b+.005+.004*Math.sin(pi*u)
   return [a,y+.714*h,z-.774*h]
  }
  const dark=std('#071124',.366,.227,{side:T.DoubleSide})

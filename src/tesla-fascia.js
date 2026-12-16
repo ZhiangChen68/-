@@ -1,6 +1,6 @@
 import {ExtrudeGeometry,Shape,Vector2} from 'three'
 import {teslaLetters} from './insignia.js'
-import {shareEdge} from './automotive.js'
+import {plateCarrier,shareEdge} from './automotive.js'
 
 // A common parameterisation joins the front fascia to the two fenders and
 // the tailgate to the rear quarters. Lamps and cut lines use the same surface.
@@ -285,24 +285,12 @@ export function bumperTrim(ctx,section,wheel,rear){
 // Both plate carriers have flat, rolled lips. Each rear surface follows the
 // crease in its own bumper, including the curved recess under the boot lid.
 export function plateMount(ctx,section,rear){
- const {shell,suv,m,kit:{badge,steps,loft}}=ctx
+ const {shell,suv,m,kit:{badge}}=ctx
  const sign=rear?1:-1
  const z=rear?(suv?2.399:2.259):suv?-2.399:-2.36
  const h=rear?(suv?.397:.705):suv?.462:.386
  const w=rear&&suv?.458:.447
- const shape=(x,y)=>[
-  [x*.98,h+y*.96,section.at(Math.abs(x*.98),h+y*.96,-.009)[2]],
-  [x,h+y,z-sign*.004],[x*.995,h+y*.98,z-sign*.001],
-  [x*.981,h+y*.953,z],[x*.84,h+y*.83,z],[x*.62,h+y*.51,z],
-  [0,h,z]
- ]
- const rim=[0,1,2,3].flatMap(i=>steps(7,0,Math.PI/2,t=>{
-  const a=t+i*Math.PI/2
-  const x=(i===0||i===3?w/2:-w/2)+.008*Math.cos(a)
-  const y=(i<2?.066:-.066)+.008*Math.sin(a)
-  return shape(x,y)
- }))
- loft(shell,m.vent,[...rim,rim[0]])
+ plateCarrier(shell,m,ctx.kit,sign,w,h,z,(x,y)=>section.at(x,y,-.009)[2])
  const id=rear?(suv?'P J   •   M Y':'P J   •   M 3'):suv?'沪A·D25907':'沪A·D38013'
  const plate=badge(shell,0,h,z+sign*.001,w,.132,id,'#a9deb9','#162634',rear?0:Math.PI)
  plate.name=rear?'license':'frontLicense'

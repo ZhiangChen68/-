@@ -119,6 +119,10 @@
 | [保时捷 911 GT3](https://pnr-prd2-pub2.newsroom.porsche.com/dam/jcr%3Aca1882c7-1588-4a2e-995c-fe19ef1281fc/pag-911-gt3-pdk-en.pdf.PDF#page=3) | 2,457 mm | 1,279 mm | 4,570 mm | 1,852 mm |
 | [法拉利 F8 Tributo](https://www.ferrari.com/content/dam/ferrari-fcom/old/pdf/cs_reveal_ferrari_f8_tributo_gbr.pdf#page=3) | 2,650 mm | 1,206 mm | 4,611 mm | 1,979 mm |
 
+轮心位置也会影响侧面比例。按上表两份车主手册，Model 3 的前悬和后悬分别是 868 和 977 mm，Model Y 五座版分别是 896 和 1,011 mm。按 [F8 的瑞士车型登记资料](https://www.reception-par-type.ch/en/vehicle/ferrari-f8-tributo-f142-cbe-startstop-1fa201)，后悬为 806 mm，用车长减去轴距和后悬得到前悬 1,155 mm。游戏会在测试中分别测量这三辆车的车轴到车身两端的距离。
+
+F8 的前盖风道有独立的开口和内壁。用车轮中心对齐侧面实拍后，调整了车顶、侧窗、后视镜、侧面进气口和油箱盖。车门分缝与实际开口沿用同一条曲线。按 **H** 掀起后盖时，后窗下方的隔板和支架会留在车身上。
+
 ### 独立车型对比页
 
 打开 `outputs/车型对比.html`，可以在同一光线和机位下查看 V1.3 与 V2.0 的八组模型。拖动中线比较差异，或点击版本号查看完整车型。按 1–8 选车，按 O 开门，按 L 切换车灯，按 N 切换夜景，按 R 自动旋转，按 F2 保存 PNG。选 5–8 号车后按 H 查看前备箱或机舱，再按 H 关盖。选 5、6 号车可用 U 查看后备箱，再按 U 关盖，用 F 查看下层储物格。前后备箱和机舱只在 V2.0 侧开合。对比页使用两代原厂配置，不读取或改写游戏存档。
