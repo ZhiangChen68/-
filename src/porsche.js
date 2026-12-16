@@ -7,7 +7,7 @@ import {gt3Hood,gt3Nose,gt3Headlamp} from './gt3-front.js'
 import {crest} from './insignia.js'
 import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,rollArches,runningLamps} from './automotive.js'
 
-const sides=[-1,1], axles=[-1.267,1.19], radius=.368, arch=.385
+const sides=[-1,1], axles=[-1.267,1.19], radius=.368, arch=.385,rearRise=.035
 const {abs,sin,cos,PI,sqrt,max,min}=Math
 const sat=t=>max(0,min(1,t))
 const blend=(a,b,t)=>a+(b-a)*t
@@ -58,10 +58,10 @@ export function porsche(body,m,kit){
   const bodyRow=z=>{
    const [,w,h,f,b]=sample(hull,z)
    const d=min(...axles.map(a=>abs(z-a)))
-   const bottom=d<arch?radius+(z>0?.022:0)+sqrt(arch*arch-d*d):.135+.089*T.MathUtils.smoothstep(z,1.61,2.259)
+   const bottom=d<arch?radius+(z>0?rearRise:0)+sqrt(arch*arch-d*d):.135+.089*T.MathUtils.smoothstep(z,1.61,2.259)
    const flush=max(1-T.MathUtils.smoothstep(d,arch,arch+.273),T.MathUtils.smoothstep(abs(z),1.83,2.25))
    const line=max(bottom+.02,b)
-   const knuckle=radius+(z>0?.022:0)
+   const knuckle=radius+(z>0?rearRise:0)
    // Keep the shoulder highlight independent of the vertical jamb at
    // the end of the arch. The flat side of the flare has one width.
    const edge=blend(bottom,max(bottom,knuckle),flush)
@@ -108,7 +108,7 @@ export function porsche(body,m,kit){
   for(const axle of axles){
    const lip=steps(38,0,PI,t=>{
     const z=axle-arch*cos(t)
-    return pt(sample(hull,z)[1]+.002,radius+(z>0?.022:0)+arch*sin(t),z)
+    return pt(sample(hull,z)[1]+.002,radius+(z>0?rearRise:0)+arch*sin(t),z)
    })
    for(let i=1;i<=6;i++){
     const a=lip[0],b=lip.at(-1)
@@ -116,7 +116,7 @@ export function porsche(body,m,kit){
     lip.unshift([a[0],blend(a[1],.121,1/(7-i)),axle-arch])
    }
    const flange=lip.map(([x,y,z])=>{
-    const a=Math.atan2(Math.max(0,y-radius-(z>0?.022:0)),z-axle)
+    const a=Math.atan2(Math.max(0,y-radius-(z>0?rearRise:0)),z-axle)
     const lipAt=(r,u)=>[x+u*s,y+Math.sin(a)*r,z+Math.cos(a)*r]
     const offset=axle<0?.0074:0
     return [lipAt(.042,-.005),lipAt(.017,.003+offset*.69),lipAt(.002,.006+offset),lipAt(-.004,.003+offset),lipAt(-.004,-.03)]
@@ -293,7 +293,7 @@ export function porsche(body,m,kit){
  conform(strip,1.772,.149,56,(x,y)=>[x,.821+y-.019*x*x,bow(x,2.259)+.084])
  const mountLid=storage.finish()
  bake(frame)
- rollArches(frame,axles,arch,.38,.044)
+ rollArches(frame,axles,arch,.38,.019)
  shapeSport(frame,'porsche')
  gt3Wing(frame,m,kit)
  coupeMirrors(frame,m,kit,false)

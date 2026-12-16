@@ -1,4 +1,5 @@
 import {paintColors,labels,options,tuning,tune,changeCost,cleanPlate,modValues} from './mods.js'
+import {rideHeight} from './ride.js'
 import {sprint} from './cars.js'
 import {btn,icon} from './hud.js'
 
@@ -32,7 +33,11 @@ export function makeWorkshop(garage,effective,access){
      '<button data-action="color'+i+'" title="'+(color||'出厂色')+'" style="--swatch:'+(color||car.tint)+'" class="'+(draft.color===color?'on':'')+'">'+(i?'':'原')+'</button>').join('')+
      '<input id="mixColor" type="color" aria-label="自定义车漆" title="自定义颜色" value="'+(draft.color||car.tint)+'"></div></div>'
    if(k==='plate')return '<div class="modRow"><label for="tag">自选沪牌</label><div class="choices plateInput"><span>沪</span><input id="tag" autocomplete="off" spellcheck="false" maxlength="8" placeholder="A66666" value="'+draft.plate+'"></div></div>'
-   const buttons=options[k].map((s,i)=>btn('mod-'+k+'-'+i,s,draft[k]===i?'on':'')).join('')
+   const buttons=options[k].map((s,i)=>{
+    const mm=k==='ride'?Math.round(rideHeight(car.id,i)*1000):0
+    const size=mm?' '+(mm>0?'+':'')+mm+' mm':''
+    return btn('mod-'+k+'-'+i,s+size,draft[k]===i?'on':'')
+   }).join('')
    return '<div class="modRow"><label>'+labels[k]+'</label><div class="choices">'+buttons+'</div></div>'
   }).join('')
   const tag=node('tag'),color=node('mixColor')

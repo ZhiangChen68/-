@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {rideHeight} from './ride.js'
 import {lightColors} from './mods.js'
 
 // Use the model's local coordinates. Graphics stay on the body when the
@@ -150,7 +151,7 @@ export function makeCosmetics(body,id,m,kit){
   last=v;uniforms.wrapMode.value=v.wrap
   uniforms.replaceVinyl.value=+(!!v.color||!!v.wrap)
   for(const flank of flanks){flank.metalness=metal;flank.roughness=rough;flank.emissive.copy(mat.emissive)}
-  frame.position.y=[0,-.055,.079][v.ride]
+  frame.position.y=rideHeight(id,v.ride)
   changeTag(v.plate);changeRims(v.rim);changeWing(v.wing);changeGlow(v.neon)
  }
 }

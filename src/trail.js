@@ -85,7 +85,7 @@ export function trail(body,m,kit){
   ]
   const cutout=(z)=>{
     const dist=Math.min(...axles.map(a=>Math.abs(a-z)))
-    return dist<.5?.448+Math.sqrt(.25-dist*dist):.327
+    return dist<.524?.448+Math.sqrt(.524**2-dist*dist):.327
   }
   // The hardtop tapers in three dimensions and sits on a thick black seal.
   const cab=[
@@ -125,8 +125,8 @@ export function trail(body,m,kit){
     for(const axle of axles){
       const lip=steps(26,0,Math.PI,t=>{
         const arc=(x,r)=>side(x,.448+r*Math.sin(t),axle-r*Math.cos(t))
-        return [arc(.968,.563),arc(1.04,.556),arc(1.078,.532),
-          arc(1.083,.466),arc(1.056,.45),arc(.695,.45)]
+        return [arc(.968,.589),arc(1.04,.579),arc(1.078,.561),
+          arc(1.083,.522),arc(1.056,.505),arc(.695,.505)]
       })
       plates(trim,lip,s>0)
       edge(paint,lip.map(r=>r[1]),.014,26)
@@ -134,10 +134,10 @@ export function trail(body,m,kit){
         const [,y,z]=lip[j+1][3]
         bar(metal,s*1.084,y+.02,z,.009,.018,.018)
       }
-      for(const d of pair)bar(trim,s*1.003,.403,axle+.5*d,.16,.16,.109)
-      bar(vent,s*.88,.323,axle+.506,.29,.229,.043)
+      for(const d of pair)bar(trim,s*1.003,.403,axle+.544*d,.16,.16,.096)
+      bar(vent,s*.88,.323,axle+.521,.29,.229,.043)
     }
-    bar(trim,s*.933,.355,-.013,.172,.156,1.964)
+    bar(trim,s*.933,.355,-.013,.172,.156,1.863)
     bar(rubber,s*1.008,.292,-.013,.221,.053,1.856)
     bar(metal,s*1.111,.294,-.013,.019,.039,1.814)
     // A wraparound greenhouse with sculpted roof rails and a floating rear quarter.

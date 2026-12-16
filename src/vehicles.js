@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {lean} from './ride.js'
 import {coupe} from './gt07.js'
 import {mirrorPane,prepareMirrors} from './door-mirror.js'
 import {reflectiveCoat} from './clearcoat.js'
@@ -436,16 +437,6 @@ function flightDeck(cockpit,m) {
 
 const builders={gt:coupe,drift,trail,electric,model3,modely:modelY,porsche,ferrari}
 const kit={mirrorPane,collectWing,collectDoor,signals,mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,std,led}
-
-// Bound the combined lateral/longitudinal compression at the outer wheel.
-// The dampers and occupants move with the shell, the hubs stay on the ground.
-const travel={gt:.032,drift:.044,trail:.108,electric:.04,model3:.042,modely:.054,porsche:.028,ferrari:.027}
-function lean(frame,id,state){
-  const roll=state.roll||0,pitch=state.squat||0
-  const limit=travel[id]*(state.car?.mods?.ride===1?.57:1)
-  const scale=limit/Math.max(limit,Math.abs(roll)*.91+Math.abs(pitch)*1.55)
-  frame.rotation.set(pitch*scale,0,roll*scale,'ZXY')
-}
 
 export function makeVehicle(kind,id='gt') {
   const air=kind==='air',m=finishes(air);

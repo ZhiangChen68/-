@@ -94,6 +94,61 @@ export function checkModels(){
   const axle=z=>mounts.filter(o=>Math.sign(o.position.z)===z).sort((a,b)=>a.position.x-b.position.x)
   const front=axle(-1),rear=axle(1)
   const stroke={speed:8,steer:.2,dt:.05,opening:.91,car:g.p.car,time:0}
+  // In the coordinate system of each steering knuckle, points on the
+  // visible arch must stay outside the swept tread at full lock, including
+  // the corner under combined pitch and roll. Use the mesh's tyre profile.
+  {
+   const panels=frame.children.filter(o=>o.isMesh&&!o.material.transparent&&o.position.lengthSq()<.001)
+   const point=body.position.clone()
+   const clearance=mounts.map(joint=>{
+    const {x,y,z}=joint.position,side=Math.sign(x)
+    const tire=joint.children[0].children.find(o=>o.material?.map?.repeat.y>1)
+    const profile=[]
+    if(tire){
+     const {position,uv}=tire.geometry.attributes
+     for(let j=0;j<position.count&&uv.getY(j)===0;j++){
+      point.fromBufferAttribute(position,j)
+      profile.push([Math.abs(point.x),Math.hypot(point.y,point.z)])
+     }
+    }else profile.push([.157,.422],[.145,.448],[0,.448])
+    const radii=Array.from({length:185},(_,i)=>{
+     const w=i*.001
+     let limit=0
+     for(let j=1;j<profile.length;j++){
+      const [a,r]=profile[j-1],[b,t]=profile[j]
+      if(a>=w)limit=Math.max(limit,r)
+      if((a-w)*(b-w)<0)limit=Math.max(limit,r+(w-a)/(b-a)*(t-r))
+     }
+     return limit
+    })
+    check(Math.abs(radii[0]-y)<.005,'incorrect tyre profile')
+    const vertices=[]
+    for(const mesh of panels){
+     const pos=mesh.geometry.attributes.position
+     for(let j=0;j<pos.count;j++){
+      point.fromBufferAttribute(pos,j)
+      if(side*(point.x-x)>-.012&&point.y<2.4*y&&Math.abs(point.z-z)<y+.16)vertices.push(point.clone())
+     }
+    }
+    return ()=>{
+     const local=joint.matrixWorld.clone().invert().multiply(frame.matrixWorld)
+     for(const p of vertices){
+      point.copy(p).applyMatrix4(local)
+      const limit=radii[Math.round(Math.abs(point.x)*1000)]
+      if(limit&&Math.hypot(point.y,point.z)<limit)check(false,'arch touches tyre at '+p.toArray())
+     }
+    }
+   })
+   for(const ride of [0,1,2]){
+    const car={...g.p.car,mods:{...g.p.car.mods,ride}}
+    for(const [steer,roll,squat] of [[0,0,0],[1,0,0],[-1,0,0],[1,.126,-.028],[-1,-.126,-.028],[1,.09,0],[-1,-.09,0],[1,0,-.028],[-1,0,.023]]){
+     vehicle.animate({...stroke,car,steer,roll,squat,opening:0,dt:0,speed:0})
+     check(Math.sign(frame.position.y)===[0,-1,1][ride],'ride setting')
+     body.updateWorldMatrix(true,true)
+     clearance.forEach(test=>test())
+    }
+   }
+  }
   vehicle.animate({...stroke,occupied:true})
   const fixedHubs=mounts.map(o=>o.position.clone())
   vehicle.animate({...stroke,roll:.11,squat:-.02,occupied:true})
@@ -565,5 +620,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views, 16 moving hands, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 wing and rear glass, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views, 16 moving hands, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 wing and rear glass, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
 }

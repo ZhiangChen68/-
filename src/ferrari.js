@@ -210,7 +210,7 @@ export function ferrari(body,m,kit){
    surface(liner,lip.map(row=>[row[4],row.at(-1),[s*.593,row.at(-1)[1]-.006,row.at(-1)[2]]]))
    for(const side of [-1,1]){
     surface(liner,steps(8,.182,.497,y=>{
-     const z=axle+side*(arch-.013)
+     const z=axle+side*(arch+.002)
      return [P(.65,y,z),P(.835,y,z),P(.927,y,z)]
     }))
    }
@@ -345,7 +345,7 @@ export function ferrari(body,m,kit){
  badge(shell,0,.449,2.344,.43,.126,'PJ   •   F8','#181d2c','#f9fcff')
  emblem(0,.664,2.344,.064,.065)
  bake(shell)
- rollArches(shell,arches,arch,.36,.038)
+ rollArches(shell,arches,arch,.36,.024)
  shapeSport(shell,'ferrari')
  coupeMirrors(shell,m,kit,true)
  mountLid()

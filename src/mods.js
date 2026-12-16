@@ -1,3 +1,4 @@
+import {rideHeight} from './ride.js'
 import {cars} from './cars.js'
 
 export const paintColors=['','#e61331','#ff9525','#ffdc15','#31cc89','#51e0e2','#386dff','#6859bc','#ff76ba','#eee9df','#8797a6','#212630']
@@ -37,6 +38,7 @@ export function changeCost(old,v){
 }
 export function tune(car,mods){
  const {engine,brakes,tyres,nitro,spring,ride,cabin}=mods
+ const lift=rideHeight(car.id,ride)
  const handling=[1,1.05,1.095,.97][tyres]*[1,.97,1.04,1.085][spring]*[1,1.018,.973][ride]
  return {...car,mods,paint:mods.color||car.paint,stitch:[null,'#ff3136','#68d4ff','#ff9f2e'][mods.trim],tesla:cabin?cabin===2:!!car.tesla,
   cabinMap:cabin?cabin===2:car.id==='porsche'||!!car.tesla,
@@ -44,7 +46,7 @@ export function tune(car,mods){
   launch:car.launch*(1+engine*.079),boost:car.boost*(1+nitro*.17),
   braking:car.braking*(1+brakes*.09+[0,.04,.073,.012][tyres]),
   slide:car.slide*[1,.9,.76,1.06][tyres],turn:car.turn*handling,rollRate:[1,1.32,.72,.51][spring],
-  eye:car.eye+[0,-.055,.079][ride],height:car.height+[0,-.055,.079][ride],
+  eye:car.eye+lift,height:car.height+lift,
   dirt:car.dirt*(tyres===3?.38:1)*(ride===2?.64:1),
   wetGrip:[1,.76,1.45,.69][tyres],capacity:1+.18*nitro}
 }
