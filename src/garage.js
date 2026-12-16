@@ -44,7 +44,7 @@ export function makeGarage(getCar,effective,env,access){
    ...(expanded?viewer.demo:null),
    opening:expanded&&!viewer.rearView?viewer.opening:0,rearView:seatView||expanded&&viewer.showTrim,
    rearOpening:expanded&&viewer.rearView?viewer.opening:undefined,studioNight:viewer.night,
-   hatch:expanded?viewer.hatch:0,cargoFloor:expanded?viewer.cargoFloor:0,
+   consoleClosed:expanded?viewer.consoleClosed:0,hatch:expanded?viewer.hatch:0,cargoFloor:expanded?viewer.cargoFloor:0,
    popup:expanded?viewer.popup:1,wipe:expanded?viewer.wipe:0,lift:expanded?viewer.lift:0,doorSide:expanded?viewer.doorSide:0,light:expanded?viewer.light:'low'})
   if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
   if(interior===true||viewer.inside){

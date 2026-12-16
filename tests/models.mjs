@@ -398,13 +398,42 @@ export function checkModels(){
    const uv=panels.geometry.attributes.uv
    check(uv.count===panels.geometry.attributes.position.count&&uv.array.every(Number.isFinite),'invalid seat mapping')
    const dark=shell.material.color.getHex()
+   const doors=[...hinges,...rearHinges]
+   for(const d of doors){
+    for(const name of ['door speaker','door insert']){
+     const item=d.getObjectByName(name)
+     const uv=item?.geometry.attributes.uv
+     check(item?.material.map&&uv.count===item.geometry.attributes.position.count&&uv.array.every(Number.isFinite),'missing '+name)
+    }
+   }
    for(const trim of [4,5,0]){
     vehicle.animate({...view,seated:false,opening:0,car:{...view.car,mods:{...view.car.mods,trim}}})
     const light=trim===4||(!trim&&id==='modely')
     check((hide.material.color.r>.4)===light&&(panels.material.color.r>.4)===light,'seat trim '+trim)
     check(shell.material.color.getHex()===dark,'changed seat backing')
+    check(doors.every(d=>(d.getObjectByName('door insert').material.color.r>.4)===light),'door colour '+trim)
    }
    const down=eye.clone().set(0,-1,0).transformDirection(frame.matrixWorld)
+   const centre=frame.getObjectByName('centre console')
+   check(centre?.getObjectByName('charging tray'),'missing charging tray')
+   const panelsAbove=['bin shutter','cup shutter'].map(name=>centre.getObjectByName(name))
+   const bins=[[-.05,-.284,.092],[.05,-.284,.092],[-.045,-.159,.129],[.045,-.159,.129]]
+   let previous
+   for(const consoleClosed of [0,.19,.42,.75,1,0]){
+    vehicle.animate({...view,seated:false,consoleClosed})
+    centre.updateWorldMatrix(true,true)
+    const [a,b]=panelsAbove.map(o=>o.position.z)
+    check(a>=-.36&&b<=-.094&&b>=a&&(consoleClosed||b-a>.262),'sliding panels overlapped')
+    if(previous&&consoleClosed)check(a>=previous[0]&&b<=previous[1],'sliding panels reversed')
+    previous=[a,b]
+    if(consoleClosed!==0&&consoleClosed!==1)continue
+    for(const [x,z,h] of bins){
+     g.cast.set(centre.localToWorld(eye.clone().set(x,.32,z)),down)
+     const hit=g.cast.intersectObject(centre,true)[0]
+     const actual=hit?.point&&centre.worldToLocal(hit.point).y
+     check(hit&&Math.abs(actual-(consoleClosed?.222:h))<.003,'centre console surface '+[consoleClosed,x,z,actual])
+    }
+   }
    for(let j=-16;j<=16;j++){
     g.cast.set(frame.localToWorld(eye.clone().set(.04*j,seat.y+.3,.695)),down)
     const hit=g.cast.intersectObject(seats,true)[0]
@@ -911,5 +940,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 8 trimmed doors, 24 sliding cover and cup well samples, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
 }
