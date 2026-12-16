@@ -184,7 +184,8 @@ export function cabinDetail(body,m,kit,id){
   // brace meet the carpeted shelf under the steep rear glass.
   const cage=std(0x555a60,.612,.33,ds)
   const platform=steps(27,.5,1.51,z=>{
-   const top=.818+.041*(z-.5),w=.68-.151*(z-.5)
+   const top=.818+.041*(z-.5)-.033*T.MathUtils.smoothstep(z,1.221,1.476)
+   const w=.68-.151*(z-.5)
    return [[-w,top+.002,z],[-.61*w,top-.011,z],[0,top-.014,z],[.61*w,top-.011,z],[w,top+.002,z]]
   })
   loft(main,shadow,platform)
@@ -201,7 +202,7 @@ export function cabinDetail(body,m,kit,id){
    box(main,satin,s*.461,.835,1.197,.104,.023,.161,-.072)
    box(main,m.metal,s*.464,.855,1.208,.069,.011,.091)
    for(const t of sides)cyl(main,m.chrome,s*(.461+.032*t),.865,1.226,.006,.006,.006,0,0,6)
-   rail(main,shadow,[p(.667,.726,.47),p(.654,.824,.721),p(.623,.845,1.02),p(.527,.861,1.481)],.017,19)
+   rail(main,shadow,[p(.667,.726,.47),p(.654,.824,.721),p(.623,.845,1.02),p(.527,.826,1.481)],.017,19)
   }
   strut(main,cage,[-.608,.817,.471],[.608,.817,.471],.021)
   for(const k of [-1,1]){

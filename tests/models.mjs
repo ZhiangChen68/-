@@ -51,6 +51,21 @@ export function checkModels(){
   window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit'+i}))
   const vehicle=g.vehicles.car,body=vehicle.body,id=g.p.car.id,frame=body.children[0]
   const check=(v,msg)=>{if(!v)throw Error(id+' '+msg)}
+  // Some cut surfaces are hidden by another panel until a door opens.
+  // Check the actual buffers, including pieces excluded by the stock paint.
+  const inspected=new Set()
+  body.traverse(o=>{
+   const geo=o.geometry
+   if(!geo||inspected.has(geo))return
+   inspected.add(geo)
+   for(const name of ['position','normal']){
+    const a=geo.attributes[name]
+    if(!a)continue
+    for(let j=0;j<a.array.length;j++){
+     if(!Number.isFinite(a.array[j]))check(false,'invalid '+name+' on '+(o.name||o.parent?.name||o.material?.name)+' '+j)
+    }
+   }
+  })
   const glass=frame.children.find(o=>o.material?.name==='glazing')
   check(glass?.material?.transparent&&glass.material.opacity<.91,'missing transparent cabin glass')
   check(frame.getObjectByName('passenger compartment')?.children.length>=3,'incomplete interior')
@@ -281,6 +296,34 @@ export function checkModels(){
    continue
   }
   const engine=id==='ferrari'
+  if(id==='porsche'){
+   const wing=frame.getObjectByName('stockWing')
+   const panels=frame.children.find(o=>o.geometry?.userData.seams)
+   const foil=wing?.children.find(o=>o.material===panels.material)
+   check(foil&&wing.visible,'missing painted airfoil')
+   foil.geometry.computeBoundingBox()
+   const {min,max}=foil.geometry.boundingBox
+   check(max.x-min.x>1.5&&max.x-min.x<1.6&&max.y>1.16&&max.y<1.19&&min.y>1,'rear wing profile')
+   for(const name of ['swan neck','wing saddle']){
+    const support=wing.children.find(o=>o.material.name===name)
+    check(support,'missing '+name)
+    support.geometry.computeBoundingBox()
+    const {min,max}=support.geometry.boundingBox
+    check(min.x<-.47&&max.x>.47&&min.y<.875&&max.y>1.11,'detached '+name)
+   }
+   const options=frame.children.filter(o=>o.userData.rearAccessory)
+   for(const slot of [1,2,0]){
+    vehicle.customize(slot?{...g.p.car.mods,wing:slot}:g.p.car.mods)
+    check(wing.visible===!slot&&options.length===2&&options.every((o,i)=>o.visible===(slot===i+1)),'wing swap '+slot)
+   }
+   body.updateWorldMatrix(true,true)
+   for(const x of [0,-.293,.293,-.417,.417])for(const z of [1.021,1.18,1.34]){
+    g.cast.set(frame.localToWorld(frame.position.clone().set(x,1.5,z)),frame.position.clone().set(0,-1,0).transformDirection(frame.matrixWorld))
+    const window=g.cast.intersectObject(glass,false)[0]
+    const paint=g.cast.intersectObject(panels,false)[0]
+    check(window&&(!paint||window.distance+.019<paint.distance),'blocked rear window '+[x,z,window?.distance,paint?.distance])
+   }
+  }
   if(engine)check(frame.getObjectByName('nose emblem')?.material.map,'missing enamel insert')
   if(engine||id==='porsche')check(frame.getObjectByName('steering wheel').getObjectByName('wheel badge')?.material.map,'steering badge')
   {
@@ -484,5 +527,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views, 16 moving hands, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views, 16 moving hands, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, GT3 wing and rear glass, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
 }

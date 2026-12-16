@@ -104,7 +104,7 @@
 
 - 参考[特斯拉 Model 3 选配页](https://www.tesla.cn/model3/design#overview)与[Model Y 选配页](https://www.tesla.cn/modely/design#overview)区分 Model 3 的 18 英寸七片式轮盖与 Model Y 的 19 英寸五片式轮盖。两车分别建了上挑式日行灯和贯穿灯带，启动后白天也会亮，转向时只有对应侧会切换为琥珀色。游戏中两车的近光与远光使用独立灯芯，Model Y 的大灯藏在灯带下方的黑色灯壳里。车顶、侧窗、镜壳、隐藏门把、前舱盖切线和前后轮拱按侧面和斜前视图校准。前盖的曲面从车头一直延伸到挡风玻璃，Model 3 前标的两片金属件贴着盖板弧度起伏。开盖能看到配合锁扣的斜面锁座。前后牌照支架贴合保险杠，下包围一直绕到轮拱。两车后盖的立体字标与方向盘共用字形，Model 3 采用 C 形双层尾灯，Model Y 用贯穿灯带和下缘反光面。Model Y 轮盖的五道折脊和凹槽会随车轮一起转动。前舱参考了 [Model 3](https://www.tesla.cn/ownersmanual/model3/zh_cn/GUID-356E0168-47E5-400F-AD83-4F1B86C7D991.html) 和 [Model Y](https://www.tesla.cn/ownersmanual/modely/zh_cn/GUID-356E0168-47E5-400F-AD83-4F1B86C7D991.html) 的车主手册插图。
 - 两款特斯拉都可以开四扇车门，上下车时只开一侧前门。无框玻璃会在开门前下降，合门后复位。B 柱、后侧小窗、后轮拱内衬和安全带留在车身上。第二排座椅、出风口和后屏布局参考了[五座 Model Y 的第二排](https://www.tesla.cn/ownersmanual/modely/zh_cn/GUID-64C3BD83-0089-41A2-B9DD-9CDC0212D6AE.html)、[Model 3 后触摸屏](https://www.tesla.cn/ownersmanual/model3/zh_cn/GUID-518C51C1-E9AC-4A68-AE12-07F4FF8C881E.html)和 [Model Y 后触摸屏](https://www.tesla.cn/ownersmanual/modely/zh_cn/GUID-518C51C1-E9AC-4A68-AE12-07F4FF8C881E.html)。
-- [911 GT3 的车身](https://www.porsche.com/usa/models/911/911-gt3-models/911-gt3/)参考了[保时捷发布图集](https://newsroom.porsche.com/en_US/2024/products/porsche-the-2025-911-gt3-double-premiere-37598.html)。前盖有两道出风口，前保险杠采用内凹进气道，轮圈为五组分叉辐条，车尾配有天鹅颈尾翼、中置双排气和贯穿灯带。灯罩、字标和刹车光晕都沿同一段弧线弯曲，尾灯下方的反光片连接带肋条的竖向导流口。[四点式灯组](https://pnr-prd2-pub2.newsroom.porsche.com/dam/jcr%3Adc96f022-9549-4f03-a0f2-4e92f84d3bd6/2025%20Porsche_911_GT3%20U.S.%20press%20kit%201.pdf#page=10)兼作前转向灯。前舱比两款特斯拉更窄，座椅后设置了参考 [Clubsport 选装包](https://newsroom.porsche.com/en/press-kits/911-GT3/Cockpit-and-interior.html) 的防滚架。
+- [911 GT3 的车身](https://www.porsche.com/usa/models/911/911-gt3-models/911-gt3/)参考了[保时捷发布图集](https://newsroom.porsche.com/en_US/2024/products/porsche-the-2025-911-gt3-double-premiere-37598.html)。前盖有两道出风口，前保险杠采用内凹进气道，轮圈为五组分叉辐条，车尾配有天鹅颈尾翼、中置双排气和贯穿灯带。原厂尾翼随车身换色，两端的侧板向外倾斜。放大后能看到从进气格栅伸出的支架、翼面上的鞍座和紧固件。灯罩、字标和刹车光晕都沿同一段弧线弯曲，尾灯下方的反光片连接带肋条的竖向导流口。[四点式灯组](https://pnr-prd2-pub2.newsroom.porsche.com/dam/jcr%3Adc96f022-9549-4f03-a0f2-4e92f84d3bd6/2025%20Porsche_911_GT3%20U.S.%20press%20kit%201.pdf#page=10)兼作前转向灯。前舱比两款特斯拉更窄，座椅后设置了参考 [Clubsport 选装包](https://newsroom.porsche.com/en/press-kits/911-GT3/Cockpit-and-interior.html) 的防滚架。
 - 对照 [Auto Express 的 F8 图集](https://www.autoexpress.co.uk/ferrari/f8-tributo/107801/new-ferrari-f8-tributo-2019-review-pictures)与 [Car and Driver 的实拍](https://www.caranddriver.com/photos/g32703148/2020-ferrari-f8-tributo-us-drive-gallery/)，重做了车头 S 形风道、侧进气口、机舱盖百叶、五角星形轮圈和四个独立环形尾灯。灯杯内嵌在鸭尾下方，高位刹车灯贴合尾缘，后翼子板通过一段弧面连接扩散器。透过[带百叶的透明后盖](https://www.ferrari.com/content/dam/ferrari-fcom/old/pdf/cs_reveal_ferrari_f8_tributo_gbr.pdf#page=2)能看到红色进气歧管、波纹管、卡箍和油盖。两款跑车都能看到随车轮转动的轮心和保持在转向节上的制动卡钳。
 - 5–8 号车都配有独立的左右日行灯。911 GT3 的每个椭圆灯罩里有四道导光条和四颗透镜，F8 每侧三颗透镜，后方接导流槽。照明和转向使用不同的灯片，踩刹车会点亮贯穿式灯带或四个环形尾灯。灯具和保险杠按车身曲面布置，游戏光束和亮度为视觉模拟。
 - GT-07、DR-86、RX-4 和 E-9 为原创车型。GT-07 的侧进气口、前唇、尾灯和扩散器按跑车比例制作。DR-86 和 RX-4 带车窗框，RX-4 的四个轮胎和后置备胎共用立体越野胎纹。
@@ -134,7 +134,7 @@
 
 按 **9** 坐进当前这辆 3D 汽车，按 **W** 起步。试试先按 **6** 选 Model Y，左手边是外后视镜，右边的中控会显示实时车速、挡位与小地图。再按 **7** 或 **8**，可以看到 GT3 和 F8 不同的驾驶位置、仪表和换挡拨片。
 
-- 按住鼠标左键拖动可以转头，滚轮缩放，双击回正。停车后可转头检查副驾驶、后排和开门动作。行驶中松开鼠标，视线会逐渐回正。
+- 按住鼠标左键拖动可以转头，滚轮缩放，双击回正。停车后可转头检查副驾驶、后排和开门动作。向副驾驶方向继续转头，驾驶员会侧身越过头枕看向后窗。行驶中松开鼠标，视线会逐渐回正。
 - 驾驶位随实际车身起伏。双手握住改装工坊选中的方向盘。前三款原创燃油车使用双指针仪表，E-9、Model 3、Model Y 和 GT3 的中控可以显示地图。GT3 的指针钟跟随游戏时间，F8 的副驾显示屏也会更新时速与转速。
 - 再按 **9** 或点击右下角的「仪表视角」切回下列四种仪表布局。按 **C** 可直接回到跟车视角。行驶中按 **F2** 可以暂时离开座位拍摄车外，Esc 后回到原视角。
 

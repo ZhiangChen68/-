@@ -1,3 +1,4 @@
+import {gt3Wing} from './gt3-wing.js'
 import {coupeMirrors} from './door-mirror.js'
 import {frontStorage} from './frunk.js'
 import * as T from 'three'
@@ -93,6 +94,13 @@ export function porsche(body,m,kit){
   stations.push(-2.216,-.904)
   const rows=stations.sort((a,b)=>a-b).map(bodyRow)
   sinkCabin(rows,-.867,.822,.695)
+  // Keep the painted engine deck underneath the shelf without lowering
+  // the rear wing shoulders. A deep cabin cut would expose the liner.
+  for(const row of rows)for(const p of row.slice(0,6)){
+   const z=p[2]
+   const cover=T.MathUtils.smoothstep(z,.729,.991)*(1-T.MathUtils.smoothstep(z,1.386,1.528))
+   p[1]-=.067*cover*(1-T.MathUtils.smoothstep(Math.abs(p[0]),.52,.652))
+  }
   const skin=gt3Hood({frame,m,s,rows,kit,bow,storage,top})
   for(const row of [rows.at(-1)]){
    loft(frame,paint,row.slice(0,12).map(([x,y,z])=>[[x,y,z],[x*.913,.722,z-.05],[x*.911,.135,z-.031]]),s*(row[0][2])<0)
@@ -148,19 +156,54 @@ export function porsche(body,m,kit){
   loft(frame,windowGlass,steps(8,-1.034,-.887,canopy),s<0)
   const panes=steps(52,-.887,.478,canopy)
   loft(frame,windowGlass,panes.map(a=>a.slice(0,7)),s<0)
-  loft(frame,windowGlass,steps(38,.478,1.595,canopy),s<0)
+  // Trim the rear screen at the actual parcel shelf. The quarter window
+  // ends at the pillar, not behind the grille or through the engine lid.
+  const glassEnd=1.487
+  const backPane=z=>canopy(z).slice(0,4)
+  loft(frame,windowGlass,steps(41,.478,glassEnd,backPane),s<0)
+  const quarter=z=>{
+   const pane=canopy(z),slide=sat((z-.559)/.687)**1.5
+   return pane.slice(6).map((point,i)=>{
+    if(i===4)return point
+    return point.map((value,k)=>blend(value,pane[9][k],slide))
+   })
+  }
+  loft(frame,windowGlass,steps(32,.478,1.242,quarter),s<0)
+  const seal=backPane(glassEnd)
+  const inner=steps(13,1.427,glassEnd,z=>backPane(z).map(([x,y,t])=>[x,y-.003,t]))
+  loft(frame,m.rubber,inner,s>0)
+  loft(frame,m.rubber,seal.map(([x,y,z])=>[[x,y,z],[x,.834,z-.01],[x,.752,z-.061]]),s<0)
+  rail(trim,seal,.0082,24)
+  const lowerFrame=seal.map(([x,y,z])=>[[x,y-.003,z],[x,y-.004,z+.008],
+   [x,y-.012,z+.024],top(abs(x),1.529,.007),top(abs(x),1.552)])
+  loft(frame,paint,lowerFrame,s>0)
+  loft(frame,trim,steps(34,.627,glassEnd,z=>{
+   const row=canopy(z)
+   const [x,h,d]=row[3]
+   return [[x,h-.002,d],[x+.015*s,h-.041,d-.001],
+    [x+.021*s,.88,d-.013],[x-.008*s,.855,d-.023],[x-.012*s,.793,d-.024]]
+  }),s>0)
   const sideGlass=frame.children.length
   loft(frame,windowGlass,panes.map(a=>a.slice(6)),s<0)
   rail(trim,panes.map(a=>a[9]),.016,43)
   kit.collectDoor(frame,sideGlass,s,'side glass')
   loft(frame,paint,steps(25,-.214,.613,z=>canopy(z).slice(0,6).map(([x,y,t])=>[x,y+.01,t])),s<0)
-  const jamb=steps(61,-1.032,1.56,z=>{
+  const jamb=steps(61,-1.032,glassEnd,z=>{
    const path=canopy(z),u=sat((z-.559)/.687)**1.5
-   return [...path.slice(3,7).map(([x,y,t])=>[x+.009*s,y+.009,t]),
+   const raise=.009*(1-T.MathUtils.smoothstep(z,.744,glassEnd))
+   return [...path.slice(3,7).map(([x,y,t])=>[x+raise*s,y+raise,t]),
     [blend(path[6][0],path[9][0],u)+.012*s,blend(path[6][1],path[9][1],u),blend(path[6][2],path[9][2],u)],
     [blend(path[6][0],path[9][0]+.053*s,u)+.008*s,blend(path[6][1],path[9][1]-.038,u),blend(path[6][2],path[9][2],u)]]
   })
-  loft(frame,paint,jamb,s<0)
+  const rim=jamb.at(-1)
+  const edge=lowerFrame.at(-1),depth=edge.at(-1)[2]-rim[0][2]
+  const joins=edge.slice(1).map(([x,y,z])=>rim.map(([a,b,c],j)=>{
+   if(!j)return [x,y,z]
+   const f=sat((z-rim[0][2])/depth)
+   const dest=top(abs(a),1.554,-.012)
+   return [a,blend(b,dest[1],f),blend(c,dest[2],f)]
+  }))
+  loft(frame,paint,[...jamb,...joins],s<0)
   const fabric=steps(48,-.987,.626,z=>{
    const r=canopy(z)
    return [r[3],...r.slice(3,7).map(([x,y,t],i)=>[x-s*(.008+.003*i),y-.013-.008*Math.sin(i*.864),t]),r[6]]
@@ -169,11 +212,11 @@ export function porsche(body,m,kit){
   rail(trim,fabric.map(r=>r[1]),.005,46)
   loft(frame,m.rubber,steps(29,-.216,.616,z=>canopy(z).slice(0,5).map(([x,y,d])=>[x,y-.014,d])),s>0)
   rail(trim,jamb.map(a=>a[0]),.007,58)
-  rail(trim,jamb.slice(3,54).map(a=>a[4]),.014,56)
-  rail(trim,steps(27,.478,1.224,z=>canopy(z)[9]),.016,27)
+  rail(trim,jamb.slice(3,56).map(a=>a[4]),.014,56)
+  rail(trim,steps(27,.478,1.242,z=>canopy(z)[9]),.016,27)
   rail(trim,canopy(.478).slice(6,10),.026,12)
   rail(trim,canopy(-.887).slice(0,7),.011)
-  rail(vent,canopy(.583).slice(0,6),.009)
+  rail(vent,canopy(.607).slice(0,4).map(([x,y,z])=>[x,y-.003,z]),.006)
   for(let j=0;j<9;j++)rail(metal,canopy(.725+.067*j).slice(0,4),.0018)
   // Subtle die line rising over the rear quarter and the slanted door seam.
   const cut=steps(35,.188,.77,t=>{
@@ -225,25 +268,6 @@ export function porsche(body,m,kit){
   }
   rail(stop,steps(11,1.582,1.926,z=>deck(.013,z,.026)),.0085)
   rear({s,pt,top,bow,rail,segments,skin,rows,axle:axles[1],arch})
-  const startWing=frame.children.length
-  // Swan neck: mount climbs ahead of the wing, hooking back onto its upper skin.
-  const mount=[[1.895,.859],[1.998,.857],[1.978,1.107],[1.99,1.146],[2.048,1.17],[2.113,1.176],
-   [2.092,1.202],[1.976,1.204],[1.946,1.191],[1.924,1.166],[1.903,1.094]]
-  const shape=new T.Shape(mount.map(([z,y])=>new T.Vector2(-z,y)))
-  const post=new T.ExtrudeGeometry(shape,{depth:.028,bevelEnabled:true,bevelSize:.004,bevelThickness:.004,bevelSegments:2})
-  kit.mesh(frame,post,trim,s*.361-.014,0,0,0,PI/2)
-  box(frame,vent,.361*s,.908,1.937,.079,.032,.216,.058)
-  const wing=steps(22,0,.932,x=>{
-   const y=1.179+.028*x*x
-   return [[s*x,y,2.004],[s*x,y+.012,2.06],[s*x,y+.005,2.156],[s*x,y+.026,2.289],[s*x,y+.018,2.293],
-    [s*x,y-.018,2.18],[s*x,y-.026,2.087],[s*x,y-.014,2.02],[s*x,y,2.004]]
-  })
-  loft(frame,trim,wing,s<0)
-  rail(paint,wing.map(q=>q[3]),.008)
-  const plate=[[1.977,1.21],[1.999,1.26],[2.147,1.251],[2.313,1.268],[2.294,1.154],[2.201,1.142],[2.048,1.157]]
-  for(const side of sides)facet(frame,paint,plate.map(([z,y])=>[s*.932+side*.009,y,z]))
-  loft(frame,paint,[...plate,plate[0]].map(([z,y])=>sides.map(t=>[s*.932+t*.009,y,z])),s>0)
-  kit.collectWing(frame,startWing)
  }
  box(frame,vent,0,.143,0,1.26,.056,3.98)
  // Tail script and recessed number plates.
@@ -271,6 +295,7 @@ export function porsche(body,m,kit){
  bake(frame)
  rollArches(frame,axles,arch,.38,.044)
  shapeSport(frame,'porsche')
+ gt3Wing(frame,m,kit)
  coupeMirrors(frame,m,kit,false)
  mountLid()
  cabinDetail(body,m,kit,'porsche')

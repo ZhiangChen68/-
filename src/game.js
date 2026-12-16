@@ -759,10 +759,14 @@ function init(){
   if(onboard){
    // Stay in the suspension's coordinate frame even on a banked bridge.
    const frame=veh.body.children[0],{x,y,z,scale,eye}=veh.seat
-   const headTurn=Math.sin(look)
-   cam.position.set(x-.032*headTurn,y+.717*scale+eye+shakeY*.12,z+.022*scale-.064*headTurn**2)
+   // Look past the appropriate shoulder. The driver's window limits travel
+   // on the left, while the centre console allows more room on the right.
+   const headTurn=Math.sin(look),turn=T.MathUtils.smoothstep(Math.abs(look),1.11,2.641)
+   const lean=look<0?.238:-.18
+   cam.position.set(x-.032*headTurn+turn*lean,y+.717*scale+eye+.024*turn+shakeY*.12,
+    z+.022*scale-.064*headTurn**2-.026*turn)
    frame.localToWorld(cam.position)
-   cam.rotation.set(veh.seat.pitch+elev,look,0,'YXZ')
+   cam.rotation.set(veh.seat.pitch*(1-.881*turn)+elev,look,0,'YXZ')
    cam.quaternion.premultiply(frame.getWorldQuaternion(seatRotation))
   }else if(first){
    cam.position.set(p.x,p.y+(air?1.85:p.car.eye)+shakeY,p.z)

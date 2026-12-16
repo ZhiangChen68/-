@@ -493,10 +493,6 @@ export function shapeSport(frame,id){
   return [side-Math.sign(side)*inset,h+tuck,depth-Math.sign(z)*longitudinal]
  }
  for(const obj of frame.children.flatMap(o=>o.userData.swing||o.userData.section||o.userData.indicator||o.name==='reverse lamps'?o.children:[o])){
-  if(obj.name==='stockWing'){
-   obj.scale.set(gt?.956:1,gt?.979:1,gt?.974:1)
-   continue
-  }
   if(!obj.isMesh)continue
   if(obj.position.lengthSq()>.00001){
    obj.position.set(...position(...obj.position.toArray()))
