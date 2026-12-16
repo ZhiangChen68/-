@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {interchangeableRims} from './rim-options.js'
 import {scuffs} from './scuffs.js'
 import {rideHeight} from './ride.js'
 import {lightColors} from './mods.js'
@@ -39,41 +40,6 @@ function wrapPaint(material,u,marks,vinyl=false){
  }
 }
 
-function wheels(body,kit,m,id){
- const {bake,cyl,hoop,facet,std}=kit
- body.updateWorldMatrix(true,true)
- const mounts=body.children.filter(o=>o.isGroup&&o.position.y>.2&&Math.abs(o.position.x)>.45)
- const schemes=[null,std('#e8f3ff',.76,.218,{side:T.DoubleSide}),std('#e6a047',.74,.26,{side:T.DoubleSide}),std('#f5f7fc',.38,.24,{side:T.DoubleSide})]
- const fits=[]
- for(const joint of mounts){
-  const wheel=joint.children[0],side=Math.sign(joint.position.x)
-  const bounds=new T.Box3().setFromObject(wheel)
-  const offset=((side<0?bounds.min.x:bounds.max.x)-joint.position.x)/joint.scale.x
-  const r=joint.position.y/joint.scale.y*(id==='trail'?.615:.775)
-  fits.push({wheel,side,offset,r,styles:[]})
- }
- function build({wheel,side:s,offset:x,r},i){
-  const g=new T.Group(),alloy=schemes[i],half=Math.PI/2,n=[0,5,12,9][i]
-  const point=(t,v,d)=>[x+s*d,r*v*Math.sin(t),r*v*Math.cos(t)]
-  cyl(g,m.vent,x+s*.005,0,0,r,r,.011,0,half,48)
-  hoop(g,alloy,x+s*.013,0,0,r*.954,.013,0,half)
-  hoop(g,m.metal,x+s*.012,0,0,r*.71,.008,0,half)
-  for(let k=0;k<n;k++){
-   const a=k*2*Math.PI/n,tilt=[0,.17,.12,.45][i],width=[0,.122,.046,.238][i]
-   facet(g,alloy,[point(a-width,.15,.022),point(a+width,.16,.03),point(a+width+tilt,.95,.013),point(a-width+tilt,.95,.012)])
-   if(i===2)facet(g,alloy,[point(a,.44,.025),point(a+.09,.44,.02),point(a-.10,.95,.015),point(a-.177,.95,.012)])
-  }
-  cyl(g,alloy,x+s*.021,0,0,.059,.059,.018,0,half)
-  cyl(g,m.trim,x+s*.034,0,0,.036,.036,.016,0,half)
-  bake(g);wheel.add(g);return g
- }
- return i=>{
-  for(const fit of fits){
-   if(i&&!fit.styles[i])fit.styles[i]=build(fit,i)
-   fit.styles.forEach((g,j)=>g.visible=i===j)
-  }
- }
-}
 function wing(frame,m,id,kit){
  const {box,strut,facet,bake}=kit
  const [height,depth]={
@@ -136,7 +102,7 @@ function glow(body,kit){
 }
 
 export function makeCosmetics(body,id,m,kit){
- const frame=body.children[0],mat=m.paint,stock=mat.clone(),changeRims=wheels(body,kit,m,id),changeWing=wing(frame,m,id,kit),changeTag=plate(frame,id),changeGlow=glow(body,kit)
+ const frame=body.children[0],mat=m.paint,stock=mat.clone(),changeRims=interchangeableRims(body,kit,id),changeWing=wing(frame,m,id,kit),changeTag=plate(frame,id),changeGlow=glow(body,kit)
  const uniforms={wrapMode:{value:0},replaceVinyl:{value:0},baseCoat:{value:mat.color}}
  const marks=scuffs(kit)
  wrapPaint(mat,uniforms,marks)

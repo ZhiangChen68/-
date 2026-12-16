@@ -105,7 +105,8 @@ export function drift(body,m,kit){
   loft(frame,trim,steps(62,-.884,1.565,z=>{
    const [,w,,belt]=sample(cabin,z)
    const h=belt-.063*(1-T.MathUtils.smoothstep(z,-.884,-.77))
-   return [p(.728,.158,z),p(.756,h-.083,z),p(w-.061,h-.028,z),p(w-.01,h-.007,z)]
+   const inset=T.MathUtils.smoothstep(z,.839,.986)
+   return [p(.728-.149*inset,.158,z),p(.756-.176*inset,h-.083,z),p(w-.061,h-.028,z),p(w-.01,h-.007,z)]
   }),s<0)
   stripe(s,nose,-.81,yDeck);stripe(s,1.606,tail,yDeck)
   // Bolted-on arch extensions and black inner wheel wells.

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {brakeSet} from './brake-set.js'
 import {horse,gt3Letters,teslaBadge} from './insignia.js'
 const pi=Math.PI,tau=pi*2
 const sides=[-1,1]
@@ -207,7 +208,7 @@ export function roadWheels(body,m,kit,axles,style){
    gt3Letters(c,'#e2e3e5')
   }
  })}):null
- const brand=!cap?kit.led('#ffffff',{alphaTest:.21,map:kit.texture(384,96,c=>{
+ const brand=!cap?kit.led('#ffffff',{alphaTest:.21,transparent:true,depthWrite:false,map:kit.texture(384,96,c=>{
   c.font=f8?'bold 80px Georgia':'bold italic 68px Arial';c.fillStyle=forged?'#201b19':'#f8f9f9'
   c.textAlign='center';c.textBaseline='middle'
   c.fillText(f8?'Ferrari':forged?'PORSCHE':'PUJIANG',192,53,374)
@@ -216,20 +217,22 @@ export function roadWheels(body,m,kit,axles,style){
  const dark=std(cap?0x181a20:0x292c31,.46,.27,ds),machined=std(cap?0x74777f:0xd2d4d6,.72,.213,ds)
  const aero=cap?std(crossover?0x303035:0x525256,.316,.326,ds):null
  if(aero)aero.name='aero cover'
- const rotor=std(cap?0x2d3034:forged?0x444647:0x6e7074,.61,cap?.477:.366,ds),black=std(0x18191c,.07,.82,ds)
+ const black=std(0x18191c,.07,.82,ds)
+ const barrelWall=std(0x35363b,.65,.692,{...ds,envMapIntensity:.14})
  const tread=new T.MeshStandardMaterial({...ds,roughness:.834,map:treadTexture(kit.texture)})
  const caliper=std(cap?0x56595f:['gt3','f8'].includes(style)?0xffbc00:['drift','gt'].includes(style)?0xd31318:0x55575d,.29,.31,ds)
  const gold=std(0xffd12a,.14,.34,ds)
+ const brakes=brakeSet(kit,style,{dark,black,caliper,brand})
  const cache=new Map()
  for(const [z,track,radius,width,rimSize,mark] of axles)for(const s of sides){
   const joint=new T.Group();body.add(joint)
   joint.position.set(s*track,radius,z)
   const key=[s,radius,width,rimSize,mark].join('/'),h=width/2,r=radius,edge=rimSize*.0127+.009
-  const face=h+.011
   let hub=cache.get(key)
   if(hub)hub=hub.clone()
   else{
-   hub=new T.Group();cache.set(key,hub)
+   hub=new T.Group()
+   hub.userData.rim={h,edge,mark}
    const disk=(mat,x,rad,d,n=52)=>cyl(hub,mat,s*x,0,0,rad,rad,d,0,pi/2,n)
    const ring=(mat,x,rad,d)=>hoop(hub,mat,s*x,0,0,rad,d,0,pi/2,58)
    const polar=(x,y,t)=>[s*x,y*Math.cos(t),s*y*Math.sin(t)]
@@ -245,7 +248,9 @@ export function roadWheels(body,m,kit,axles,style){
    const p=wall.geometry.attributes.position,uv=[]
    for(let i=0;i<p.count;i++)uv.push(.5-s*p.getZ(i)/(2*r),.5+p.getY(i)/(2*r))
    wall.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-   disk(m.vent,.008,edge-.002,.044)
+   skin.name='tyre tread';wall.name='tyre wall'
+   loft(hub,barrelWall,steps(76,0,tau,t=>[[-h+.004,edge+.003],[-h+.005,edge-.013],[-h+.018,edge-.02],
+    [h-.062,edge-.023],[h-.023,edge-.023],[h-.018,edge-.008]].map(([x,y])=>polar(x,y,t))))
    ring(dark,h-.012,edge,.012)
    ring(crossover?dark:alloy,h+(crossover?.0003:.002),edge-.002,crossover?.004:.006)
    if(style==='f8'){
@@ -272,20 +277,6 @@ export function roadWheels(body,m,kit,axles,style){
     ring(dark,h+.0003,edge-.005,.0044)
     ring(alloy,h+.001,edge-.0008,.0026)
    }else ring(dark,h+(crossover?-.012:.003),edge-(crossover?.011:.015),.009)
-   disk(rotor,h-.061,edge*.76,.024)
-   for(const scale of forged?[.453,.49,.741]:[.55,.602,.73,.748])ring(forged||cap?dark:m.metal,h-.048,edge*scale,.00135)
-   if(forged){
-    disk(black,h-.052,edge*.411,.023)
-    ring(dark,h-.038,edge*.39,.007)
-    for(let j=0;j<12;j++)cyl(hub,m.metal,...polar(h-.037,edge*.385,j*tau/12),.0055,.0055,.008,0,pi/2,6)
-   }
-   if(!['3','y','electric'].includes(style)){
-    for(let j=0;j<32;j++)for(const k of [.52,.63,.705]){
-     const t=j*tau/32+k*.55
-     const p=polar(h-.046,k*edge,t)
-     cyl(hub,m.vent,...p,.004,.004,.001,0,pi/2,5)
-    }
-   }
    const count=style==='3'?7:style==='drift'?8:['gt','electric'].includes(style)?6:5
    function rib(mat,t,pts){
     const row=pts.map(([len,a,b,x,d])=>[polar(x,len*edge,t+a),polar(x+d,len*edge,t+b)])
@@ -294,10 +285,21 @@ export function roadWheels(body,m,kit,axles,style){
    for(let j=0;j<count;j++){
     const a=j*tau/count+(f8?.46:0)
     if(style==='electric'){
-     const blade=[[.17,-.48,.37,h,.008],[.42,-.28,.52,h+.009,.007],[.81,.02,.69,h+.012,.004],[.969,.134,.594,h+.011,.003]]
-     rib(m.paint,a,blade)
-     rib(m.metal,a,blade.map(([len,t,,x])=>[len,t-.045,t+.025,x,.003]))
-     rib(machined,a,blade.map(([len,,t,x,d])=>[len,t,t+.067,x+d,-.007]))
+     // A pressure-formed aero blade: a raised leading edge, shallow
+     // valley and rolled return into the dark carrier below.
+     const blade=[[.175,-.529,.459,.003],[.263,-.449,.447,.004],[.37,-.331,.498,.006],
+      [.513,-.195,.585,.009],[.693,-.046,.665,.011],[.813,.014,.688,.012],
+      [.889,.083,.687,.013],[.94,.117,.651,.012],[.971,.16,.593,.008]]
+     const rows=blade.map(([r,lo,hi,x])=>{
+      const pt=(t,d)=>polar(h+x+d,r*edge,a+lo+t*(hi-lo))
+      return [pt(.04,-.026),pt(-.045,-.008),pt(-.03,.002),pt(0,.004),pt(.043,.005),
+       pt(.17,.003),pt(.424,-.001),pt(.771,.002),pt(.929,.005),pt(.982,.004),
+       pt(1,.002),pt(1.024,-.003),pt(1.035,-.011),pt(.968,-.025)]
+     })
+     const strip=(mat,i,j)=>loft(hub,mat,rows.map(row=>row.slice(i,j+1)))
+     strip(m.paint,3,10);strip(machined,1,3);strip(alloy,10,12)
+     loft(hub,dark,rows.map(row=>[row[12],row[13],row[0],row[1]]))
+     facet(hub,alloy,rows.at(-1));facet(hub,dark,rows[0])
     }else if(drift){
      // Cast spokes roll down at the edges and dish back into the rim.
      const arm=[[.195,.329,-.007],[.247,.333,.002],[.294,.299,.006],[.329,.246,.009],
@@ -353,11 +355,18 @@ export function roadWheels(body,m,kit,axles,style){
      sedanCover({hub,h,s,edge,polar,loft,rib,aero,dark,alloy,black,steps},a+.096)
     }else{
      for(const g of sides){
-      const flare=.126
-      const row=[[.20,-.125,.137,h-.014,.003],[.45,.021,.155,h-.003,.007],[.754,flare*.79,flare+.044,h+.008,.002],[.97,flare,flare+.081,h+.008,.004]]
-      rib(alloy,a,row.map(([v,lo,hi,x,d])=>[v,g*lo,g*hi,x,d]))
-      rib(dark,a,row.map(([v,lo,hi,x,d])=>[v,g*hi,g*(hi+.039),x+d,-.033]))
-      rib(machined,a,row.map(([v,lo,hi,x])=>[v,g*lo,g*(lo+.017),x,.001]))
+      const row=[[.165,0,.471,-.003],[.244,0,.307,-.001],[.34,0,.218,.001],
+       [.39,.022,.2,.003],[.493,.062,.184,.005],[.708,.108,.17,.009],
+       [.885,.13,.204,.011],[.941,.119,.229,.008],[.982,.102,.249,.003]]
+      const arm=row.map(([r,lo,hi,d])=>{
+       const at=(t,x)=>polar(h+d+x,edge*r,a+g*(lo+t*(hi-lo)))
+       return [at(0,-.023),at(0,-.004),at(.087,.001),at(.223,.002),at(.46,.0005),
+        at(.814,.003),at(.951,.001),at(1,-.003),at(1,-.024)]
+      })
+      loft(hub,alloy,arm.map(r=>r.slice(2,8)))
+      loft(hub,machined,arm.map(r=>r.slice(1,3)))
+      loft(hub,dark,arm.map(r=>[r[7],r[8],r[0],r[1]]))
+      facet(hub,alloy,arm.at(-1))
      }
     }
    }
@@ -405,30 +414,10 @@ export function roadWheels(body,m,kit,axles,style){
     kit.mesh(hub,new T.PlaneGeometry(width,width),insignia,s*(h+(f8?.0211:.0276)),0,0,0,s*pi/2).name='wheel centre'
    }
    bake(hub)
+   if(cap||style==='electric')cache.set(key,hub.clone())
   }
   joint.add(hub)
-  if(!cap){
-   const brake=new T.Group()
-   // Fixed calipers follow the steering knuckle, independently of wheel spin.
-   // Each end cap rolls off into a curved backing plate behind the spokes.
-   const outer=z<0?1:-1
-   const casting=steps(21,-1,1,t=>{
-    const y=t*edge*.367
-    const width=.018+.061*Math.pow(1-t*t,.28)
-    const axle=outer*(edge*.63-y*y/(1.14*edge))
-    const pt=(x,d)=>[s*(h+x),y,axle+d*width*outer]
-    return [pt(-.051,-.5),pt(-.028,-.47),pt(-.02,-.36),pt(-.018,0),pt(-.021,.38),pt(-.036,.47),pt(-.079,.5)]
-   })
-   loft(brake,caliper,casting);facet(brake,caliper,casting[0]);facet(brake,caliper,casting.at(-1))
-   for(const t of [-1,1]){
-    const y=t*edge*.258,z0=outer*(edge*.63-y*y/(1.14*edge))
-    cyl(brake,dark,s*(h-.019),y,z0,.007,.007,.006,0,pi/2,8)
-    cyl(brake,alloy,s*(h-.015),y,z0,.0034,.0034,.003,0,pi/2,6)
-   }
-   const script=kit.mesh(brake,new T.PlaneGeometry(.088,.023),brand,s*(h-.015),0,outer*edge*.632,0,s*pi/2,-s*outer*pi/2)
-   script.name='caliper lettering'
-   bake(brake);joint.add(brake)
-  }else box(joint,caliper,s*(h-.033),.023,edge*.595,.024,edge*.675,.067,.14)
+  brakes(joint,hub,s,z,h,edge)
   parts.push({joint,hub,radius,front:z<0})
  }
  return (dt,speed,steer)=>{

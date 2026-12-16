@@ -16,10 +16,16 @@ export function secondRow(main,m,kit,id,finish){
  for(const s of sides){
   const pt=(x,y,z)=>[s*x,y,z]
   const lip=(y,dx,dz)=>pt(.754+dx,y,door.rearAt(y)+dz)
-  const quarter=steps(47,floor-.022,suv?1.196:1.051,y=>[
-   lip(y,.047,-.005),lip(y,-.004,-.014),lip(y,-.069,.016),lip(y,-.085,.1),
-   pt(.669,y,1.454),pt(.789,y,1.454),lip(y,.047,-.005)
-  ])
+  // Tuck the inner C-pillar trim inboard as it passes the front of
+  // the rear tyre. The door seal follows the same exterior cut line.
+  const quarter=steps(64,floor-.022,suv?1.196:1.051,y=>{
+   const z=door.rearAt(y)
+   const low=1-T.MathUtils.smoothstep(y,suv?.806:.738,suv?.891:.832)
+   const inside=x=>mix(x,.549,low)
+   return [lip(y,.047,-.005),lip(y,-.004,-.014),lip(y,-.069,.016),
+    pt(inside(.669),y,z+.071),pt(inside(.669),y,1.454),pt(inside(.789),y,1.454),
+    pt(inside(.791),y,z+.065),lip(y,.047,-.005)]
+  })
   inset(main,shadow,quarter)
   rail(main,satin,quarter.map(a=>a[2]),.009,44)
   // Parcel shelf, outer bolsters and a short carpeted side wall.

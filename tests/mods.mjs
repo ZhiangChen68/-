@@ -3,6 +3,31 @@ import {cars,sprint} from '../src/cars.js'
 import {modValues,modBook,tune,changeCost} from '../src/mods.js'
 import {move,spawn,fitCar,solids} from '../src/physics.js'
 
+import {wheelStudy} from '../src/wheel-view.js'
+
+{
+ const hub=()=>({userData:{rim:{}},rotation:{x:.7},children:['tyre','brake disc','factory','custom'].map(name=>({name,visible:name!=='factory'}))})
+ const joint=(x,z)=>({position:{x,z},children:[hub()]})
+ const body={children:[joint(1,-1),joint(-1,-1),joint(-1,1),joint(1,1)]}
+ const wheels=body.children.map(j=>j.children[0]),initial=JSON.stringify(body)
+ const view=wheelStudy()
+ view.action('rotor');view.action('roll')
+ assert.equal(view.tick(.06),true)
+ const inspect=index=>wheels.forEach((h,i)=>{
+  assert.equal(h.rotation.x<.7,i===index)
+  assert.deepEqual(h.children.map(c=>c.visible),i===index?[false,true,false,false]:[true,true,false,true])
+ })
+ view.render(body,()=>inspect(1))
+ assert.equal(JSON.stringify(body),initial)
+ view.action('axle')
+ assert.throws(()=>view.render(body,()=>{inspect(2);throw new Error('Interrupted draw')}),/Interrupted draw/)
+ assert.equal(JSON.stringify(body),initial)
+ view.reset()
+ assert.equal(view.tick(.06),false)
+ view.render(body,()=>assert.equal(JSON.stringify(body),initial))
+ console.log('Wheel inspection restores rotation, tyre and custom rim including interrupted renders')
+}
+
 const basic=modValues()
 const upgraded=modValues({color:'#c77012',ride:1,engine:3,nitro:3,tyres:1,spring:2,brakes:3,trim:2,plate:'沪A·66666'})
 assert.deepEqual(modValues({color:'" onclick=alert(1)',wrap:-1,cabin:'2',plate:''}),basic)

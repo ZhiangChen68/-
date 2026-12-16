@@ -150,16 +150,28 @@ export function bodywork(body,id,m,kit){
  const [w]=shape
  // A dark arched liner closes the gap above each tyre. It stays fixed to
  // the unsteered body so the wheel can turn or move with the suspension.
- const wells=new T.Group(),felt=kit.led(0x080a0e,{side:T.DoubleSide})
+ const wells=new T.Group(),felt=kit.std(0x101218,.03,.92,{side:T.DoubleSide,envMapIntensity:.22})
  for(const joint of body.children.filter(o=>o.isGroup&&o.position.y>.2&&Math.abs(o.position.x)>.45)){
   const {x,y:r,z:axle}=joint.position,s=Math.sign(x)
   const rw=r+(id==='trail'?.052:id==='gt'?.028:.041)
-  const lip=id==='trail'?.33:.165,inner=id==='gt'?.723:w*.615
+  const lip=id==='trail'?.33:.165,inner=Math.min(w*.605,Math.abs(x)-joint.children[0].userData.rim.h-.106)
   const rows=kit.steps(32,0,Math.PI,t=>{
    const h=r+rw*Math.sin(t),d=axle+rw*Math.cos(t)
    return [[s*w*.94,h,d],[s*inner,h,d],[s*inner,lip,d]]
   })
   kit.loft(wells,felt,rows,s>0)
+  // Below axle height a vertical return keeps the back of the bumper
+  // and the door jamb out of view through the two ends of the wheel well.
+  const outer=Math.min(w*.957,Math.abs(x)+.066)
+  for(const g of [-1,1]){
+   const ends=kit.steps(10,0,1,t=>{
+    const z=axle+g*(rw-.005+.004*t)
+    const y=r+.035-t*(r+.035-lip)
+    return [[s*(outer-.032*t*t),y,z+.012*g],[s*(outer-.015-.032*t*t),y,z],
+     [s*(inner+.141),y,z-.003*g],[s*(inner+.024),y,z-.016*g],[s*inner,y,z-.084*g]]
+   })
+   kit.loft(wells,felt,ends,s===g)
+  }
  }
  kit.bake(wells);frame.add(wells)
  const originals=frame.children.filter(a=>a.isMesh&&(!a.material.map||a.geometry.attributes.position.count>50&&a.position.lengthSq()===0))

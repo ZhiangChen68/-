@@ -52,17 +52,26 @@ export function cabinDetail(body,m,kit,id){
  // A section with rounded corners. This is also used for the console lid
  // and the head restraints. The last angle is shared with the first.
  const ellipse=(x,y,z,w,d,n=20)=>steps(n,0,tau,t=>[x+w*curve(Math.cos(t)),y,z+d*curve(Math.sin(t))])
- box(main,shadow,0,floor-.047,.144,1.52,.086,sport?1.974:2.5)
+ if(sport)box(main,shadow,0,floor-.047,.144,1.52,.086,1.974)
+ else{
+  box(main,shadow,0,floor-.047,-.126,1.52,.086,1.96)
+  box(main,shadow,0,floor-.047,1.124,1.08,.086,.54)
+ }
  // A bulkhead hides the return where the bonnet drops behind the dash.
  box(main,shadow,0,(floor+height-.192)/2,-.693,1.406,height-floor-.171,.067)
  box(main,shadow,0,(floor+height-.218)/2,-.648,.303,height-floor-.189,.115)
- box(main,shadow,0,mix(height,floor,.52),sport?.603:1.335,1.49,height-floor+.024,.093)
+ if(sport)box(main,shadow,0,mix(height,floor,.52),.603,1.49,height-floor+.024,.093)
+ else{
+  const wall=suv?1.005:id==='modely'?.844:.766
+  box(main,shadow,0,(wall+floor-.052)/2,1.335,1.084,wall-floor+.052,.093)
+  box(main,shadow,0,(wall+height)/2,1.335,1.49,height-wall,.093)
+ }
  for(const s of sides){
   const point=(x,h,d)=>[s*x,h,d]
   const foot=steps(12,0,1,t=>{
    const x=.124+.598*t
    return [point(x,height-(id==='drift'?.061:.035),-.937),point(x,floor+.156,-.838),point(x,floor+.026,-.621),
-    point(x,floor+.021,.381),point(x,floor+.074,sport?.52:1.283)]
+    point(x,floor+.021,.381),point(sport?x:x*.738,floor+.074,sport?.52:1.283)]
   })
   loft(main,shadow,foot)
   const carpet=steps(18,0,1,t=>{
