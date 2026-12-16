@@ -107,6 +107,10 @@
 | [保时捷 911 GT3](https://pnr-prd2-pub2.newsroom.porsche.com/dam/jcr%3Aca1882c7-1588-4a2e-995c-fe19ef1281fc/pag-911-gt3-pdk-en.pdf.PDF#page=3) | 2,457 mm | 1,279 mm | 4,570 mm | 1,852 mm |
 | [法拉利 F8 Tributo](https://www.ferrari.com/content/dam/ferrari-fcom/old/pdf/cs_reveal_ferrari_f8_tributo_gbr.pdf#page=3) | 2,650 mm | 1,206 mm | 4,611 mm | 1,979 mm |
 
+### 独立车型对比页
+
+打开 `outputs/车型对比.html`，可以在同一光线和机位下查看 V1.3 与 V2.0 的八组模型。拖动中线比较差异，或点击版本号查看完整车型。按 1–8 选车，按 O 开门，按 L 切换车灯，按 N 切换夜景，按 R 自动旋转，按 F2 保存 PNG。对比页使用两代原厂配置，不读取或改写游戏存档。
+
 ## 改装工坊
 
 按 **B** 选车，打开「改装工坊」，选好后点击「保存改装」。选择「返回车库」或按 Esc 会丢弃未保存的改动。「恢复原厂」同样要保存后才生效。每辆车在本地独立保存。
@@ -190,6 +194,7 @@ npm test
 - `npm run build` 会在 outputs 中生成独立的游戏网页，随附 Three.js MIT 许可。
 - `npm test` 在电脑已安装的 Chrome、Edge 上验证断网启动、车库选车、驾驶、鸣笛和存档，并在测试构建中检查车身尺寸、模拟按键跑完六条挑战、六类订单、两圈大奖赛、单圈与漂移赛，并检查 PNG 下载。只装了一种浏览器时，可将环境变量 BROWSER 设置为 chrome 或 msedge。
 - `npm run test:lan` 在两个临时浏览器页面间实际建立本地数据通道，检查邀请、应答、换车、鸣笛、步行、飞行、导航和离队。需要允许浏览器局域网通信。
+- `npm run compare` 生成独立对比页。此可选构建需要本地 Git 历史包含 [V1.3 旧模型](https://github.com/ZhiangChen68/-/commit/a33b9bd479afe69d82415364b98f1887334be196)，通过 `git show` 读取文件，不切换工作区。`npm run test:compare` 构建后检查双版本、触屏缩放、旋转和 PNG 导出。已打包的网页可以直接离线使用。
 - `npm run preview` 使用 Chrome 在 work 中输出不同视角的截图。
 - `src/gt-shell.js` 使用 `src/gt-interior.png` 为固定内饰部件提供贴图。方向盘、拨片、仪表、左后视镜和车窗外的道路在运行时分别渲染。
 - 源码按场景、物理、载具、交通、挑战、仪表、音效拆分。固定物理步长为 1/90 秒。游戏采用原创虚构地图和辅助驾驶物理，地标、车辆比例、交通和飞行规则均为游戏体验调整。

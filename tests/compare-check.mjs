@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {chromium} from 'playwright-core'
+import fs from 'node:fs'
+
+const url=pathToFileURL(path.resolve('outputs/车型对比.html')).href
+for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge']){
+ const b=await chromium.launch({channel,headless:true,args:['--enable-unsafe-swiftshader','--mute-audio']})
+ try{
+  const p=await b.newPage({viewport:{width:1280,height:748},offline:true,hasTouch:true})
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,260))})
+  p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Network request '+r.url())})
+  p.setDefaultTimeout(12000)
+  await p.goto(url)
+  const button=k=>p.locator('[data-k="'+k+'"]')
+  const select=k=>button(k).click()
+  const active=k=>button(k).getAttribute('aria-pressed').then(s=>s==='true')
+  const key=k=>p.keyboard.press(k)
+  await p.waitForFunction(()=>[...document.querySelectorAll('#cars canvas')].every(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(n=>n>15)))
+  const settle=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+  const digest=()=>p.evaluate(()=>['left','right'].map(id=>{
+   const source=document.getElementById(id),c=document.createElement('canvas')
+   c.width=96;c.height=54
+   const ctx=c.getContext('2d')
+   ctx.drawImage(source,0,0,96,54)
+   const data=ctx.getImageData(0,0,96,54).data
+   return data.reduce((n,v)=>Math.imul(n^v,16777619)>>>0,0)
+  }))
+  const initial=await digest()
+  assert.notEqual(initial[0],initial[1])
+  const handle=p.locator('#handle'),rect=await handle.boundingBox()
+  const x=rect.x+rect.width/2,y=rect.y+rect.height/2
+  await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x-202,y,{steps:4});await p.mouse.up()
+  assert(Number(await handle.getAttribute('aria-valuenow'))<40)
+  assert.deepEqual(await digest(),initial)
+  await p.mouse.move(x+125,y);await p.mouse.down();await p.mouse.move(x+246,y-41,{steps:5});await p.mouse.up()
+  await settle()
+  const rotated=await digest()
+  assert(rotated.every((n,i)=>n!==initial[i]),'both models rotate')
+  await key('0')
+  await settle()
+  assert.deepEqual(await digest(),initial)
+  await select('after');assert(await handle.isHidden());assert(await active('after'))
+  await select('before');assert(await active('before'))
+  await select('compare');assert.equal(await handle.getAttribute('aria-valuenow'),'50')
+  for(const [i,car] of ['gt','drift','trail','electric','model3','modely','porsche','ferrari'].entries()){
+   await key(String(i+1));await settle()
+   assert(await active(car),car)
+   const pixels=await digest();assert.notEqual(pixels[0],pixels[1],car)
+  }
+  await select('wheel');assert(await active('wheel'))
+  await select('seats');assert(await active('door'))
+  await p.waitForTimeout(700)
+  await key('N');await key('L')
+  assert(await active('night'));assert(!await active('light'))
+  await key('O');await select('whole')
+  await p.waitForTimeout(650)
+  for(const [width,height] of [[393,844],[320,568],[752,363],[934,620]]){
+   await p.setViewportSize({width,height});await settle()
+   const result=await p.evaluate(()=>{
+    const current=document.querySelector('#cars [aria-pressed=true]').getBoundingClientRect()
+    return [document.documentElement.scrollWidth,document.getElementById('stage').clientWidth,
+     current.left>=-1&&current.right<=innerWidth+1&&current.bottom<=innerHeight+1,
+     [...document.querySelectorAll('#views button,#tools button')].every(o=>{
+      const r=o.getBoundingClientRect()
+      return r.x>=0&&r.right<=innerWidth&&r.bottom<=innerHeight
+     })]
+   })
+   assert(result[0]<=width&&result[1]<=width&&result[2]&&result[3],width+'px '+result)
+   if(width===393){
+    const h=await handle.boundingBox(),cdp=await p.context().newCDPSession(p)
+    const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({x,y,id}))})
+    await touch('touchStart',[[h.x+h.width/2,353]])
+    await touch('touchMove',[[101,354]]);await touch('touchEnd',[])
+    assert(Number(await handle.getAttribute('aria-valuenow'))<33)
+    await touch('touchStart',[[190,361],[267,361]])
+    await touch('touchMove',[[165,359],[301,363]]);await touch('touchEnd',[])
+    await settle()
+    assert(parseInt(await p.locator('#scale output').textContent())>130,'pinch')
+    await cdp.detach()
+    await select('compare');await select('reset')
+    await settle()
+    const pending=p.waitForEvent('download')
+    await key('F2')
+    const file=await pending
+    assert(file.suggestedFilename().endsWith('.png'))
+    const bytes=fs.readFileSync(await file.path())
+    assert(bytes.length>25000&&bytes.readUInt32BE(16)>=750&&bytes.readUInt32BE(20)>1000,'portrait PNG')
+   }
+  }
+  assert.deepEqual(errors,[])
+  console.log(channel,'matched V1.3 / V2.0 render, 8 pairs, camera, touch divider, zoom, 4 sizes and PNG verified')
+ }finally{await b.close()}
+}

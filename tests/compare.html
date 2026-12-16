@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>浦江飞驰 · 车型对比</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--mint:#7ef3ce;--ink:#151e23;--line:#ffffff23;--split:50%;--pad:clamp(20px,2.7vw,48px);--head:68px;--side:clamp(244px,21vw,332px);color-scheme:dark;font:14px/1.4 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#f5f8f9;background:#151c20}
+body{margin:0;overflow:hidden;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button{margin:0;font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center;gap:7px;transition:background .18s,color .18s,box-shadow .18s;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.44;cursor:wait}
+button:focus-visible,#handle:focus-visible{outline:3px solid #098dff;outline-offset:2px}
+svg{flex:none;width:19px;height:19px;display:block}
+#app{width:100%;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--head) minmax(0,1fr)}
+header{display:flex;align-items:center;padding:0 var(--pad);background:#101719;border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.07em;font-size:20px}
+.logo svg{width:39px;height:32px;color:var(--mint)}
+h1{font-size:14px;letter-spacing:.08em;font-weight:500;color:#c6cfd4;margin:0 0 0 21px;border-left:1px solid var(--line);padding-left:21px}
+.actions{display:flex;align-items:center;gap:12px;margin-left:auto}
+.actions button{height:36px;border:1px solid #ffffff36;border-radius:10px;font-size:13px;padding:0 14px}
+.actions button:hover{background:#ffffff16}
+.actions button:last-child{width:37px;padding:0}
+main{min-height:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) var(--side)}
+#stage{isolation:isolate;position:relative;overflow:hidden;background:linear-gradient(#f6f8fa,#aabcc6);color:var(--ink);--fg:#17232a;--secondary:#4a5b65;--chip:#ffffff93;--rule:#101c2522;--top:113px;--bottom:97px}
+#stage.night{color:#fff;--fg:#f4fafb;--secondary:#adbdc4;--chip:#101c26bf;--rule:#dce9fb30;background:linear-gradient(#172533,#09111a)}
+#photo,#photo canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#photo{cursor:grab}
+#photo.moving{cursor:grabbing}
+#left{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#right{clip-path:inset(0 0 0 var(--split))}
+.identity{position:absolute;left:var(--pad);top:clamp(22px,4vh,53px);pointer-events:none}
+.identity small{font:700 12px/1.2 Arial;letter-spacing:.19em;display:block;color:var(--secondary);margin-bottom:5px}
+.identity h2{margin:0;font:700 clamp(31px,3.65vw,67px)/1.04 Arial;letter-spacing:-.046em}
+.pill{display:flex;align-items:center;gap:3px;border:1px solid var(--rule);padding:4px;background:var(--chip);border-radius:26px;box-shadow:0 3px 12px #152e3f09;backdrop-filter:blur(12px)}
+.pill button{border-radius:21px;white-space:nowrap;font-size:13px;font-weight:600;padding:0 16px;min-height:34px}
+.pill button:hover,.tools button:hover{background:#8098af24}
+.pill button[aria-pressed=true],.tools button[aria-pressed=true]{background:#18262d;color:#fff}
+.night .pill button[aria-pressed=true],.night .tools button[aria-pressed=true]{background:#e0fff2;color:var(--ink)}
+#mode{position:absolute;left:50%;transform:translateX(-50%);top:clamp(27px,4.9vh,64px)}
+#mode button{font-family:Arial,"Microsoft YaHei",sans-serif;letter-spacing:.035em}
+.tools{position:absolute;display:flex;gap:7px;right:var(--pad);top:clamp(27px,4.9vh,64px)}
+.tools button{min-width:40px;height:40px;border-radius:50%;background:var(--chip);border:1px solid var(--rule);backdrop-filter:blur(12px)}
+.tools button:hover{box-shadow:0 3px 10px #152e3f20;background:#a9bfce59}
+#scale{top:50%;right:22px;flex-direction:column;gap:2px;transform:translateY(-41%);background:var(--chip);backdrop-filter:blur(12px);border-radius:24px;border:1px solid var(--rule);padding:3px}
+#scale button{background:none;border:0;min-width:35px;height:35px}
+#scale button:hover{background:#8a99a629}
+#scale button:last-child{margin-top:5px}
+#scale button:last-child::before{content:"";position:absolute;top:-4px;left:8px;right:8px;height:1px;background:var(--rule)}
+#scale button{position:relative}
+#scale output{font:600 10px/14px Arial;text-align:center;letter-spacing:.02em}
+#handle{position:absolute;top:var(--top);bottom:var(--bottom);left:var(--split);width:44px;transform:translateX(-50%);touch-action:none;cursor:ew-resize;border-radius:6px}
+#handle::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:linear-gradient(#fff0,#fffe 8%,#fff 92%,#fff0);filter:drop-shadow(0 0 3px #12262d85)}
+#handle i{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:white;color:#192327;border-radius:50%;width:43px;height:43px;display:grid;place-items:center;font-style:normal;box-shadow:0 5px 24px #0004,0 1px 2px #0003}
+#handle:hover i,#handle:active i{background:var(--mint)}
+#handle i svg{width:24px;height:24px}
+#handle span{position:absolute;top:3%;color:var(--fg);font:700 12px Arial;letter-spacing:.09em;text-shadow:0 1px 8px #fff3}
+#handle span:first-child{right:38px}
+#handle span:last-child{left:38px}
+#dock{position:absolute;bottom:23px;left:0;right:0;text-align:center;pointer-events:none}
+#views{display:inline-flex;background:#132129ef;color:#f7feff;border-color:#ffffff26;box-shadow:0 5px 26px #091d3236;pointer-events:auto}
+#views button{padding:0 clamp(12px,1.46vw,24px);height:38px;letter-spacing:.02em}
+#views button:hover{background:#ffffff14}
+#views button[aria-pressed=true]{background:var(--mint);color:#142429}
+#hint{margin:13px auto 0;color:#14232ecf;font-size:12px;letter-spacing:.04em}
+.night #hint{color:#c6d1db}
+aside{background:#162024;min-height:0;min-width:0;display:flex;flex-direction:column;padding:0 16px}
+.asideTitle{display:flex;justify-content:space-between;align-items:center;padding:20px 12px 14px}
+.asideTitle strong{font-size:15px;letter-spacing:.02em}
+.asideTitle output{font:600 12px Arial;color:#a5b8bf;letter-spacing:.11em}
+#cars{flex:1;display:grid;grid-template-rows:repeat(8,minmax(66px,1fr));overflow:auto;scrollbar-width:thin;scrollbar-color:#46616c transparent;padding-bottom:12px;gap:3px}
+#cars button{position:relative;text-align:left;padding:4px 9px 4px 5px;border-radius:13px;justify-content:start;gap:8px}
+#cars button:not(:first-child):not([aria-pressed=true])::before{content:"";position:absolute;left:10px;right:10px;top:-1px;height:1px;background:#ffffff0d}
+#cars button:hover{background:#ffffff0d}
+#cars button[aria-pressed=true]{color:#f3fffb;background:#293f41;box-shadow:inset 0 0 0 1px #7ef3ce88}
+#cars button[aria-pressed=true] small,#cars button[aria-pressed=true] b{color:var(--mint)}
+#cars canvas{width:40%;max-width:123px;aspect-ratio:2.12;pointer-events:none}
+#cars strong{display:block;font:bold clamp(14px,1.12vw,19px)/1.23 Arial;letter-spacing:-.014em}
+#cars small{display:block;font-size:11px;margin-bottom:3px;color:#9cafb8}
+#cars b{font:500 11px/20px Arial;color:#b4c8d1;border:1px solid #ffffff29;border-radius:5px;text-align:center;min-width:20px;margin-left:auto}
+#status{position:absolute;top:calc(var(--top) + 5px);left:50%;max-width:84%;transform:translateX(-50%);background:#172529;color:white;border-radius:10px;font-size:13px;padding:8px 14px;pointer-events:none;box-shadow:0 5px 21px #17252932}
+@media(max-height:760px){
+ :root{--head:57px}
+ #stage{--top:95px;--bottom:89px}
+ #dock{bottom:16px}
+ .asideTitle{padding:13px 11px 9px}
+ #cars{grid-template-rows:repeat(8,minmax(54px,1fr))}
+ .identity{top:23px}
+ #tools,#mode{top:25px}
+}
+@media(max-width:1070px){
+ :root{--side:219px}
+ aside{padding:0 8px}
+ #cars button{padding-right:8px;gap:6px}
+ #cars b{font-size:10px;min-width:16px;line-height:17px}
+ #mode button{padding:0 12px}
+ .tools{gap:4px}
+ .tools button{height:36px;min-width:36px}
+ #scale{right:11px}
+ #scale button{min-width:32px;height:32px}
+}
+@media(max-width:883px),(max-height:514px){
+ :root{--head:53px;--pad:18px}
+ main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 99px}
+ aside{padding:0;display:block}
+ .asideTitle,#cars b,#cars small{display:none}
+ #cars{height:100%;display:flex;align-items:stretch;gap:6px;padding:7px 12px;overflow-y:hidden;scrollbar-width:none;scroll-padding:12px}
+ #cars button{flex:0 0 108px;flex-direction:column;gap:1px;justify-content:center;padding:0}
+ #cars button::before{display:none}
+ #cars canvas{width:91px}
+ #cars strong{font-size:13px}
+ .logo{font-size:17px}
+ .logo svg{width:31px;height:24px}
+ .actions{gap:7px}
+ .actions button{font-size:12px;height:32px}
+ h1{margin-left:13px;padding-left:12px;font-size:12px}
+ .identity h2{font-size:29px}
+ .identity small{font-size:10px}
+ #dock{bottom:14px}
+ #views button{padding:0 14px;font-size:12px;height:34px}
+ #tools,#mode,.identity{top:20px}
+ #stage{--top:82px;--bottom:81px}
+ #hint{font-size:11px;margin-top:10px}
+}
+@media(max-width:655px){
+ :root{--pad:16px;--head:52px}
+ main{grid-template-rows:minmax(0,1fr) 91px}
+ #cars button{flex-basis:97px}
+ #cars canvas{width:86px}
+ #cars strong{font-size:12px}
+ .logo{font-size:16px;gap:7px}
+ h1{white-space:nowrap;letter-spacing:0;margin-left:10px;padding-left:10px}
+ .actions button{padding:0;width:32px!important}
+ .actions span{display:none}
+ #mode{top:86px}
+ #mode button{min-height:30px}
+ #stage{--top:138px;--bottom:123px}
+ #scale{right:50%;transform:translateX(50%);top:auto;bottom:89px;flex-direction:row;align-items:center;padding:1px}
+ #scale button{min-width:31px;height:31px}
+ #scale output{min-width:35px}
+ #scale button:last-child{margin-top:0;margin-left:4px}
+ #scale button:last-child::before{top:6px;bottom:6px;left:-3px;right:auto;width:1px;height:auto}
+ #views{max-width:calc(100% - 14px);gap:0;padding:3px}
+ #views button{flex:1;padding:0 clamp(7px,2.55vw,15px)}
+ #hint{font-size:11px;letter-spacing:0}
+ #handle i{width:37px;height:37px}
+ .tools button{min-width:33px;height:33px}
+}
+@media(max-width:380px){
+ #views button{padding:0 7px;font-size:11px}
+ .identity h2{font-size:25px}
+ #stage{--top:126px;--bottom:108px}
+ #mode{top:71px}
+ #scale{bottom:75px}
+ #dock{bottom:9px}
+ #hint{margin-top:6px}
+}
+@media(max-height:514px){
+ :root{--head:40px;--pad:12px}
+ main{grid-template-rows:minmax(0,1fr) 53px}
+ .logo{font-size:15px}
+ #cars{padding:5px 8px;gap:4px}
+ #cars button{flex:0 0 92px;flex-direction:row;gap:2px}
+ #cars canvas{width:38px}
+ #cars strong{font-size:10px}
+ #stage{--top:51px;--bottom:44px}
+ #mode,#tools,.identity{top:9px}
+ .identity small,#hint{display:none}
+ .identity h2{font-size:21px}
+ .actions button,.tools button{min-width:27px;height:27px}
+ svg{width:16px;height:16px}
+ #dock{bottom:6px}
+ #mode,#views{padding:2px}
+ #mode button,#views button{font-size:11px;padding:0 10px;min-height:26px;height:26px}
+ #scale{top:50%;bottom:auto;right:9px;flex-direction:column;transform:translateY(-45%);padding:0}
+ #scale button{min-width:27px;height:27px}
+ #handle i{width:32px;height:32px}
+}
+@media(max-width:582px) and (max-height:514px){
+ .identity h2{font-size:17px}
+ #mode button{font-size:10px;padding:0 7px}
+ #tools{gap:2px}
+ #tools button{min-width:25px;padding:0}
+ #scale{display:none}
+}
+@media(max-width:415px) and (max-height:514px){
+ .identity{display:none}
+ #mode{left:9px;transform:none}
+ #views button{padding:0 7px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+ <div class="logo"><svg viewBox="0 0 64 46" fill="currentColor" aria-hidden="true"><path d="M0 42 21 4h41l-5 9H27L11 42ZM16 42 30 17h25l-5 9H36l-9 16ZM32 42 39 30h10l-7 12Z"/></svg>浦江飞驰</div>
+ <h1>车型对比</h1>
+ <div class="actions" id="actions"></div>
+</header>
+<main>
+ <section id="stage" aria-label="新旧车身对比">
+  <div id="photo"><canvas id="right"></canvas><canvas id="left"></canvas></div>
+  <div class="identity" aria-live="polite"><small id="brand"></small><h2 id="name"></h2></div>
+  <div id="mode" class="pill" aria-label="显示版本"></div>
+  <div id="handle" role="slider" tabindex="0" aria-label="旧版显示比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span>V1.3</span><i></i><span>V2.0</span></div>
+  <div id="tools" class="tools"></div>
+  <div id="scale" class="tools"></div>
+  <div id="dock"><div id="views" class="pill" aria-label="观察角度"></div>
+   <p id="hint">拖动中线对比　·　拖动车身旋转　·　滚轮缩放　·　右键平移</p>
+  </div>
+  <div id="status" role="status" hidden></div>
+ </section>
+ <aside aria-label="选择车型"><div class="asideTitle"><strong>全部车型</strong><output id="count"></output></div><div id="cars"></div></aside>
+</main>
+</div>
+<script>/*COMPARISON*/</script>
+<!--THREE-->
+</body>
+</html>

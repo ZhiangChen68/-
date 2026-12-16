@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {cars,sprint} from './cars.js'
-import {showroom} from './clearcoat.js'
+import {lightStudio} from './studio-stage.js'
 import {makeGT} from './gt.js'
 import {spawn} from './physics.js'
 import {key,icon} from './hud.js'
@@ -15,16 +15,7 @@ export function makeGarage(getCar,effective,env,access){
  const canvas=renderer.domElement
  canvas.setAttribute('aria-label','车辆三维预览，可左右拖动旋转')
  const camera=new T.PerspectiveCamera(16.4,2,.1,50)
- studio.environment=showroom()
- studio.environmentIntensity=.82
- studio.add(new T.HemisphereLight(0xf0f8ff,0x604f46,.924))
- function lamp(x,y,z,color,power){
-  const light=new T.DirectionalLight(color,power)
-  light.position.set(x,y,z);studio.add(light)
- }
- lamp(-4,7,-2,0xfff0df,1.76)
- lamp(4,3,5,0x8ccfff,1.75)
- lamp(-1,2,6,0xffe2ca,.98)
+ lightStudio(studio)
  const pictures=new Map()
  const platform=new T.Group()
  studio.add(platform)
