@@ -189,7 +189,6 @@ export function electric(body,m,kit){
  emblem.material.transparent=true
  box(frame,tail,0,1.025,2.188,.398,.021,.022)
  bake(frame)
- contact(body,false)
  const glow=bloom(frame,'#ff2740',0,.926,2.475,2.45,.358)
  const flare=bloom(frame,'#19dfff',0,.262,2.502,2.694,.451)
  const map=texture(192,256,c=>{
@@ -202,6 +201,7 @@ export function electric(body,m,kit){
  const wash=mesh(body,new THREE.PlaneGeometry(3.6,5.7),aura,0,.051,1.09,-halfPi)
  cabinDetail(body,m,kit,'electric')
  const roll=roadWheels(body,m,kit,axles.map(z=>[z,z<0?.846:.855,radius,.278,21,'275 / 35 R21']),'electric')
+ contact(body,false)
  return ({dt=0,time=0,speed=0,steer=0,brake=false,boost=false})=>{
   roll(dt,speed,steer)
   tail.color.set(brake?'#ffac99':'#ff2c42')

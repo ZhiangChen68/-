@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {el} from './hud.js'
+import {downloadPNG} from './download.js'
 import {clamp} from './physics.js'
 
 const filters=[
@@ -109,14 +110,11 @@ export function makePhoto(renderer,draw,resize,exit){
    saving=false;return
   }finally{resize();dirty=true}
   const vehicle=subject.kind==='air'?'EV-X4':subject.car.code
-  const blob=await new Promise(resolve=>image.toBlob(resolve,'image/png'))
-  saving=false
-  if(!blob){note.textContent='照片生成失败';return}
-  const url=URL.createObjectURL(blob),a=document.createElement('a')
-  a.download='浦江飞驰-'+vehicle+'-'+Date.now()+'.png';a.href=url
-  document.body.append(a);a.click();a.remove()
-  setTimeout(()=>URL.revokeObjectURL(url),30000)
-  note.textContent='已生成 '+w+' × '+h+' PNG'
+  try{
+   await downloadPNG(image,vehicle)
+   note.textContent='已生成 '+w+' × '+h+' PNG'
+  }catch{note.textContent='照片生成失败'}
+  finally{saving=false}
  }
  function action(k){
   if(!state)return

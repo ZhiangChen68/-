@@ -5,7 +5,7 @@ import {paddle} from './gt-paddles.js'
 import {canvasLayer,gradient,radial,fill,stroke,panel,disc,stitching,label,fabric} from './cabin-tools.js'
 
 const {PI}=Math
-const width=1672,height=941
+const width=1672,height=941,panelWidth=2240
 const vertical=(c,y1,y2,...colors)=>gradient(c,0,y1,0,y2,...colors)
 function weave(c,path){
  c.save()
@@ -115,17 +115,18 @@ function cockpit(c,f8,thread){
  const trim=gradient(c,254,554,1467,690,'#594942','#d7c8bf','#62544d','#dfd6cd','#312d2c','#97918b')
  if(f8){
   // Passenger-side display between a carbon shelf and the leather knee pad.
-  const sweep='M1048 534Q1124 558 1354 557Q1588 560 1689 542L1690 876L1348 825Q1248 811 1153 854Z'
+  const sweep='M1048 534Q1124 558 1354 557Q1625 560 1932 527Q2051 519 2109 577L2091 886L1348 825Q1248 811 1153 854Z'
   fill(c,sweep,v(534,857,'#8a7267','#292628','#111015','#060609','#262225','#69402a','#271c17'))
-  stroke(c,'M1180 550Q1520 570 1672 553','#ae9285',2)
-  stitching(c,'M1183 562Q1530 584 1672 565',thread)
-  const path='M1274 583Q1419 647 1689 615V788L1390 756L1200 851Z'
+  stroke(c,'M1180 550Q1520 570 1988 537','#ae9285',2)
+  stitching(c,'M1183 562Q1530 584 1995 549',thread)
+  const path='M1274 583Q1419 647 1944 594L2050 775L1390 756L1200 851Z'
   weave(c,path);stroke(c,path,trim,4)
   panel(c,1399,641,342,108,11,dark)
-  const leather='M1233 859Q1313 770 1392 780L1676 807V932L1442 919L1316 1013Z'
+  const leather='M1233 859Q1313 770 1392 780L1910 826Q1940 829 1922 957L1902 1000L1442 919L1316 1013Z'
   fill(c,leather,v(779,968,'#ca946e','#8c5536','#703e26','#3e251d','#201619'))
-  stitching(c,'M1290 823Q1325 781 1392 792L1676 820','#f6cba0',2)
-  stitching(c,'M1293 832Q1328 790 1392 801L1676 829','#dca880',1.85)
+  stitching(c,'M1290 823Q1325 781 1392 792L1926 840','#f6cba0',2)
+  stitching(c,'M1293 832Q1328 790 1392 801L1924 849','#dca880',1.85)
+  vent(c,1867,677,102,thread)
   vent(c,1285,636,102,thread);vent(c,305,618,97,thread)
   switchBank(c,1213,838,208,['AUTO','A/C','SYNC'])
   panel(c,237,741,179,229,48,v(717,981,'#514749','#121013','#080708'))
@@ -135,9 +136,9 @@ function cockpit(c,f8,thread){
    disc(c,x,890,36,'#070709');disc(c,x,890,33,trim);disc(c,x,890,29,'#272323');label(c,s,x,890,12.4)
   }
  }else{
-  const shelf='M225 546Q327 531 450 532L1665 544V798H257L233 717Z'
+  const shelf='M225 546Q327 531 450 532L1965 544V798H257L233 717Z'
   fill(c,shelf,v(518,800,'#93847e','#252224','#100f11','#080708','#242023','#060507'))
-  stroke(c,'M238 565L424 545H1663','#98877d',3)
+  stroke(c,'M238 565L424 545H1960','#98877d',3)
   panel(c,267,604,232,169,19,trim)
   panel(c,271,608,223,159,13,'#040407')
   for(let j=0;j<10;j++)panel(c,281+j*22,615,3,143,2,'#2d2727')
@@ -145,10 +146,13 @@ function cockpit(c,f8,thread){
   panel(c,313,686,73,13,4,v(687,702,'#aba39d','#74675e','#292422','#aba19a'))
   panel(c,1150,559,506,230,13,'#09090b')
   panel(c,1155,563,497,221,10,v(563,789,'#353035','#181519','#08080a'))
-  const band='M242 791H1686V839L1239 835H267Z'
+  panel(c,1672,601,208,162,15,trim)
+  panel(c,1675,605,201,154,13,'#040407')
+  for(let j=0;j<6;j++)panel(c,1682,616+j*23,186,7,3,v(616+j*23,623+j*23,'#776b60','#2c2422','#121015'))
+  const band='M242 791H1983V839L1239 835H267Z'
   weave(c,band)
-  stroke(c,'M242 791H1679',trim,4);stroke(c,'M267 839H1679',trim,4)
-  stitching(c,'M249 787H1672',thread)
+  stroke(c,'M242 791H1980',trim,4);stroke(c,'M267 839H1980',trim,4)
+  stitching(c,'M249 787H1960',thread)
   switchBank(c,1184,819,348,['P','△','DAMP','ESC','SPORT'])
   switchBank(c,276,838,148,['◉','AUTO'])
   const ignition=gradient(c,211,886,334,942,'#242023','#141015','#807269','#171317','#342d2e')
@@ -156,6 +160,12 @@ function cockpit(c,f8,thread){
   panel(c,328,889,28,72,11,ignition)
   for(let j=0;j<4;j++)panel(c,1175,895+j*16,359,7,3,v(895+j*16,902+j*16,'#776a60','#140f0d','#060607'))
  }
+ // Continue the passenger fascia out to the door on 21:9 displays.
+ const edge='M1940 530Q2002 527 2149 511L2222 799L2130 978L1976 970Z'
+ fill(c,edge,v(510,946,'#62544e','#463a35','#1e1919','#130f10','#3e322f','#110c0e'))
+ stroke(c,'M1940 530L1976 970',dark,7)
+ stitching(c,'M1955 547L1989 965',thread,2.2)
+ stroke(c,'M1952 740Q2071 707 2142 602',trim,9)
  // Raised stitched shroud and the recessed instrument surround.
  const arch=f8?'M362 755C364 562 558 471 792 468C1023 468 1160 528 1219 755':
   'M321 606Q413 473 739 477Q1051 475 1163 600'
@@ -198,7 +208,7 @@ export function makeSportCabin(parent,rearTexture,light,f8){
  parent.add(group);group.add(trim,main)
  const surround=canvasLayer(trim,width,964,0,0,0)
  const mirror=sideMirror(trim,rearTexture,f8)
- const detail=canvasLayer(main,width,964,0,0,10)
+ const detail=canvasLayer(main,panelWidth,964,0,0,10)
  const cx=f8?791:739
  const gauges=makeCluster(main,cx,f8)
  const wheel=makeRack(light,false,f8?5:4)
@@ -220,7 +230,7 @@ export function makeSportCabin(parent,rearTexture,light,f8){
    surround.texture.needsUpdate=true;paint=body
   }
   if(thread!==seam){
-   detail.c.clearRect(0,0,width,964);cockpit(detail.c,f8,seam)
+   detail.c.clearRect(0,0,panelWidth,964);cockpit(detail.c,f8,seam)
    detail.texture.needsUpdate=true;thread=seam
   }
   const w=view*height/width,k=Math.min(w,1.04)

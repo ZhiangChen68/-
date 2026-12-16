@@ -595,6 +595,7 @@ function init(){
   const k=arrow[e.code]||e.code
   if(e.metaKey||e.altKey||e.ctrlKey&&!['ControlLeft','ControlRight'].includes(k))return
   if(mode==='photo'){photo.key(e);return}
+  if(mode==='garage'&&!e.repeat&&garage.viewer.key(k)){e.preventDefault();return}
   if(k==='Tab'&&mode&&mode!=='hub')return
   if(mode==='party'&&e.target.matches('textarea')&&k!=='Escape')return
   if(mode==='workshop'&&e.target.matches('input')&&k!=='Escape')return
@@ -658,6 +659,8 @@ function init(){
  }
  hornButton.addEventListener('contextmenu',e=>e.preventDefault())
  document.addEventListener('click',e=>{
+  const view=e.target.closest('[data-studio]')
+  if(view&&mode==='garage'){view.blur();gesture();garage.viewer.alter(view.dataset.studio);return}
   const b=e.target.closest('[data-action]')
   if(b){b.blur();if(b.dataset.action!=='sound')gesture();action(b.dataset.action)}
   else if(e.target===el('overlay'))action('close')
@@ -819,6 +822,7 @@ function init(){
   requestAnimationFrame(tick)
   const real=(now-lastFrame)/1000;lastFrame=now
   if(mode==='photo'){photo.tick();return}
+  if(mode==='garage'){garage.viewer.tick(real);return}
   if(mode==='climate'){
    // Live preview without advancing the vehicle, AI, race timer or game clock.
    delta=0

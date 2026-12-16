@@ -394,9 +394,9 @@ export function porsche(body,m,kit){
  rollArches(frame,axles,arch,.38,.044)
  shapeSport(frame,'porsche')
  cabinDetail(body,m,kit,'porsche')
- contact(body,false)
  const glow=bloom(frame,'#ff162b',0,.778,2.216,2.323,.225)
  const drive=roadWheels(body,m,kit,[[axles[0],.8005,.34325,.255,20,'255 / 35 ZR20'],[axles[1],.7765,.3612,.315,21,'315 / 30 ZR21']],'gt3')
+ contact(body,false)
  return ({speed=0,steer=0,brake=false,boost=false,dt=0,light})=>{
   drive(dt,speed,steer)
   stop.color.set(brake?'#ff998b':light==='off'?'#bf1026':'#ff2741')

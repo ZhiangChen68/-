@@ -1,0 +1,129 @@
+/* Parked car inspector */
+.studio [data-studio=expand]{position:absolute;z-index:2;right:1%;top:2%;display:flex;border:1px solid #c9def03d;background:#15223388;border-radius:9px;font-size:13px;font-weight:600;padding:9px 13px;gap:7px;color:#e8ffff}
+.studio [data-studio=expand] svg{width:16px;height:16px}
+.studio [data-studio=expand]:hover{background:#163e4c;border-color:#73f2db}
+.showcaseTools{display:none}
+#menu.garage.inspecting{
+ --ink:#0c1f32;--dim:#465966;--pad:#f3f8fbc9;--rule:#43597024;--chip:#102537;--on:#f4fdff;
+ width:100%;height:100%;max-height:100%;padding:0;border:0;border-radius:0;color:var(--ink);overflow:hidden;
+ background:#bac8d2
+}
+#menu.garage.inspecting.nightStudio,#menu.garage.inspecting.dashStudio{
+ --ink:#f3f8fc;--dim:#c2ced9;--pad:#0e2034ca;--rule:#acc9df30;--chip:#7ef8e4;--on:#08242b;
+ background:#111e2a
+}
+.studioBackground{display:none}
+.inspecting .studioBackground{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.inspecting.dashStudio .studioBackground{height:calc(100% - var(--dashEdge))}
+.viewerStatus{position:absolute;z-index:2;top:14%;left:50%;transform:translateX(-50%);background:#0a1a29ee;color:#efffff;padding:10px 17px;border-radius:14px;font-size:13px;white-space:nowrap}
+.viewerStatus:empty{display:none}
+.viewerHeader [data-studio=save]{background:var(--pad);backdrop-filter:blur(18px);border:1px solid var(--rule);min-width:44px;height:44px}
+.viewerHeader [data-studio=save] svg{width:21px;height:21px}
+.inspecting #content:before,.inspecting #close,.inspecting .garageTitle,.inspecting .spec,.inspecting .carList,
+.inspecting .garageFoot,.inspecting .studio>span,.inspecting .studio [data-studio=expand]{display:none}
+#menu.garage.inspecting #content,.inspecting .showFloor,.inspecting .studio{display:block;width:100%;height:100%;margin:0;position:relative}
+.inspecting .showcaseTools{display:block;position:absolute;z-index:3;inset:0;pointer-events:none}
+.showcaseTools :is(button,output){pointer-events:auto}
+.viewerHeader,.viewerCycle,.viewerScale,.viewerSwitches,.viewerViews,.viewerDock,.viewerIdentity{display:flex;align-items:center}
+.viewerHeader{position:absolute;top:clamp(18px,4.1vh,48px);left:3.8%;right:3.8%;gap:clamp(15px,2.4vw,42px)}
+.viewerHeader [data-studio=back],.viewerCycle,.viewerSwitches,.viewerScale,.viewerViews{
+ border:1px solid var(--rule);background:var(--pad);backdrop-filter:blur(18px);border-radius:14px;box-shadow:0 8px 28px #1020310b
+}
+.viewerHeader [data-studio=back]{height:44px;padding:0 16px;font-size:14px;font-weight:650}
+.viewerIdentity{gap:18px;flex-wrap:wrap}
+.viewerIdentity strong{font:italic 900 clamp(23px,2.2vw,42px)/1 Arial;letter-spacing:-.04em}
+.viewerIdentity small{font-size:14px;color:var(--dim);font-weight:650;border-left:1px solid var(--rule);padding:1px 0 1px 18px}
+.viewerCycle{margin-left:auto;padding:2px}
+.viewerCycle b{font:600 13px/1 Arial;font-variant-numeric:tabular-nums;min-width:37px;text-align:center}
+.showcaseTools button{font-weight:600;font-size:14px;min-width:38px;height:38px;border-radius:10px;white-space:nowrap}
+.showcaseTools .viewerDrive{background:#143545;color:white;padding:0 24px;height:44px;border-radius:12px}
+.nightStudio .viewerDrive,.dashStudio .viewerDrive{background:#79efd8;color:#0a2833}
+.viewerSwitches,.viewerScale{flex-direction:column;position:absolute;top:48%;transform:translateY(-50%);padding:6px;gap:4px}
+.viewerSwitches{left:3.8%}
+.viewerSwitches button{height:65px;width:56px;gap:5px;flex-direction:column;font-size:12px}
+.viewerSwitches svg{width:22px;height:22px}
+.viewerScale{right:3.8%}
+.viewerScale output{font:600 11px/24px Arial;color:var(--dim);min-width:38px;text-align:center}
+.viewerScale button:last-child{margin-top:7px}
+.viewerScale button:last-child:before{content:"";position:absolute;top:auto;transform:translateY(-24px);width:25px;height:1px;background:var(--rule)}
+.viewerDock{position:absolute;bottom:clamp(17px,3.8vh,55px);left:50%;transform:translateX(-50%);flex-direction:column;gap:15px}
+.viewerViews{padding:5px;gap:2px}
+.viewerViews button{padding:0 clamp(13px,1.49vw,23px);height:39px}
+.viewerHint{font-size:12px;color:#1a3245;font-weight:500;white-space:nowrap;background:#edf5fc8c;padding:3px 12px;border-radius:14px}
+.nightStudio .viewerHint,.dashStudio .viewerHint{background:#08111a6b;color:#cedce9;text-shadow:0 1px 5px #000}
+.showcaseTools button:not(:disabled):not(.viewerDrive):hover{background:#6d939831;color:var(--ink)}
+.showcaseTools button[aria-pressed=true],.showcaseTools button[aria-pressed=true]:not(:disabled):hover{background:var(--chip);color:var(--on)}
+.viewerDrive:hover{filter:brightness(1.14)}
+.dashStudio .viewerScale,.dashStudio .viewerSwitches button:disabled{display:none}
+.dashStudio .studio canvas{cursor:default}
+.dashStudio .viewerIdentity{color:white;text-shadow:0 1px 5px #121c2a}
+.showcaseTools button:disabled{opacity:.38;cursor:default}
+.dashStudio{--dashEdge:clamp(77px,12.5vh,124px)}
+.dashStudio .studio{padding-bottom:var(--dashEdge)}
+.dashStudio .viewerDock{bottom:1.9vh;gap:7px}
+@media (max-width:940px){
+ .viewerHeader{left:2%;right:2%;gap:10px}
+ .viewerIdentity small{display:none}
+ .viewerSwitches{left:2%}
+ .viewerScale{right:2%}
+ .viewerHeader .viewerDrive{padding:0 16px}
+ .viewerSwitches,.viewerScale{padding:4px}
+ .viewerSwitches button{width:46px;height:56px}
+ .viewerViews button{padding:0 12px}
+ .viewerScale button{min-width:35px}
+}
+@media (max-width:640px){
+ .studio [data-studio=expand]{top:0;padding:6px 8px;font-size:12px}
+ .viewerHeader{top:16px;left:4%;right:4%;gap:6px}
+ .viewerHeader .viewerDrive{min-width:0}
+ .viewerHeader .viewerDrive{overflow:hidden;text-overflow:ellipsis;display:block}
+ .viewerIdentity{position:absolute;top:61px;left:0}
+ .viewerIdentity strong{font-size:28px}
+ .viewerIdentity small{display:block;font-size:12px}
+ .viewerHeader .viewerDrive,.viewerHeader [data-studio=back]{height:39px;padding:0 12px;font-size:13px}
+ .viewerCycle button{height:33px;min-width:30px}
+ .viewerHeader [data-studio=save]{position:absolute;right:0;top:55px;min-width:39px;height:39px}
+ .viewerIdentity small{max-width:calc(94vw - 200px)}
+ .viewerSwitches,.viewerScale{flex-direction:row;top:auto;bottom:calc(10% + 68px);transform:none;gap:2px}
+ .viewerSwitches button{flex-direction:row;width:52px;height:36px;gap:4px;font-size:11px}
+ .viewerSwitches svg{width:15px;height:15px}
+ .viewerScale button{height:36px;min-width:29px}
+ .viewerScale button:last-child{margin:0}
+ .viewerScale button:last-child:before{display:none}
+ .viewerDock{bottom:6%;width:100%;gap:10px}
+ .viewerViews{width:96%;padding:4px;justify-content:space-evenly;gap:0}
+ .viewerViews button{font-size:12px;padding:0 7px;height:36px;min-width:0}
+ .viewerHint{font-size:11px}
+ .dashStudio .viewerSwitches{top:71px;bottom:auto;right:calc(4% + 46px);left:auto;padding:2px}
+ .dashStudio .viewerSwitches button{height:33px}
+ .dashStudio .viewerIdentity small{display:none}
+}
+@media (max-height:570px) and (min-width:641px){
+ .viewerHeader{top:12px}
+ .viewerHeader [data-studio=back],.viewerDrive{height:36px}
+ .viewerDock{bottom:10px;gap:5px}
+ .viewerHint{display:none}
+ .viewerViews button{height:32px;font-size:13px}
+ .viewerSwitches button{height:46px;font-size:11px;gap:2px}
+ .viewerSwitches svg{height:18px}
+ .dashStudio{--dashEdge:55px}
+ .viewerHeader .viewerDrive,.viewerHeader [data-studio=save]{height:37px}
+ .viewerCycle button{height:31px}
+}
+@media (max-width:359px){
+ .viewerSwitches button{width:38px;gap:1px;flex-direction:column}
+ .viewerScale output{min-width:32px;font-size:10px}
+ .viewerHeader [data-studio=back],.viewerHeader .viewerDrive{padding:0 9px;font-size:12px}
+ .viewerViews button{padding:0 5px;font-size:11px}
+ .viewerIdentity small{display:none}
+ .viewerHeader{gap:3px;left:2%;right:2%}
+ .viewerCycle b{min-width:25px;font-size:11px}
+ .viewerCycle button{min-width:26px}
+}
+@media (max-height:435px) and (max-width:640px){
+ .viewerIdentity{top:54px}
+ .viewerIdentity small,.viewerHint{display:none}
+ .viewerIdentity strong{font-size:18px}
+ .viewerDock{bottom:8px}
+ .viewerSwitches,.viewerScale{bottom:57px}
+}

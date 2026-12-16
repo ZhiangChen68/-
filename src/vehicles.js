@@ -131,14 +131,36 @@ function badge(p,x,y,z,w,h,label,bg,fg,ry=0) {
   if(/^P\s*J\s*•/.test(label))sign.name='license'
   return sign
 }
+// The car and each tyre share one soft shadow layer. All coordinates here
+// are local to the chassis and stay put while the wheels rotate.
+function groundShadow(body){
+  const large=body.name==='trail'
+  const tires=body.children.filter(o=>o.isGroup&&o.position.y>.2&&Math.abs(o.position.x)>.45)
+  return texture(256,448,(c,w,h)=>{
+    const patch=(x,z,width,depth,r,blur,alpha)=>{
+      c.filter='blur('+blur+'px)'
+      c.fillStyle='rgba(9,14,21,'+alpha+')'
+      c.beginPath()
+      c.roundRect(w/2+64*(x-width/2),h/2+64*(z-depth/2),width*64,depth*64,r*64)
+      c.fill()
+    }
+    patch(.024,.036,2.11,4.85,.84,19,.46)
+    patch(0,0,1.91,4.37,.534,9,large?.41:.64)
+    patch(0,0,1.69,4.21,.46,6,large?.33:.61)
+    for(const {position:{x,z,y}} of tires){
+      patch(x,z,y*.93,y*1.96,.115,5,.61)
+      patch(x,z,y*.73,y*.824,.063,1.92,.96)
+    }
+  })
+}
 function contact(p,air) {
-  const map=texture(128,128,c=>{
+  const map=air?texture(128,128,c=>{
     const g=c.createRadialGradient(64,64,5,64,64,64);
     g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.56,'rgba(0,0,0,.78)');g.addColorStop(1,'rgba(0,0,0,0)');
     c.fillStyle=g;c.fillRect(0,0,128,128);
-  });
-  const m=led('#151223',{transparent:true,depthWrite:false,map,opacity:.82,polygonOffset:true,polygonOffsetFactor:-1});
-  mesh(p,new THREE.PlaneGeometry(air?10:4.1,air?11:6.95),m,0,.034,0,-halfPi);
+  }):groundShadow(p);
+  const m=led(air?'#151223':'#ffffff',{transparent:true,depthWrite:false,map,opacity:air?.82:.96,polygonOffset:true,polygonOffsetFactor:-1});
+  mesh(p,new THREE.PlaneGeometry(air?10:4,air?11:7),m,0,air?.034:.013,0,-halfPi);
   return m;
 }
 function bloom(p,color,x,y,z,width,height) {

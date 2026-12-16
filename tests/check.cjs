@@ -98,6 +98,57 @@ async function checkClimate(p){
  await press('Escape');await press('c');await press('1')
  await wait('#lampState.low')
 }
+async function checkShowcase(p){
+ const initial=p.viewportSize(),press=k=>p.keyboard.press(k)
+ const button=k=>p.locator('[data-studio="'+k+'"]')
+ const on=k=>button(k).getAttribute('aria-pressed')
+ await button('expand').click()
+ assert.equal(await on('whole'),'true')
+ await press('7')
+ assert.equal(await p.locator('.viewerIdentity strong').innerText(),'911 GT3')
+ await button('wheels').click()
+ await p.mouse.move(550,303);await p.mouse.wheel(0,-230)
+ await p.waitForFunction(()=>parseInt(document.querySelector('.viewerScale output').textContent)>105)
+ await button('reset').click()
+ assert.equal(await p.locator('.viewerScale output').innerText(),'100%')
+ await button('seats').click()
+ assert.equal(await on('door'),'true')
+ await press('o');await press('l');await press('n')
+ assert.equal(await on('door'),'false')
+ assert.equal(await on('light'),'false')
+ assert.equal(await on('night'),'true')
+ await press('c')
+ assert.equal(await on('dash'),'true')
+ await button('prev').click()
+ assert.equal(await p.locator('.viewerIdentity strong').innerText(),'Model Y')
+ await p.setViewportSize({width:393,height:852})
+ await button('night').click()
+ assert.equal(await on('night'),'false')
+ await button('side').click()
+ const event=p.waitForEvent('download',{timeout:20000})
+ await press('F2')
+ const file=await event,bytes=fs.readFileSync(await file.path())
+ assert.match(file.suggestedFilename(),/Model Y-侧面.*\.png$/)
+ assert.equal(bytes.readUInt32BE(20),2560)
+ // Near and far wheels must both be in frame, even after moving the
+ // portrait camera backwards. Check the downloaded photo without the UI.
+ const wheels=await p.evaluate(async data=>{
+  const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+data)).blob())
+  const canvas=document.createElement('canvas')
+  canvas.width=100;canvas.height=216
+  const c=canvas.getContext('2d')
+  c.drawImage(bitmap,0,0,100,216);bitmap.close()
+  return [8,64].map(x=>{
+   const pix=c.getImageData(x,105,28,26).data
+   return pix.filter((n,i)=>i%4===0&&n<90).length
+  })
+ },bytes.toString('base64'))
+ assert.ok(wheels.every(n=>n>42),'Expected two visible tyres in PNG, got '+wheels)
+ await press('Escape')
+ assert.equal(await button('expand').isVisible(),true)
+ assert.equal(await p.locator('.spec h2').innerText(),'Model Y')
+ await p.setViewportSize(initial)
+}
 async function smoke(channel){
  const {cars,sprint}=await import('../src/cars.js')
  const b=await chromium.launch({channel,headless:true,args:['--enable-unsafe-swiftshader','--mute-audio']})
@@ -166,6 +217,9 @@ async function smoke(channel){
    assert.equal(await p.locator('.carOption[aria-pressed=true]').getAttribute('aria-label'),car.name)
    assert.deepEqual(await p.locator('.metrics strong').allTextContents(),[String(Math.round(car.max*3.6)),sprint(car)])
   }
+  await checkShowcase(p)
+  assert.equal((await stored()).car,'gt','Inspection must not change the active car')
+  console.log(channel,'passed full-size vehicle inspection, zoom, cockpit, lighting and portrait photo')
   await press('Escape')
   await press('b');assert.equal(await title(),'GT-07')
   await hit('pick2');assert.equal(await title(),'RX-4')
