@@ -1,0 +1,13 @@
+{
+  "name":"pujiang-drive",
+  "private":true,
+  "version":"1.0.0",
+  "type":"module",
+  "scripts": {
+    "build":"node build.mjs",
+    "test":"node tests/check.cjs && node tests/routes.mjs",
+    "preview":"node tests/preview.cjs"
+  },
+  "dependencies":{"three":"0.174.0"},
+  "devDependencies":{"esbuild":"0.25.5","playwright-core":"1.56.1"}
+}

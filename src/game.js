@@ -1,0 +1,288 @@
+import * as T from 'three'
+import {buildCity} from './buildings.js'
+import {mood} from './sky.js'
+import {stations,roads,H,overBridge} from './roads.js'
+import {spawn,solids,move,clamp,dist,swapStation,mix} from './physics.js'
+import {makeTraffic} from './traffic.js'
+import {missions,gates,medals,colors} from './routes.js'
+import {makeGT} from './gt.js'
+import {makeVehicle} from './vehicles.js'
+import {tireMarks} from './effects.js'
+import {makeAudio} from './audio.js'
+import {makePlan,heading,el,icon,btn,key,drawMap,fmtDist,hud} from './hud.js'
+
+function init(){
+ const scene=new T.Scene(),canvas=el('scene')
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+ const cam=new T.PerspectiveCamera(56,innerWidth/innerHeight,.18,6000);scene.add(cam)
+ const storage='pujiang.drive.v1'
+ let saved
+ try{saved=JSON.parse(localStorage.getItem(storage)||'{}')}catch{}
+ const records=Array.from({length:6},(_,i)=>Number.isFinite(saved?.best?.[i])?saved.best[i]:null)
+ let quality=[0,1,2].includes(saved?.quality)?saved.quality:1
+ let sound=false,first=false,savedSound=!!saved?.sound
+ function save(){try{localStorage.setItem(storage,JSON.stringify({quality,sound,best:records}))}catch{}}
+ const sky=mood(scene),world=solids(),city=buildCity(scene,world.addBox),street=roads(scene,world.addBox,world.blocks)
+ makePlan(world.blocks)
+ const traffic=makeTraffic(scene),showGates=gates(scene),audio=makeAudio()
+ const marks=tireMarks(scene)
+ const vehicles={car:makeVehicle('car'),air:makeVehicle('air')}
+ for(const a of Object.values(vehicles)){scene.add(a.body);cam.add(a.cockpit);a.body.visible=a.cockpit.visible=false}
+ let paintGT,wasGT=false
+ const initial=()=>spawn('car',-255,422,0)
+ let p=initial(),lastSafe=p,mode='',m=null,index=0,clock=0,active=false,top=0,result=null
+ let time=0,lag=0,lastFrame=0,delta=0,hudTick=0,step=1/90
+ let yaw=p.yaw,look=-.29,elev=.045,pointer=null,relax=0,shake=0,stopToast,liftTime=0
+ let qualityScale=1,slow=0,fast=0,landingView=0
+ const keys=new Set()
+ function resize(){
+  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+  const pixel=Math.min([.87,1.26,1.7][quality],window.devicePixelRatio,Math.sqrt([1250000,2250000,3950000][quality]/(innerWidth*innerHeight)))
+  renderer.setPixelRatio(pixel*qualityScale);renderer.setSize(innerWidth,innerHeight,false)
+ }
+ resize();window.addEventListener('resize',resize)
+ const down=code=>keys.has(code)||(code==='ControlLeft'&&(keys.has('ControlRight')||keys.has('KeyX')))||(code==='ShiftLeft'&&keys.has('ShiftRight'))||(code==='Space'&&time<liftTime)
+ const notify=(s,len=2300)=>{
+  clearTimeout(stopToast);el('notice').textContent=s;el('notice').classList.add('shown')
+  stopToast=setTimeout(()=>el('notice').classList.remove('shown'),len)
+ }
+ function soundToggle(){
+  savedSound=false;sound=audio.enable(!sound)
+  el('sound').innerHTML=icon(sound?'sound':'mute');save()
+  notify(sound?'声音已开启':'声音已关闭',1300)
+ }
+ function setPlayer(v,intro=false){
+  marks(null);p=v;lastSafe={...p};yaw=p.yaw;look=intro?-.29:0;elev=intro?.045:0
+  shake=0;landingView=0;liftTime=0;keys.clear();pointer=null;relax=0
+  hudTick=1
+ }
+ function atPad(n,kind=p.kind){
+  const o=stations[n];setPlayer(spawn(kind,o.x,o.z,kind==='car'?Math.sign(o.x)*Math.PI/2:0,.19))
+ }
+ function nearestPad(){
+  let best=0
+  for(let i=1;i<4;i++)if(dist(p,stations[i])<dist(p,stations[best]))best=i
+  return best
+ }
+ function nearRace(){
+  if(m)return -1
+  return missions.findIndex(a=>a.kind===p.kind&&Math.hypot(a.start[0]-p.x,a.start[1]-p.z,(a.start[3]||0)-p.y)<27)
+ }
+ function clearMission(){
+  m=null;active=false;index=clock=top=0;showGates(null);result=null;hudTick=1
+ }
+ function start(id){
+  clearMission();m=missions[id];setPlayer(m.vehicle());showGates(m,0);menu('');audio.ping('mode')
+  if(id===5)notify('按住空格升至 75 米，再向前穿环',3600)
+ }
+ function complete(){
+  const id=m.id,v=id===1?top:clock
+  const better=records[id]==null||m.better(v,records[id])
+  if(better)records[id]=v
+  result={v,better,tier:(m.grade(v)+4)%4};save();audio.ping('win');showGates(null);menu('result')
+ }
+ function updateRun(dt){
+  if(!m||result)return
+  if(!active)active=['KeyW','KeyS','KeyQ','KeyF','Space','ControlLeft'].some(down)
+  if(!active)return
+  clock+=dt;top=Math.max(top,Math.abs(p.speed)*3.6)
+  const next=m.points[index],land=m.landing&&index===m.points.length-1
+  const valid=land?p.landed&&Math.abs(p.y-next.y)<.7&&dist(p,next)<20:Math.hypot(dist(p,next),p.y-next.y)<(m.air?(m.id===4?10.8:18.9):m.id===2?16:11.5)
+  if(!valid)return
+  if(index===m.points.length-1){complete();return}
+  index++;showGates(m,index);audio.ping('gate');hudTick=1
+ }
+ function hot(a,b){return '<div>'+a.split(' ').map(key).join(' ')+'</div><label>'+b+'</label>'}
+ function menu(next){
+  mode=next;keys.clear();pointer=null;liftTime=0;lag=0;hudTick=1
+  const menuEl=el('menu')
+  el('overlay').hidden=!mode;el('hud').hidden=!!mode
+  if(!mode){lastFrame=performance.now();el('racebox').hidden=!m;return}
+  audio.update(0,p,true);el('notice').classList.remove('shown')
+  menuEl.classList.toggle('compact',['pause','result','help'].includes(mode))
+  let html=''
+  if(mode==='race'){
+   html=heading('CITY EVENTS　/　06','城市挑战')+'<p class="muted">选择路线，直接前往起点。起步开始计时，R 键重新挑战。</p><div class="tiles">'
+   for(const a of missions){
+    const best=records[a.id],idx=best==null?3:(a.grade(best)+4)%4
+    html+=btn('enter'+a.id,'<strong>'+icon(a.kind)+' 0'+(a.id+1)+'　'+a.type+'</strong><b>'+a.name+'</b><span class="muted">'+a.brief+'</span><span class="stat"><span>金牌 '+a.fmt(a.scores[0])+'</span><span style="color:'+colors[idx]+'">'+(best==null?'未挑战':medals[idx]+' '+a.fmt(best))+'</span></span>','tile')
+   }
+   html+='</div><div class="flex">'+btn('close','返回')+btn('map','查看地图')+'</div>'
+  }
+  if(mode==='map'){
+   html=heading('PUJIANG　/　4 KM × 4 KM','城市地图')+'<div class="hdrMap"><canvas id="large" width="840" height="840"></canvas><div><h3>换乘站</h3><p class="muted">点选直达，停稳按 E 换乘</p>'
+   stations.forEach((s,i)=>{html+=btn('pad'+i,String.fromCharCode(65+i)+'　'+s.name+'<span>'+fmtDist(dist(s,p))+'</span>','')})
+   html+='<div class="sep"></div><p class="muted">白色箭头代表你，橙色标记为'+(m?'当前挑战路线。换站将退出挑战。':'挑战起点。')+'</p>'+btn('race','查看城市挑战　→','')+'</div></div>'
+  }
+  if(mode==='pause'){
+   html=heading('P A U S E　/　'+(p.kind==='air'?'EV–X4':'GT–07'),'已暂停')
+    +'<div class="flex">'+btn('close','继续游戏','strong')+btn('map','城市地图')+btn('race','挑战')+btn('help','操作说明')+'</div>'
+    +'<div class="sep"></div><div class="flex">画质 '
+    +['流畅','均衡','精细'].map((label,i)=>btn('quality'+i,label,'soft'+(quality===i?' active':''))).join('')
+    +btn('sound',icon(sound?'sound':'mute')+(sound?'有声':'静音'))+'</div>'
+    +'<div class="flex">'+btn('resetplace','返回最近换乘站')+btn('home','回到外滩')+(m?btn('free','退出挑战'):'')+'</div>'
+  }
+  if(mode==='help'){
+   html=heading('PILOT MANUAL','操作说明')+'<div class="hotkeys">'
+    +hot('W S','前进 / 刹车或后退')+hot('A D','转向')+hot('Space','跑车手刹漂移 / 飞行器垂直上升')
+    +hot('X Ctrl','飞行下降，推荐 X 以免触发浏览器快捷键')+hot('Q F','飞行器向左 / 右平移')
+    +hot('Shift','持续加速，跑车消耗氮气')+hot('E','H 区停稳后换乘，其他位置打开地图')
+    +hot('C','GT 座舱或飞行驾驶舱 / 跟车视角，拖动鼠标环顾')+hot('G M','挑战列表 / 城市地图')
+    +hot('R','恢复到安全位置 / 重试挑战')+hot('V Esc','声音 / 暂停')+'</div>'+btn('pause','返回设置')+' '+btn('close','继续游戏','strong')
+  }
+  if(mode==='result'){
+   const {tier,v,better}=result
+   html=heading('EVENT　0'+(m.id+1)+'　/　FINISH',m.name+' · '+medals[tier])+'<div class="bigNumber" style="color:'+colors[tier]+'">'+m.fmt(v)+'</div><h3>'+(better?'刷新个人纪录':'个人最佳　'+m.fmt(records[m.id]))+'</h3><div class="sep"></div><p class="muted">'+m.scores.map((v,i)=>medals[i]+' '+m.fmt(v)).join('　')+'</p><div class="flex">'+btn('retry','再来一次','strong')+btn('race','其他挑战')+btn('free','继续探索')+'</div>'
+  }
+  el('content').innerHTML=html
+  if(mode==='map')drawMap(el('large'),p,m,index,traffic.cars,true)
+ }
+ function action(k){
+  if(k.startsWith('quality')){quality=Number(k.slice(-1));qualityScale=1;save();resize();menu('pause');return}
+  if(k.startsWith('pad')){clearMission();atPad(Number(k.slice(-1)));menu('');notify('已到达换乘站 · 按 E 切换载具');return}
+  if(k.startsWith('enter')){start(Number(k.slice(-1)));return}
+  if(k==='sound'){soundToggle();if(mode==='pause')menu(mode);return}
+  if(k==='close'){if(result)clearMission();menu('');return}
+  if(['pause','help','race','map'].includes(k)){menu(k);return}
+  if(k==='free'){clearMission();menu('');notify('自由探索');return}
+  if(k==='retry'){if(m)start(m.id);else {setPlayer({...lastSafe});notify('已恢复到安全位置')}return}
+  if(k==='resetplace'){clearMission();atPad(nearestPad());menu('');return}
+  if(k==='home'){clearMission();first=false;el('hud').classList.remove('pilot');setPlayer(initial(),true);menu('');return}
+  if(k==='cam'){first=!first;hudTick=1;el('hud').classList.toggle('pilot',first);yaw=p.yaw;look=elev=0;return}
+  if(k==='lift'){liftTime=time+1;return}
+  if(k==='swap'){
+   if(m){notify('退出挑战后可换乘载具');return}
+   const n=swapStation(p)
+   if(n<0){
+    if(dist(stations[nearestPad()],p)<23){notify('请先降落在 H 区');return}
+    menu('map');return
+   }
+   if(Math.abs(p.speed)>3){notify('减速停稳后换乘');return}
+   atPad(n,p.kind==='car'?'air':'car')
+   audio.ping('mode');notify(p.kind==='air'?'已换乘 EV-X4 · 按住空格垂直起飞，X 下降':'已换乘 GT-07 · 按 W 出发')
+  }
+ }
+ const bound={KeyE:'swap',KeyC:'cam',KeyV:'sound',KeyR:'retry',Escape:'pause',KeyG:'race',KeyM:'map',KeyH:'help'}
+ const arrow={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
+ function gesture(){if(savedSound)soundToggle()}
+ addEventListener('keydown',e=>{
+  const k=arrow[e.code]||e.code
+  if(e.metaKey||e.altKey||e.ctrlKey&&!['ControlLeft','ControlRight'].includes(k))return
+  if(e.target.matches('button')&&(k==='Enter'||k==='Space')&&mode)return
+  if(!['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyF','KeyX','Space','Enter','ShiftLeft','ShiftRight','ControlRight','ControlLeft'].includes(k)&&!bound[k])return
+  e.preventDefault()
+  if(e.repeat)return
+  gesture()
+  if(mode){
+   if(k==='Escape'||bound[k]===mode)action('close')
+   else if(k==='KeyR'&&m)action('retry')
+   else if(k==='KeyM'||k==='KeyG')action(bound[k])
+   return
+  }
+  if(bound[k])action(bound[k])
+  else if(k==='Enter'&&nearRace()>=0)start(nearRace())
+  else keys.add(k)
+ })
+ addEventListener('keyup',e=>keys.delete(arrow[e.code]||e.code))
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-action]')
+  if(b){b.blur();if(b.dataset.action!=='sound')gesture();action(b.dataset.action)}
+  else if(e.target===el('overlay'))action('close')
+ })
+ canvas.addEventListener('pointerdown',e=>{
+  gesture();canvas.setPointerCapture(e.pointerId);pointer={x:e.clientX,y:e.clientY}
+ })
+ canvas.addEventListener('pointermove',e=>{
+  if(!pointer)return
+  look-=(e.clientX-pointer.x)*.0055;elev=clamp(elev-(e.clientY-pointer.y)*.0045,-.65,.16)
+  pointer.x=e.clientX;pointer.y=e.clientY
+ })
+ const release=()=>{pointer=null;relax=time+1.7}
+ canvas.addEventListener('pointerup',release);canvas.addEventListener('lostpointercapture',release)
+ const pause=()=>{keys.clear();if(!mode&&time>.2)menu('pause')}
+ window.addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+ canvas.addEventListener('webglcontextlost',()=>{el('boot').hidden=false;el('load').textContent='图形设备已重置，请刷新网页重新进入。'})
+ const pos=new T.Vector3(),target=new T.Vector3(),offset=new T.Vector3(),anchor=new T.Vector3(),v=new T.Vector3()
+ function renderView(){
+  const air=p.kind==='air',veh=vehicles[p.kind],s=Math.abs(p.speed)
+  const gt=first&&!air
+  if(gt!==wasGT)el('hud').classList.toggle('gt',gt)
+  const qt=1-Math.exp(-delta*8)
+  yaw+=Math.atan2(Math.sin(p.yaw-yaw),Math.cos(p.yaw-yaw))*qt
+  if(!pointer&&time>relax&&(s>1||air||first)){look*=1-qt*.54;elev*=1-qt*.54}
+  const ang=(first?p.yaw:yaw)+look,fx=-Math.sin(ang),fz=-Math.cos(ang)
+  for(const a of Object.values(vehicles)){a.body.visible=a===veh&&!first;a.cockpit.visible=a===veh&&first&&air}
+  veh.body.position.set(p.x,p.y,p.z)
+  veh.body.rotation.set(p.pitch,p.yaw,p.roll,'YXZ')
+  veh.animate({...p,dt:delta,time,altitude:p.y})
+  const fov=(gt?61:first?63:air?55:56)+Math.min(7,s*.096)+(p.boost?3:0)
+  cam.fov=mix(cam.fov,fov,qt);cam.near=first?.055:.19;cam.updateProjectionMatrix()
+  const shakeY=Math.sin(time*66)*shake*.075
+  if(first){
+   cam.position.set(p.x,p.y+(air?1.85:1.09)+shakeY,p.z)
+   cam.rotation.set(clamp(p.pitch+elev-(gt?.119:0),-.46,.24),ang,p.roll*.68,'YXZ')
+  }else{
+   const dest=m?.landing&&index===2?city.roof:stations[nearestPad()]
+   const ly=p.y-(dest.y||0)
+   const descent=air&&!pointer&&time>relax?clamp((64-dist(dest,p))/44,0,1)*clamp(ly/9,0,1)*clamp((73-ly)/28,0,1)*clamp(1-s/26,0,1)*(m?.landing&&index===2||p.vy<0||landingView>.03?1:0):0
+   landingView=mix(landingView,descent,1-Math.exp(-3*delta))
+   const zoom=clamp(1.32/cam.aspect,1,1.7)
+   const back=(air?15.4:6.65)*zoom,ty=air?3.0:1.14
+   const backH=(air?6.8:2.6)-elev*back-p.pitch*back
+   pos.set(p.x-fx*back,p.y+backH+shakeY+landingView*13,p.z-fz*back)
+   target.set(p.x+fx*(air?5.6:3.43),p.y+ty+elev*(air?5.6:3.43)+p.pitch*3.2,p.z+fz*(air?5.6:3.43))
+   target.y-=landingView*4.2
+   anchor.set(p.x,p.y+(air?1.92:1.05),p.z)
+   world.cameraSafe(anchor,pos);cam.position.copy(pos);cam.lookAt(target)
+   cam.rotateZ(p.roll*.11)
+  }
+  sky(cam.position,time);street(p.x,p.z,quality,time);city.update(p.x,p.z,quality)
+  renderer.render(scene,cam)
+  if(gt){
+   paintGT??=makeGT()
+   paintGT(renderer,scene,p,time,delta,quality,cam.aspect,!wasGT)
+  }
+  wasGT=gt
+ }
+ function goal(){
+  let k=m?m.points[index]:stations[nearestPad()]
+  const distance=dist(k,p)
+  if(m?.landing&&index===2&&distance<23)return {x:innerWidth*.5,y:innerHeight*.37,title:distance<20?'已对准 · X 下降　'+fmtDist(Math.max(0,p.y-135)):'再靠近一点'}
+  if(!m&&(distance<27||distance>480||p.y>66))return null
+  v.set(k.x,m?k.y+(m.air?12:9):10,k.z)
+  const view=v.clone().applyMatrix4(cam.matrixWorldInverse)
+  v.project(cam)
+  if(v.z>1||view.z>0||Math.abs(v.x)>1){
+   if(!m)return null
+   return {x:view.x<0?87:innerWidth-87,y:innerHeight*.47,title:(view.x<0?'◀ ':'')+fmtDist(distance)+(view.x>=0?' ▶':'')}
+  }
+  if(!m&&Math.abs(v.x)>.86)return null
+  return {x:clamp((v.x+1)*innerWidth*.5,90,innerWidth-90),y:clamp((1-v.y)*innerHeight*.5,innerHeight*.29,innerHeight*.69),title:(m?'':('H　'+k.name+'　'))+fmtDist(distance)}
+ }
+ function simulate(dt){
+  time+=dt;shake=Math.max(0,shake-dt*2.6)
+  move(p,down,dt,world,traffic.cars,()=>{shake=1;audio.ping('bump')})
+  marks(p,down('Space'));updateRun(dt)
+ }
+ function tick(now){
+  requestAnimationFrame(tick)
+  const real=(now-lastFrame)/1000;lastFrame=now
+  if(mode)return
+  delta=clamp(real,0,.12);lag+=delta
+  while(lag>=step&&!mode){lag-=step;simulate(step)}
+  if(mode)return
+  traffic.update(delta,time,p);audio.update(delta,p,false)
+  renderView();hudTick+=delta
+  if(hudTick>=.035){hudTick=0;hud(p,m,index,clock,top,traffic.cars,swapStation(p),nearRace(),goal())}
+  if(real>.033&&real<1.1){slow+=delta;fast=0}else if(real<.021){fast+=delta;slow=0}
+  if(slow>2.7&&qualityScale>.68){qualityScale=Math.max(.68,qualityScale-.12);slow=0;resize()}
+  if(fast>7&&qualityScale<1){qualityScale=Math.min(1,qualityScale+.06);fast=0;resize()}
+ }
+ if(typeof __TESTS__!=='undefined'&&__TESTS__){
+  window.testGame={get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
+ }
+ setPlayer(initial(),true);tick(performance.now());el('boot').hidden=true
+}
+try{init()}catch(err){
+ console.error(err);el('load').textContent='无法启动 3D 场景。请在 Chrome 或 Edge 中开启硬件加速后重试。 '+err.message
+}

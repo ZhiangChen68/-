@@ -1,0 +1,47 @@
+import * as T from 'three'
+import {makeShell} from './gt-shell.js'
+import {makeGTWheel} from './gt-wheel.js'
+import {makeGTGauges} from './gt-gauges.js'
+
+// Use a separate projection to keep instrumentation physically steady as the road FOV changes.
+export function makeGT(){
+ const cabin=new T.Scene()
+ const camera=new T.OrthographicCamera(-836,836,0,-941,.5,4000)
+ camera.position.z=1600
+ const key=new T.DirectionalLight(0xffcc99,2.05),fill=new T.DirectionalLight(0xffe7dd,1)
+ key.position.set(.66,.75,-.3);fill.position.set(-.34,.28,.6)
+ cabin.add(new T.HemisphereLight(0xffeadd,0x8d8fa8,1.33),key,fill)
+ const shell=makeShell(cabin),wheel=makeGTWheel(),gauges=makeGTGauges()
+ wheel.position.set(836,-844,205)
+ shell.core.add(gauges.group,wheel)
+ let previous=0,player=null,aspect=0,shift=0
+ return function render(renderer,scene,p,time,dt,quality,view,enter){
+  const snap=enter||player!==p
+  if(view!==aspect){
+   camera.left=-470.5*view;camera.right=-camera.left
+   camera.updateProjectionMatrix();aspect=view
+  }
+  shell.mirror(renderer,scene,p,time,quality,view,snap)
+  const km=Math.round(Math.hypot(p.speed,p.strafe)*3.6)
+  gauges.update({rpm:p.rpm,gear:p.gear,km,charge:p.charge,boost:p.boost,dt:snap?0:dt})
+  const gear=Number(p.gear)||0
+  if(snap)shift=0
+  else if(gear&&previous&&gear!==previous)shift=gear>previous?1:-1
+  else shift*=Math.exp(-dt*13)
+  previous=gear;player=p
+  for(const [i,paddle] of shell.paddles.entries()){
+   const pull=Math.max(0,shift*(i?1:-1))
+   paddle.rotation.x=pull*.21;paddle.position.z=79+pull*19
+  }
+  wheel.rotation.z=-p.steer*(.337+.047*Math.exp(-km/38))
+  shell.pose(p,view,time,p.throttle)
+  const bounce=Math.sin(time*32)*Math.min(1.1,km/180)
+  shell.stage.position.y=-30+bounce+(p.brake?2:0)-p.throttle*2
+  const clear=renderer.autoClear
+  try{
+   renderer.autoClear=false
+   renderer.clearDepth()
+   renderer.render(cabin,camera)
+  }finally{renderer.autoClear=clear}
+ }
+}

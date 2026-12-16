@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>浦江飞驰 · PUJIANG DRIVE</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main id="world">
+ <canvas id="scene" aria-label="浦江飞驰 3D 城市"></canvas>
+ <div id="hud">
+  <header>
+   <div class="brand">
+    <svg viewBox="0 0 64 46" fill="currentColor" aria-hidden="true"><path d="M0 42 21 4h41l-5 9H27L11 42Z"/><path d="M16 42 30 17h25l-5 9H36l-9 16Z"/><path d="M32 42 39 30h10l-7 12Z"/></svg>
+    <div><h1>浦江飞驰</h1><small>PUJIANG DRIVE</small></div>
+   </div>
+   <nav>
+    <button class="backView" data-action="cam" title="切换至跟车视角 C"><kbd>C</kbd>跟车视角</button>
+    <button data-action="race"><span data-icon="flag"></span><b>挑战</b><kbd>G</kbd></button>
+    <button data-action="map"><span data-icon="map"></span><b>地图</b><kbd>M</kbd></button>
+    <button data-action="sound" aria-label="声音" title="声音 V"><span id="sound" data-icon="mute"></span></button>
+    <button data-action="pause" aria-label="暂停与设置" title="暂停 Esc"><span data-icon="pause"></span></button>
+   </nav>
+  </header>
+  <div id="upper"><canvas width="600" height="82" id="compass"></canvas><div id="racebox" hidden></div></div>
+  <div id="way" hidden></div>
+  <div id="notice" role="status"></div>
+  <div id="radarBox"><div id="location"></div><canvas id="radar" width="440" height="440"></canvas></div>
+  <div id="dial"><canvas width="600" height="544" id="meter"></canvas></div>
+  <div id="help"><div id="call"></div><div id="keys"></div></div>
+ </div>
+ <div id="overlay" hidden>
+  <section id="menu" role="dialog" aria-modal="true" aria-label="游戏菜单">
+   <button data-action="close" id="close" aria-label="关闭菜单"><span data-icon="close"></span></button>
+   <div id="content"></div>
+  </section>
+ </div>
+ <div id="boot"><div class="bigBrand">浦江飞驰</div><div id="load">正在生成滨江城市…</div></div>
+</main>
+<!--NOTICE-->
+<script>/*GAME*/</script></body></html>

@@ -1,0 +1,169 @@
+// All sound is generated in this page, with a single graph for both vehicles.
+// No audio context (or samples) is allocated until the user enables sound.
+const clamp=(n,max=1)=>Math.max(0,Math.min(max,n));
+const cues={
+  gate:[[659,.087,0],[988,.15,.068]],
+  win:[[523,.23,0],[659,.23,.11],[784,.26,.22],[1047,.52,.34]],
+  mode:[[440,.16,0],[659,.32,.096]]
+};
+
+function createGraph(ctx){
+  const gain=(to,volume=0)=>{
+    const g=ctx.createGain();
+    g.gain.value=volume;
+    g.connect(to);
+    return g;
+  };
+  const out=gain(ctx.destination);
+  const driving=gain(out);
+
+  // Single looping white noise bed split into exhaust, wind, and tyre bands.
+  const noiseBuffer=ctx.createBuffer(1,Math.round(ctx.sampleRate*3.47),ctx.sampleRate);
+  const data=noiseBuffer.getChannelData(0);
+  let seed=96838;
+  for(let i=0;i<data.length;i++){
+    seed=Math.imul(seed,16807)>>>0;
+    data[i]=seed/2147483648-1;
+  }
+  const noise=ctx.createBufferSource();
+  noise.buffer=noiseBuffer;
+  noise.loop=true;
+  function band(type,freq,q){
+    const vol=gain(driving);
+    const f=ctx.createBiquadFilter();
+    f.type=type;
+    f.frequency.value=freq;
+    f.Q.value=q;
+    noise.connect(f);
+    f.connect(vol);
+    return {level:vol.gain,freq:f.frequency};
+  }
+  const air=band('lowpass',420,.55), rumble=band('bandpass',145,1.3);
+  const slide=band('bandpass',1850,1.7);
+  noise.start();
+
+  // The low harmonics give the coupe its engine note; rotor blade tones are
+  // slightly detuned so that the propellers beat against one another.
+  function tone(harmonics,hz,to=driving){
+    const vol=gain(to);
+    const osc=ctx.createOscillator();
+    const imag=Float32Array.from([0,...harmonics]);
+    osc.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(imag.length),imag));
+    osc.frequency.value=hz;
+    osc.connect(vol);
+    osc.start();
+    return {level:vol.gain,freq:osc.frequency};
+  }
+  const motor=tone([.48,1,.20,.4,.18,.07,.05,.12,.04,.036,.06],28);
+  const intake=tone([.55,.27,.13,.09,.03,.025],109);
+  const rotor=tone([.66,.95,.18,.31,.21,.05,.12],47);
+  const hub=tone([.52,.68,.16,.05,.13,.04,.02],50);
+  const flutter=tone([.65,.22],17,rumble.level);
+  const rubber=tone([.9,.10,.03],885);
+  return {out,driving,air,rumble,slide,motor,intake,rotor,hub,flutter,rubber};
+}
+
+export function makeAudio(){
+  let ctx=null, g, enabled=false, sleeping=true, idleTimer=0;
+  let tick=0, elapsed=0, lastBump=-1;
+
+  function enable(on){
+    enabled=!!on;
+    if(!ctx && !enabled) return false;
+    clearTimeout(idleTimer);
+    try {
+      if(!ctx || ctx.state==='closed'){
+        const Context=window.AudioContext || window.webkitAudioContext;
+        if(!Context) return enabled=false;
+        ctx=new Context();
+        g=createGraph(ctx);
+        lastBump=-1;
+      }
+      if(enabled){
+        if(ctx.state!=='running') ctx.resume().catch(()=>{});
+      }else{
+        idleTimer=setTimeout(()=>{
+          if(!enabled && ctx?.state==='running')ctx.suspend().catch(()=>{});
+        },180);
+      }
+      g.out.gain.setTargetAtTime(enabled ? .58 : 0,ctx.currentTime,.024);
+      return enabled;
+    }catch{
+      ctx?.close().catch(()=>{});
+      ctx=null;
+      return enabled=false;
+    }
+  }
+
+  function update(dt,p,paused){
+    if(!ctx || !enabled || ctx.state==='closed')return;
+    const now=ctx.currentTime;
+    if(sleeping!==!!paused){
+      sleeping=!!paused;
+      g.driving.gain.setTargetAtTime(sleeping?0:1,now,.027);
+      tick=1;
+    }
+    if(sleeping || !p)return;
+    elapsed+=dt;
+    tick+=dt;
+    if(tick<.022)return;
+    tick=0;
+    const set=(param,value,tau=.065)=>param.setTargetAtTime(value,now,tau);
+    const flying=p.kind==='air', v=Math.abs(p.speed||0);
+    const load=clamp(p.throttle||0), boost=p.boost?1:0, turn=clamp(Math.abs(p.steer||0));
+    const wind=clamp(v/65), lift=clamp(Math.abs(p.vy||0)/12);
+    set(g.air.level,.021+.24*wind**1.45+.08*boost+(flying ? .045 : 0),.16);
+    set(g.air.freq,270+wind*1280+boost*970,.15);
+
+    const rpm=clamp((p.rpm-900)/8200);
+    const hz=27+rpm*86+Math.sin(7*elapsed)*.5;
+    set(g.motor.freq,hz,.075);
+    set(g.motor.level,flying?0:.072+load*.080+rpm*.04);
+    set(g.intake.freq,hz*4.013,.09);
+    set(g.intake.level,flying?0:.007+.028*load+.021*boost);
+    const skid=flying?0:clamp((v-5)/16)*clamp((turn-.64)*.90+(p.brake ? .46+.36*turn : 0));
+    set(g.slide.level,.33*skid,.035);
+    set(g.rubber.level,.026*skid*skid,.044);
+    set(g.rubber.freq,788+turn*145+wind*171+40*Math.sin(elapsed*23),.032);
+
+    const rpmAir=43+wind*20+load*5+lift*12+boost*6;
+    const active=flying && !p.landed && (p.y>.2 || v>.5 || lift>.1 || load>.1);
+    const power=flying?(active?1:.44):0;
+    set(g.rotor.freq,rpmAir+.6*Math.sin(elapsed*3.2));
+    set(g.hub.freq,rpmAir*1.045+.43*Math.sin(elapsed*3.9));
+    set(g.rotor.level,power*(.085+lift*.04));
+    set(g.hub.level,power*.068);
+    set(g.rumble.freq,flying?365+wind*220:102+rpm*115);
+    set(g.rumble.level,flying ? .38*power : .095+load*.25);
+    set(g.flutter.freq,rpmAir*.38);
+    set(g.flutter.level,power*.19);
+  }
+
+  function ping(type){
+    if(!ctx || !enabled || ctx.state==='closed')return;
+    const now=ctx.currentTime;
+    const bump=type==='bump';
+    if(bump){
+      if(now-lastBump<.22)return;
+      lastBump=now;
+    }
+    const notes=bump?[[156,.15,0]]:cues[type];
+    if(!notes)return;
+    for(const [hz,duration,delay] of notes){
+      const osc=ctx.createOscillator(), vol=ctx.createGain();
+      const start=now+delay;
+      osc.type=bump?'triangle':'sine';
+      osc.frequency.setValueAtTime(hz,start);
+      if(bump)osc.frequency.exponentialRampToValueAtTime(38,start+duration);
+      vol.gain.setValueAtTime(0,start);
+      vol.gain.linearRampToValueAtTime(bump ? .31 : .112,start+.009);
+      vol.gain.exponentialRampToValueAtTime(.0001,start+duration);
+      osc.connect(vol);
+      vol.connect(g.out);
+      osc.start(start);
+      osc.stop(start+duration+.012);
+      osc.onended=()=>{osc.disconnect();vol.disconnect();};
+    }
+  }
+  return {enable,update,ping};
+}

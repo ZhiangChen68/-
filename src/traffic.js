@@ -1,0 +1,359 @@
+import * as THREE from 'three';
+
+// Right-hand lanes. A route consists of tangent straights and quarter circles,
+// indexed by distance so speed stays continuous when a car enters a corner.
+const Q = Math.PI / 2;
+const LAYOUT = [
+  // West/east block indices, north/south rows, turn sign, vehicle count per bank.
+  [0,1,-3,2, 1,4], [0,1,-1,3,-1,4], [0,2,-2,1, 1,3],
+  [0,3,-3,3,-1,3], [1,3,-5,-1,1,2], [1,2,1,5,-1,2],
+  [2,5,-3,3,1,2], [3,6,2,7,-1,1], [3,7,-7,-2,-1,1]
+];
+
+function route(bank, spec, nodes) {
+  const [a,b,north,south,turn] = spec;
+  const x0=bank*(264+240*a), x1=bank*(264+240*b);
+  const l=Math.min(x0,x1), r=Math.max(x0,x1), t=north*240, btm=south*240;
+  const corners = [[l,t],[r,t],[r,btm],[l,btm]];
+  if(turn<0) corners.reverse();
+  const lane=turn>0 ? 9 : 3, radius=17-turn*lane;
+  const edges=[], stops=[];
+  let length=0;
+  for(let i=0;i<4;i++) {
+    const [x,z]=corners[i], [xx,zz]=corners[(i+1)%4];
+    const dx=Math.sign(xx-x), dz=Math.sign(zz-z);
+    const run=Math.abs(xx-x)+Math.abs(zz-z);
+    edges.push({x:x+17*dx-lane*dz,z:z+17*dz+lane*dx,dx,dz,s:length,straight:run-34});
+    for(let j=240;j<=run;j+=240){
+      const cx=x+j*dx, cz=z+j*dz;
+      if(cz%960===0) continue;
+      const key=cx+','+cz;
+      if(!nodes.has(key)){
+        const offset=((Math.abs(cx)-264)/240*4 + (cz/240-1)*3 + (cx>0 ? 6 : 0)+60)%30;
+        nodes.set(key,{x:cx,z:cz,offset,owner:null});
+      }
+      const corner=j===run;
+      stops.push({s:length+j-17-22,node:nodes.get(key),ns:dz!==0,corner,
+        clearance:corner ? 14+radius*Q : 49});
+    }
+    length+=run-34+radius*Q;
+  }
+  return {length,edges,stops,radius,turn};
+}
+
+function sample(car) {
+  const {edges,turn,radius}=car.route;
+  let i=3;
+  while(i>0 && car.s<edges[i].s) i--;
+  const e=edges[i], d=car.s-e.s, rad=Math.max(0,d-e.straight)/radius;
+  const sn=Math.sin(rad), cs=Math.cos(rad);
+  const fwd=Math.min(d,e.straight)+sn*radius, side=turn*radius*(1-cs);
+  car.x=e.x+e.dx*fwd-e.dz*side;
+  car.z=e.z+e.dz*fwd+e.dx*side;
+  car.dx=e.dx*cs-e.dz*turn*sn;
+  car.dz=e.dz*cs+e.dx*turn*sn;
+  car.yaw=Math.atan2(-car.dx,-car.dz);
+  car.curve=rad>0;
+}
+
+// A short all-red interval separates perpendicular traffic phases.
+function signal(time,node,ns){
+  const t=(time+node.offset+(ns?0:15))%30;
+  return t<11.8 ? 2 : t<13.6 ? 1 : 0;
+}
+
+function step(car,dt,time,player,cars) {
+  const {route:r,speed:v}=car;
+  if(car.claim && car.claim.remaining<=0){
+    car.claim.node.owner=null;
+    car.claim=null;
+  }
+  const cornerSpeed=r.turn>0?6.4:9.7;
+  let target=car.curve?cornerSpeed:car.cruise;
+  const stop=r.stops[car.next];
+  let gap=stop.s-car.s;
+  if(gap<0) gap+=r.length;
+  if(gap<60){
+    const node=stop.node;
+    if(stop.corner) target=Math.min(target, Math.sqrt(cornerSpeed**2+6.6*(gap+5)));
+    if(node.owner!==car.id){
+      const green=signal(time,node,stop.ns)===2;
+      // A reservation keeps oncoming traffic out of a turning car's path.
+      if(green && !node.owner && gap<Math.max(3,v*v/9+3)){
+        node.owner=car.id;
+        car.claim={node,remaining:gap+stop.clearance};
+      }else if(!green || node.owner) target=Math.min(target,Math.sqrt(9.6*gap));
+    }
+  }
+
+  for(let i=0;i<=cars.length;i++){
+    const other=i===cars.length?player:cars[i];
+    if(!other || other===car || other.y>2.2) continue;
+    const x=other.x-car.x, z=other.z-car.z;
+    if(Math.abs(x)>45 || Math.abs(z)>45) continue;
+    const dist=x*car.dx+z*car.dz;
+    const wide=other.kind==='air';
+    if(dist<=0 || dist>42 || Math.abs(x*car.dz-z*car.dx)>(wide?5.7:2.25)) continue;
+    const dot=other===player?
+      -(Math.sin(other.yaw)*car.dx+Math.cos(other.yaw)*car.dz):other.dx*car.dx+other.dz*car.dz;
+    if(dot<0.4 && dist>10 && !wide) continue;
+    const followSpeed=Math.max(0,other.speed*dot);
+    const room=dist-(wide?8.8:6.2);
+    target=Math.min(target,Math.sqrt(followSpeed**2+11*Math.max(0,room)),
+      Math.max(0,followSpeed+0.85*(room-0.6*v)));
+  }
+  car.brake=target<v-0.35 || v<0.45;
+  car.speed=v+THREE.MathUtils.clamp(target-v,-7*dt,2.9*dt);
+  // Keep a positive tolerance so a fractional final step cannot cross a red line.
+  const locked=stop.node.owner!==car.id && gap<10;
+  const travel=(car.speed+v)*0.5*dt;
+  const move=locked? Math.min(travel,Math.max(0,gap-.004)):travel;
+  if(move<travel)car.speed=0;
+  if(car.claim) car.claim.remaining-=move;
+  if(move>=gap && !locked) car.next=(car.next+1)%r.stops.length;
+  car.s=(car.s+move)%r.length;
+  sample(car);
+}
+
+// Batch trim, glazing and wheels into one vertex-coloured mesh per body style.
+function batch(){
+  const p=[], colors=[];
+  const color=new THREE.Color();
+  function vertex(x,y,z){p.push(x,y,z);colors.push(color.r,color.g,color.b)}
+  function add(geo,hex,x,y,z,rx=0,ry=0,rz=0){
+    geo.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z);
+    const position=geo.attributes.position, index=geo.index;
+    color.set(hex);
+    for(let i=0;i<(index?index.count:position.count);i++){
+      const j=index?index.getX(i):i;
+      vertex(position.getX(j),position.getY(j),position.getZ(j));
+    }
+    geo.dispose();
+  }
+  function box(c,x,y,z,w,h,d,rx,ry,rz){
+    add(new THREE.BoxGeometry(w,h,d),c,x,y,z,rx,ry,rz);
+  }
+  function quad(c,a,b,d,e){
+    color.set(c);
+    for(const item of [a,b,d,a,d,e]) vertex(...item);
+  }
+  function cylinder(c,x,y,z,rt,rb,h,segments,rx,rz){
+    add(new THREE.CylinderGeometry(rt,rb,h,segments),c,x,y,z,rx,0,rz);
+  }
+  function geometry(){
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    g.computeVertexNormals();
+    return g;
+  }
+  return {box,quad,cylinder,geometry};
+}
+
+const PAINTS=[0xf8f4e8,0x517796,0xf6f4ee,0x435664,0x95aaad,0xc6d1e1,0xf4efec,0x478e96,0x623b4c,0x2f394a];
+function carShape(model){
+  const body=batch(), trim=batch(), hatch=model===1, taxi=model===2;
+  const paint=0xffffff, glass=0x203541, black=0x141822, chrome=0xc7ccd0;
+  const y=hatch?1.52:1.42, tail=hatch?1.20:0.74, back=hatch?1.69:1.62;
+  const profiles=[
+    [-2.26,.73,.69],[-2.06,.90,.79],[-1.79,.94,.84],[-1.58,.96,.85],[-1.39,.96,.87],
+    [-1.15,.96,.89],[-.96,.95,.89],[-.55,.94,.89],[.94,.95,.91],
+    [1.12,.96,.91],[1.36,.96,.91],[1.58,.96,.91],[1.79,.94,.90],[2.06,.90,.88],[2.19,.76,.81]
+  ].map(([z,w,h])=>{
+    const d=Math.abs(z)-1.365, bottom=Math.abs(d)<.40 ? .34+Math.sqrt(.16-d*d) : .18;
+    const half=[[0,.16,z],[w-.055,bottom,z],[w,Math.max(.39,bottom+.03),z],[w,h-.09,z],[w-.13,h,z],[0,h+.014,z]];
+    return half.concat(half.slice(1,-1).reverse().map(([x,y,z])=>[-x,y,z]));
+  });
+  for(let i=1;i<profiles.length;i++){
+    const a=profiles[i-1], b=profiles[i];
+    for(let j=0;j<a.length;j++){
+      const k=(j+1)%a.length;
+      body.quad(paint,a[j],b[j],b[k],a[k]);
+    }
+  }
+  body.box(paint,0,.40,-2.225,1.50,.50,.09);
+  body.box(paint,0,.49,2.14,1.58,.62,.11);
+  body.box(paint,0,y-.015,(tail-.34)/2,1.33,.074,tail+.36);
+  trim.quad(glass,[-.79,.86,-1.20],[.79,.86,-1.20],[.65,y,-.34],[-.65,y,-.34]);
+  trim.quad(0x29404d,[.79,.88,back],[-.79,.88,back],[-.65,y,tail],[.65,y,tail]);
+  trim.box(black,0,.33,-2.28,1.16,.23,.036);
+  trim.box(black,0,.145,-2.231,1.52,.066,.195);
+  trim.box(0x244b82,0,.36,-2.304,.47,.145,.02);
+  trim.box(chrome,0,.37,-2.316,.31,.055,.005);
+  trim.box(chrome,0,.546,-2.283,.13,.036,.02);
+  trim.box(black,0,.20,2.205,1.44,.105,.04);
+  trim.box(0x244b82,0,.465,2.20,.47,.145,.02);
+  trim.box(chrome,0,.468,2.215,.32,.05,.005);
+  trim.box(chrome,0,.605,2.20,.16,.031,.018);
+  trim.box(0x27303b,0,.20,0,1.61,.12,3.91);
+  if(taxi){
+    trim.box(0xe8c04d,0,y+.12,.12,.72,.20,.26);
+    trim.box(0x126563,0,y+.12,.12,.52,.11,.274);
+  }
+  for(const side of [-1,1]){
+    const a=[side*.835,.85,-1.21], b=[side*.66,y,-.34], c=[side*.66,y,tail], d=[side*.84,.88,back];
+    trim.quad(glass,a,b,c,d);
+    body.quad(paint,a,[.77*side,.85,-1.21],[.595*side,y,-.34],b);
+    body.quad(paint,c,[.515*side,y,tail],[.67*side,.87,back],d);
+    trim.quad(black,[.845*side,.864,.18],[.675*side,y,.13],[.675*side,y,.245],[.845*side,.864,.325]);
+    trim.box(black,side*.936,.31,0,.025,.068,1.93);
+    trim.box(black,side*.907,.942,-.755,.27,.102,.15);
+    body.box(paint,side*.96,.977,-.78,.16,.061,.155);
+    for(const z of [.04,1.02]) trim.box(chrome,side*.935,.794,z,.034,.033,.184);
+    if(taxi) trim.box(0x137476,side*.958,.55,0,.014,.205,1.93);
+    for(const z of [-1.365,1.365]){
+      trim.cylinder(black,side*.837,.34,z,.339,.339,.226,16,0,Q);
+      trim.cylinder(0x455361,side*.954,.34,z,.222,.24,.018,12,0,Q);
+      const point=(a,r)=>[side*.97,.34+r*Math.cos(a),z+r*Math.sin(a)];
+      for(let k=0;k<6;k++){
+        const a=k*Math.PI/3;
+        trim.quad(chrome,point(a-.59,.044),point(a-.16,.207),point(a+.14,.207),point(a+.59,.044));
+      }
+    }
+  }
+  return [body.geometry(),trim.geometry()];
+}
+
+function lampShape(front){
+  const g=batch();
+  for(const s of [-1,1]){
+    g.box(0xffffff,s*.57,front ? .587 : .698,front?-2.281:2.209,.38,front ? .084 : .103,.047);
+    g.box(0xffffff,s*.798,front ? .585 : .695,front?-2.215:2.14,.071,.090,.225,0,(front?1:-1)*s*.57);
+  }
+  if(!front) g.box(0xffffff,0,.691,2.208,.8,.026,.035);
+  return g.geometry();
+}
+
+function signalMast(){
+  // Seen while heading north. The next three orientations are instanced.
+  const m=batch(), steel=0x657587, dark=0x172435, back=0x314556;
+  m.cylinder(steel,14.5,3.45,0,.105,.159,6.90,8);
+  m.cylinder(dark,14.5,.70,0,.18,.22,1.4,8);
+  for(const y of [.44,.88])m.cylinder(0xe9b35b,14.5,y,0,.217,.217,.17,8);
+  m.cylinder(steel,9.1,6.65,0,.091,.124,10.8,8,0,Q);
+  m.box(steel,12.85,6.15,0,3.32,.106,.106,0,0,.305);
+  m.box(back,6,6.19,.10,2.66,.966,.25);
+  m.box(dark,6,6.19,.25,2.55,.891,.103);
+  for(const x of [5.2,6,6.8]){
+    m.cylinder(0x0e1721,x,6.19,.316,.298,.298,.06,12,Q);
+    m.box(dark,x,6.53,.443,.687,.06,.417);
+  }
+  return m.geometry();
+}
+
+function gradient(light){
+  const size=64, pixels=new Uint8Array(size*size*4);
+  for(let i=0;i<size*size;i++){
+    const r=Math.hypot((i%size-31.5)/32,(Math.floor(i/size)-31.5)/32);
+    const a=light? (r<.355 ? 1:Math.max(0,1-r)**3*1.4) : Math.max(0,1-r**3)**1.8;
+    pixels.set([255,255,255,Math.round(a*255)],i*4);
+  }
+  const tex=new THREE.DataTexture(pixels,size,size);
+  tex.magFilter=THREE.LinearFilter;
+  tex.needsUpdate=true;
+  return tex;
+}
+
+export function makeTraffic(scene){
+  const nodes=new Map(), cars=[];
+  let seed=4581;
+  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+  for(const bank of [-1,1]) for(const spec of LAYOUT){
+    const path=route(bank,spec,nodes);
+    for(let i=0;i<spec[5];i++){
+      const model=cars.length%5===0?2:cars.length%3===1?1:0;
+      const car={id:cars.length+1,route:path,x:0,y:.05,z:0,dx:0,dz:0,yaw:0,speed:10,cruise:11+random()*5.8,
+        claim:null,next:0,model,brake:false,paint:model===2?0xffbc36:PAINTS[Math.floor(random()*PAINTS.length)]};
+      for(let trial=0;trial<50;trial++){
+        car.s=random()*path.length;
+        if(bank===-1&&i===0&&spec===LAYOUT[0])car.s=path.edges[1].s+720-17+195;
+        if(bank===-1&&i===0&&spec===LAYOUT[1])car.s=path.edges[1].s+720-17-285;
+        sample(car);
+        if(Math.hypot(car.x+255,car.z-330)<42 || car.curve) continue;
+        const along=car.dz?car.z:car.x-24*Math.sign(car.x);
+        if(Math.abs(along-240*Math.round(along/240))<44) continue;
+        if(!cars.some(c=>(c.x-car.x)**2+(c.z-car.z)**2<58**2)) break;
+      }
+      car.next=Math.max(0,path.stops.findIndex(p=>p.s>=car.s));
+      cars.push(car);
+    }
+  }
+
+  const group=new THREE.Group();
+  group.name='滨江车流';
+  scene.add(group);
+  function inst(geometry,material,count){
+    const batch=new THREE.InstancedMesh(geometry,material,count);
+    batch.frustumCulled=false;
+    batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    group.add(batch);
+    return batch;
+  }
+  const paint=new THREE.MeshStandardMaterial({roughness:.32,metalness:.30,side:THREE.DoubleSide});
+  const trim=new THREE.MeshStandardMaterial({roughness:.47,metalness:.18,vertexColors:true,side:THREE.DoubleSide});
+  const models=[0,1,2].map(model=>carShape(model).map((g,i)=>inst(g,i?trim:paint,cars.length)));
+  const front=inst(lampShape(true),new THREE.MeshBasicMaterial({color:0xfff2ce,toneMapped:false}),cars.length);
+  const rear=inst(lampShape(false),new THREE.MeshBasicMaterial({toneMapped:false}),cars.length);
+  const shade=inst(new THREE.PlaneGeometry(3.15,6.55).rotateX(-Q).translate(0,.031,0),
+    new THREE.MeshBasicMaterial({color:0x150e1e,map:gradient(false),transparent:true,opacity:.74,depthWrite:false}),cars.length);
+  const mobile=[...models.flat(),front,rear,shade];
+  const red=new THREE.Color(0xe32615), brake=new THREE.Color(2.12,.085,.032);
+  const m=new THREE.Matrix4(), tint=new THREE.Color();
+  const poles=inst(signalMast(),trim,nodes.size*4);
+  const lamps=inst(new THREE.PlaneGeometry(1.56,1.56),
+    new THREE.MeshBasicMaterial({map:gradient(true),transparent:true,depthWrite:false,toneMapped:false}),nodes.size*4);
+  const colors=[new THREE.Color(0xff3623),new THREE.Color(0xffc21d),new THREE.Color(0x33ff95)];
+  const lens=new THREE.Matrix4();
+  let lastTime=Infinity, lastX=Infinity,lastZ=Infinity;
+  function updateSignals(time,x,z){
+    if(Math.abs(lastTime-time)<.10 && Math.abs(lastX-x)+Math.abs(lastZ-z)<60) return;
+    lastTime=time;lastX=x;lastZ=z;
+    let count=0;
+    for(const node of nodes.values()){
+      if((node.x-x)**2+(node.z-z)**2>800*800)continue;
+      for(let side=0;side<4;side++){
+        const yaw=side*Q;
+        const state=signal(time,node,side%2===0);
+        m.makeRotationY(yaw).setPosition(node.x-18.8*Math.sin(yaw),0,node.z-18.8*Math.cos(yaw));
+        poles.setMatrixAt(count,m);
+        lens.makeTranslation(5.2+state*.8,6.19,.357);
+        m.multiply(lens);
+        lamps.setMatrixAt(count,m);
+        lamps.setColorAt(count,colors[state]);
+        count++;
+      }
+    }
+    for(const obj of [poles,lamps]){
+      obj.count=count;
+      obj.instanceMatrix.needsUpdate=true;
+      if(obj.instanceColor)obj.instanceColor.needsUpdate=true;
+    }
+  }
+  function update(dt,time,player){
+    const x=player?.x??-255, z=player?.z??330;
+    let n=0;
+    for(const [a,b] of models) a.count=b.count=0;
+    for(const car of cars){
+      if(dt>0) step(car,dt,time,player,cars);
+      if((car.x-x)**2+(car.z-z)**2>970*970)continue;
+      m.makeRotationY(car.yaw).setPosition(car.x,car.y,car.z);
+      const [a,b]=models[car.model];
+      a.setColorAt(a.count,tint.setHex(car.paint));
+      a.setMatrixAt(a.count++,m);
+      b.setMatrixAt(b.count++,m);
+      front.setMatrixAt(n,m);
+      rear.setMatrixAt(n,m);
+      rear.setColorAt(n,car.brake?brake:red);
+      shade.setMatrixAt(n,m);
+      n++;
+    }
+    front.count=rear.count=shade.count=n;
+    for(const obj of mobile){
+      obj.instanceMatrix.needsUpdate=true;
+      if(obj.instanceColor)obj.instanceColor.needsUpdate=true;
+    }
+    updateSignals(time,x,z);
+  }
+  update(0,0,null);
+  return {update,cars};
+}

@@ -1,0 +1,176 @@
+import {stations,bridges,overBridge} from './roads.js'
+import {dist,clamp,swapStation} from './physics.js'
+import {missions} from './routes.js'
+export const el=id=>document.getElementById(id)
+const paths={
+ flag:'M5 21V4M5 5C9 -1 14 10 20 4V15C14 21 10 10 5 16',
+ map:'M3 5L9 2 15 5 21 2V19L15 22 9 19 3 22ZM9 2V19M15 5V22',
+ mute:'M11 3V21L5 15H2V9H5ZM16 9L22 15M22 9L16 15',
+ sound:'M11 3V21L5 15H2V9H5ZM15 8Q19 12 15 16M18 4Q26 12 18 20',
+ pause:'M6 4H9V20H6ZM15 4H18V20H15Z',close:'M5 5L19 19M19 5L5 19',
+ location:'M20 10C20 16 12 22 12 22S4 16 4 10A8 8 0 0 1 20 10ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10Z',
+ car:'M3 12L6 6H18L21 12V18H3ZM3 12H21M6 18V20M18 18V20M6 15H8M16 15H18',
+ air:'M12 2L13 3V9L21 14V16L13 14V19L16 21V22L12 21L8 22V21L11 19V14L3 16V14L11 9V3Z'
+}
+export const icon=id=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[id]+'"/></svg>'
+for(const a of document.querySelectorAll('[data-icon]'))a.innerHTML=icon(a.dataset.icon)
+export const btn=(id,label,cls='soft')=>'<button class="'+cls+'" data-action="'+id+'">'+label+'</button>'
+export const heading=(s,t)=>'<span class="label">'+s+'</span><h2>'+t+'</h2>'
+export const key=t=>'<kbd>'+t+'</kbd>'
+export const fmtDist=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
+export function zone(p){
+ if(overBridge(p.x,p.z)&&p.y>1)return p.z>500?'南浦大桥':p.z< -500?'北滨大桥':'浦江大桥'
+ if(Math.abs(p.x)<210)return '黄浦江'
+ if(p.x<0)return p.x< -745?'静安街区':p.z< -550?'北外滩':p.z>820?'滨江公园':'外滩大道'
+ return p.z<0?(p.x>1100?'浦东新区':'陆家嘴'):p.x>700?'东港新区':'滨江东路'
+}
+const color='#74ffe1',orange='#ffbf67',pi=Math.PI,tau=pi*2
+function line(c,x,y,u,v,col,w=1){
+ c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.lineWidth=w;c.strokeStyle=col;c.stroke()
+}
+function text(c,s,x,y,f,col='white'){
+ c.font=f+' Arial,"Microsoft YaHei UI",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=col;c.fillText(s,x,y)
+}
+function arc(c,r,a,b,col,w){
+ c.beginPath();c.arc(0,0,r,a,b);c.lineWidth=w;c.strokeStyle=col;c.stroke()
+}
+function disk(c,x,y,r,col){
+ c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,tau);c.fill()
+}
+function dial(p){
+ const c=el('meter').getContext('2d'),air=p.kind==='air',sp=Math.round(Math.hypot(p.speed,p.strafe)*3.6)
+ c.clearRect(0,0,600,544);c.save();c.translate(300,275);c.scale(2,2)
+ const start=pi*.77,end=pi*2.23,gear=p.gear
+ const amt=air?sp/220:sp/260,value=air?amt:p.rpm/10000
+ const g=c.createRadialGradient(0,0,30,0,0,134)
+ g.addColorStop(0,'rgba(5,18,34,.82)');g.addColorStop(.72,'rgba(7,20,39,.6)');g.addColorStop(1,'rgba(7,20,39,0)')
+ disk(c,0,0,135,g)
+ arc(c,107,start,end,'#eaffff50',6)
+ arc(c,107,start,start+Math.max(.014,value)*(end-start),p.boost?orange:color,6)
+ for(let j=0;j<=40;j++){
+  let a=start+j*(end-start)/40
+  let r=j%5?98:93
+  line(c,Math.cos(a)*r,Math.sin(a)*r,101*Math.cos(a),101*Math.sin(a),j>33?'#ff945d':j%5?'#ffffff8f':'white',j%5?1.25:2.1)
+  if(!air&&j%4===0)text(c,j/4,Math.cos(a)*81,Math.sin(a)*81,'bold 11px',j>33?'#ff9d74':'#dae3eb')
+ }
+ text(c,air?'EV   /   X4':'GT   /   07',0,-49,'italic bold 13px',color)
+ c.save();c.scale(.87,1);text(c,String(sp).padStart(3,'0'),0,-3,'italic 900 79px');c.restore()
+ text(c,'KM/H',air?0:-12,44,'italic bold 14px','#ecf4f8')
+ if(!air){c.fillStyle='#79f3dc';c.beginPath();c.roundRect(19,32,24,23,6);c.fill();text(c,gear,31,45,'italic 900 16px','#0e1a2a')}
+ if(air)text(c,'ALT  '+Math.round(p.y)+' m',0,78,'bold 20px',color)
+ else{
+  text(c,p.boost?'BOOST':'N₂O',0,82,'italic bold 14px',p.boost?orange:color)
+  c.transform(1,0,-.31,1,0,0)
+  for(let j=0;j<18;j++){c.fillStyle=j/18<p.charge?(p.boost?orange:color):'#ffffff40';c.fillRect(j*8-40,98,6,6)}
+ }
+ c.restore()
+}
+function compass(p){
+ const c=el('compass').getContext('2d')
+ c.clearRect(0,0,600,82);c.save();c.translate(300,0)
+ const heading=(-p.yaw*180/pi%360+360)%360
+ for(let i=Math.floor(heading/5)-12;i<heading/5+12;i++){
+  const u=(i*5-heading)*5.05
+  c.globalAlpha=Math.min(1,(306-Math.abs(u))/85)*.9
+  if(i%9===0)text(c,['N','NE','E','SE','S','SW','W','NW'][((i/9)%8+8)%8],u,26,'bold 25px')
+  else line(c,u,22,u,i%3?31:41,'white',2.3)
+ }
+ c.globalAlpha=1;c.fillStyle=color;c.beginPath();c.moveTo(0,44);c.lineTo(-8,61);c.lineTo(8,61);c.fill();c.restore()
+}
+function tag(c,x,y,k,col,r){
+ disk(c,x,y,r+1.5,'#0b1929');disk(c,x,y,r,col)
+ text(c,k,x,y+.8,'bold '+Math.round(r*1.28)+'px','#12253b')
+}
+let cityPlan
+export function makePlan(blocks){
+ cityPlan=document.createElement('canvas');cityPlan.width=cityPlan.height=2048
+ const c=cityPlan.getContext('2d')
+ c.translate(1024,1024);c.scale(.5,.5)
+ for(const b of blocks){
+  if(b.b>25||b.h<4||b.r-b.l<9||b.t-b.f<9||Math.abs(b.r)<207)continue
+  c.fillStyle=b.h>100?'#476278':b.h>40?'#394e64':'#2d4257'
+  c.fillRect(b.l,b.f,b.r-b.l,b.t-b.f)
+ }
+ for(let s of [-1,1]){
+  c.fillStyle='#2a5853';c.fillRect(s>0?211:-245,-2000,34,4000)
+ }
+}
+export function drawMap(canvas,p,m,index,ai,large=false){
+ const c=canvas.getContext('2d'),size=canvas.width
+ c.save();c.clearRect(0,0,size,size);c.translate(size/2,size/2)
+ c.scale(size/400,size/400)
+ const scale=large?.097:.445,centerX=large?0:p.x,centerZ=large?0:p.z
+ const f=(a,b)=>[(a-centerX)*scale,(b-centerZ)*scale]
+ if(!large){c.beginPath();c.arc(0,0,181,0,tau);c.clip();c.rotate(p.yaw)}
+ c.fillStyle=large?'#192b3f':'#0d1b2ef2';c.fillRect(-300,-300,600,600)
+ const str=large?1.75:10
+ if(cityPlan)c.drawImage(cityPlan,...f(-2048,-2048),4096*scale,4096*scale)
+ c.fillStyle='#23566a';c.fillRect(...f(-210,-4800),420*scale,9600*scale)
+ for(let a of [-1,1]){
+  line(c,...f(a*210,-1990),...f(a*210,1990),'#4c98a6',large?1.4:3.2)
+  for(let k=0;k<=7;k++){
+   const px=(264+k*240)*a
+   line(c,...f(px,-1944),...f(px,1944),k===0?'#bed3dc':'#808ea3',str)
+  }
+  for(let z=-1920;z<=1920;z+=240)line(c,...f(211*a,z),...f(1954*a,z),'#8492a6',str)
+ }
+ for(let z of bridges){
+  line(c,...f(-716,z),...f(716,z),'#192738',str+4)
+  line(c,...f(-716,z),...f(716,z),'#f4ddbd',str+1)
+ }
+ if(m){
+  c.beginPath();c.moveTo(...f(p.x,p.z));for(const v of m.points.slice(index))c.lineTo(...f(v.x,v.z))
+  c.strokeStyle=orange;c.lineJoin='round';c.lineWidth=large?2:6;c.stroke()
+  for(let j=index;j<m.points.length;j++)disk(c,...f(m.points[j].x,m.points[j].z),j===index?7:3.4,orange)
+ }
+ if(!large){
+  for(let a of ai)disk(c,...f(a.x,a.z),3.9,'#e6edff')
+  c.rotate(-p.yaw)
+ }else{
+  text(c,'浦西',-101,-119,'bold 14px','#d4e1ee')
+  text(c,'浦东',101,93,'bold 14px','#d4e1ee')
+  text(c,'N',180,-179,'bold 12px')
+  text(c,'滨江公园',-92,127,'bold 11px','#d4e6dd');text(c,'陆家嘴',95,-67,'bold 11px','#dbdded')
+ }
+ function point(x,z){
+  const [u,v]=f(x,z)
+  return large?[u,v]:[u*Math.cos(p.yaw)-v*Math.sin(p.yaw),v*Math.cos(p.yaw)+u*Math.sin(p.yaw)]
+ }
+ if(!m)for(let j=0;j<missions.length;j++){
+  let a=missions[j],u=point(a.start[0],a.start[1])
+  if(j===5)u[0]+=large?19:39
+  tag(c,...u,j+1,orange,large?9:13)
+ }
+ for(const [j,o] of stations.entries())tag(c,...point(o.x,o.z),large?String.fromCharCode(65+j):'H',color,large?9:16)
+ c.save();let pos=point(p.x,p.z)
+ if(!large){arc(c,178,0,tau,'#ffffff85',5);arc(c,171,0,tau,'#1420329a',5)}
+ c.translate(...pos);if(large){c.rotate(-p.yaw);c.scale(.52,.52)}
+ c.beginPath();c.moveTo(0,-22);c.lineTo(-15,18);c.lineTo(0,10);c.lineTo(15,18);c.closePath()
+ c.strokeStyle='#0f2034';c.lineWidth=6;c.stroke();c.fillStyle='#ffffff';c.fill();c.restore()
+ if(!large){const u=point(p.x,p.z-354);disk(c,...u,17,'#182739');text(c,'N',u[0],u[1]+1,'bold 21px')}
+ c.restore()
+}
+const toHTML=(id,v)=>{if(el(id)._markup!==v){el(id).innerHTML=v;el(id)._markup=v}}
+const ctrl=(k,l,id='')=>'<span class="ctrl">'+(id?btn(id,key(k)+l,''):key(k)+l)+'</span>'
+export function hud(p,m,index,clock,score,ai,station,nearest,tagPos){
+ const gt=el('hud').classList.contains('gt')
+ if(!gt){dial(p);compass(p)}
+ drawMap(el('radar'),p,m,index,ai)
+ toHTML('location',icon('location')+zone(p))
+ const air=p.kind==='air'
+ toHTML('keys',ctrl('WASD',air?'飞行':'驾驶')+ctrl('Space',air?'上升':'手刹')+(air?ctrl('X','下降')+ctrl('Q F','平移'):'')+ctrl('Shift','加速')+ctrl('C',air?'视角':'GT 座舱','cam')+(m?ctrl('R','重试','retry'):ctrl('E','换乘','swap')))
+ let v=''
+ if(m)v=''
+ else if(station>=0)v=btn('swap',key('E')+' '+stations[station].name+' · 换乘'+(air?'跑车':'飞行器'),'')
+ else if(nearest>=0)v=btn('enter'+nearest,key('Enter')+' '+missions[nearest].name,'')
+ else if(air&&p.landed)v=btn('lift',key('Space')+' 垂直起飞','')
+ toHTML('call',v)
+ el('racebox').hidden=!m
+ if(m)toHTML('racebox',m.name+'　'+Math.min(index+1,m.points.length)+' / '+m.points.length+'<em>'+m.fmt(m.id===1?score:clock)+'</em><i>'+(clock===0?(m.landing?'按住空格起飞，升至 75 米':air?'按 W 或空格开始':'按 W 开始'):m.landing&&index===2?'落在 H 区内 · X 下降':m.air?'目标高度 '+Math.round(m.points[index].y)+' m':m.brief)+'</i>')
+ const way=el('way')
+ way.hidden=!tagPos
+ if(tagPos){
+  way.style.left=tagPos.x+'px';way.style.top=(gt?Math.min(innerHeight*.37,tagPos.y):tagPos.y)+'px';way.style.color=m?orange:color
+  toHTML('way','<b>'+tagPos.title+'</b><i></i>')
+ }
+}

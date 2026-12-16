@@ -1,0 +1,8 @@
+/node_modules/
+/work/
+/outputs/*
+!/outputs/浦江飞驰.html
+*.log
+.env
+.env.*
+!.env.example

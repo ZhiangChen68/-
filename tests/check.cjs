@@ -1,0 +1,123 @@
+const {chromium}=require('playwright-core'),{pathToFileURL}=require('url'),path=require('path'),assert=require('node:assert/strict'),fs=require('fs')
+const url=pathToFileURL(path.resolve('outputs/浦江飞驰.html')).href
+const channels=process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge']
+async function smoke(channel){
+ const b=await chromium.launch({channel,headless:true,args:['--enable-unsafe-swiftshader','--mute-audio']})
+ try{
+  const problems=[]
+  const p=await b.newPage({viewport:{width:1120,height:710},offline:true})
+  p.setDefaultTimeout(12000)
+  p.on('pageerror',e=>problems.push(e.message))
+  p.on('console',m=>{if(m.type()==='error')problems.push(m.text())})
+  p.on('request',r=>{if(/^https?:/.test(r.url()))problems.push(r.url())})
+  await p.goto(url)
+  await p.waitForSelector('#boot',{state:'hidden'})
+  const press=k=>p.keyboard.press(k)
+  const hit=a=>p.locator('[data-action="'+a+'"]').first().click()
+  const wait=async fn=>p.waitForFunction(fn)
+  await wait(()=>document.querySelector('#keys').innerText.includes('手刹'))
+  await p.keyboard.down('w');await p.waitForTimeout(510);await p.keyboard.up('w')
+  await press('c')
+  await wait(()=>document.getElementById('hud').classList.contains('gt'))
+  assert.equal(await p.locator('#dial').isVisible(),false)
+  assert.equal(await p.locator('.backView').isVisible(),true)
+  await p.keyboard.down('a');await p.waitForTimeout(370);await p.keyboard.up('a')
+  await p.locator('.backView').click()
+  await wait(()=>!document.getElementById('hud').classList.contains('gt'))
+  assert.equal(await p.locator('#dial').isVisible(),true)
+  await press('r');await press('v');await press('v')
+  for(let i=0;i<4;i++){
+    await press('m');await hit('pad'+i);await press('e')
+    await wait(()=>document.querySelector('#keys').innerText.includes('飞行'))
+    await press('e');await wait(()=>document.querySelector('#keys').innerText.includes('手刹'))
+  }
+  await press('c')
+  await wait(()=>document.getElementById('hud').classList.contains('gt'))
+  await press('e');await wait(()=>document.querySelector('#keys').innerText.includes('飞行'))
+  assert.equal(await p.locator('#hud.gt').count(),0)
+  assert.equal(await p.locator('#dial').isVisible(),true)
+  await press('c')
+  await p.keyboard.down('Space');await p.waitForTimeout(720);await p.keyboard.up('Space')
+  await wait(()=>document.querySelector('#call').innerText.length===0)
+  await p.keyboard.down('x');await wait(()=>document.querySelector('#call').innerText.includes('跑车'));await p.keyboard.up('x')
+  await press('Escape');await hit('quality0');await hit('quality2');await hit('help')
+  await wait(()=>document.querySelector('#content').innerText.includes('平移'))
+  await press('Escape');await press('g');await hit('enter1')
+  await wait(()=>document.querySelector('#racebox').innerText.includes('高架极速'))
+  await p.keyboard.down('w');await wait(()=>!document.querySelector('#racebox').innerText.includes('按 W'))
+  await p.keyboard.up('w');await press('r')
+  await wait(()=>document.querySelector('#racebox').innerText.includes('按 W'))
+  await press('Escape');await hit('free');await press('Escape');await hit('home')
+  await p.reload();await p.waitForSelector('#boot',{state:'hidden'})
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('pujiang.drive.v1')).quality),2)
+  await press('Escape');await wait(()=>document.querySelector('#menu').innerText.includes('已暂停'))
+  await hit('close');await press('g');await hit('enter4')
+  await press('c');await p.waitForTimeout(320)
+  assert.equal(await p.locator('#racebox').isVisible(),true)
+  if(channel==='chrome'){
+   // Keep simulation identical, drive one actual packaged event with keyboard controls.
+   await p.setViewportSize({width:600,height:368})
+   await p.addInitScript(()=>{
+    const raf=window.requestAnimationFrame.bind(window)
+    let now=0
+    window.requestAnimationFrame=fn=>raf(t=>{
+     if(fn.name!=='bound'&&window.fast){now=Math.max(now,t)+118;fn(now)}
+     else fn(t)
+    })
+   })
+   await p.reload()
+   await press('g');await hit('enter1')
+   await p.keyboard.down('w');await p.keyboard.down('Shift')
+   await p.evaluate(()=>{window.fast=true})
+   await p.waitForFunction(()=>document.getElementById('content').innerText.includes('个人纪录')||document.getElementById('content').innerText.includes('个人最佳'),{},{timeout:62000,polling:300})
+   await p.keyboard.up('w');await p.keyboard.up('Shift')
+   await p.reload()
+   await press('g')
+   const score=await p.locator('[data-action=enter1]').innerText()
+   assert(score.includes('金牌 260 km/h'),score)
+   console.log('Record saved and reloaded on file URL')
+  }
+  assert.deepEqual(problems,[])
+  console.log(channel,'passed offline cold start, swap x4, takeoff/landing, controls, pause, settings, reload, retry, exit, cameras')
+ }finally{await b.close()}
+}
+async function core(){
+ const {solids,move,spawn,swapStation}=await import('../src/physics.js')
+ const {H}=await import('../src/roads.js')
+ const world=solids();world.addBox(1000,260,50,20,50)
+ let crash=0
+ const step=(p,n,...keys)=>{for(let j=0;j<n;j++)move(p,k=>keys.includes(k),1/90,world,[],()=>{crash++})}
+ let p=spawn('car',-264,650)
+ assert.equal(p.gear,'N')
+ assert.equal(p.rpm,900)
+ step(p,30,'KeyS');assert.equal(p.gear,'R')
+ step(p,25,'KeyW');assert.equal(p.gear,'1')
+ const gears=new Set(),peak=[]
+ for(let i=0;i<360;i++){
+  step(p,1,'KeyW','ShiftLeft')
+  gears.add(p.gear)
+  assert(p.rpm>=900&&p.rpm<=9600)
+  peak.push(p.rpm)
+ }
+ assert.deepEqual([...gears],['1','2','3','4','5','6'])
+ assert(Math.max(...peak)>8500)
+ step(p,215,'KeyS');assert(['1','2'].includes(p.gear),p.gear)
+ step(p,60,'KeyS');assert.equal(p.gear,'R')
+ console.log('GT transmission, reversals, upshifts, redline and downshifts passed')
+ p=spawn('car',1000,345)
+ step(p,420,'KeyW')
+ assert(crash>0&&p.z>270)
+ p=spawn('car',744,700)
+ step(p,65,'KeyW');step(p,20,'KeyW','KeyD');assert(p.vx>1&&p.yaw<0)
+ step(p,24,'Space','KeyD');assert(Math.abs(p.strafe)>0)
+ p=spawn('air',1000,260,0,75);step(p,200,'ControlLeft')
+ assert(p.landed&&Math.abs(p.y-50)<.2)
+ step(p,110,'Space');assert(p.y>63&&!p.landed)
+ step(p,100);assert(Math.abs(p.vy)<.06)
+ p=spawn('car',-772,8,-Math.PI/2);step(p,1110,'KeyW','ShiftLeft')
+ assert(p.deck&&Math.abs(p.y-H(p.x))<.25&&p.y>25)
+ assert.equal(swapStation(spawn('car',-310,360)),0)
+ assert(!fs.readFileSync('outputs/浦江飞驰.html','utf8').includes('window.testGame='))
+ console.log('Kinematics, solid contacts, bridge height and hover passed')
+}
+;(async()=>{await core();for(const channel of channels)await smoke(channel)})().catch(e=>{console.error(e);process.exitCode=1})
