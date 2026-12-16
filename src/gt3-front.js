@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shareEdge} from './automotive.js'
 import {meshScreen} from './mesh-screen.js'
 
 const sat=T.MathUtils.smoothstep
@@ -52,13 +53,14 @@ export function gt3Nose(frame,m,kit){
  const screen=meshScreen(kit,frame,'#33363b',.008)
  const shadow=led('#060609',{side:T.DoubleSide})
  const dark=std('#181b21',.17,.65,{side:T.DoubleSide,envMapIntensity:.38})
- return ({s,bow,pt,hull,sample,rail,section,axle,arch})=>{
+ return ({s,pt,hull,sample,rail,rows,panel,axle,arch})=>{
+  const section=rows[0]
   const P=(x,y,z)=>[x*s,y,z]
   const skin=(mat,rows)=>loft(frame,mat,rows,s<0)
   const opening=(t,v)=>{
-   const x=.783*t+.002*v*t-.029*t**15*v**7
-   const y=mix(.158+.009*t*t,.321+.008*t+.064*sat(t,.553,.665)-.033*t**21,v)
-   return P(x,y,bow(x,-2.302)+.023*x*x+.034*t**8+.008*(1-v))
+   const x=.794*t+.004*v*t-.026*t**17*v**6
+   const y=mix(.143+.007*t*t,.315+.009*t+.066*sat(t,.532,.657)-.031*t**19,v)
+   return P(x,y,-2.315+.014*(1-v)+.077*t*t+.029*t**9)
   }
   const lip=(t,v,d=0)=>{
    const [x,y,z]=opening(t,v)
@@ -93,14 +95,22 @@ export function gt3Nose(frame,m,kit){
   // shares the section at the lower headlamp surround.
   const outer=brow.at(-1).slice(0,-1).concat(steps(10,.9,0,v=>opening(1,v)))
   const knots=[8,8.22,8.54,8.81,9,9.47,10,10.52,11,11.53,12,12.47,12.84,13,13.5,14,14.5,15,16]
-  skin(paint,outer.map((p,i)=>{
+  const turn=outer.map((p,i)=>{
    const k=knots[i],j=Math.min(15,Math.floor(k))
-   const q=section[j].map((v,l)=>mix(v,section[j+1][l],k-j))
-   return steps(14,0,1,t=>{
-    const u=1-(1-t)**1.7,roll=Math.sin(t*Math.PI)*sat(i,0,6)
-    return [mix(p[0],q[0],u),mix(p[1],q[1],t),mix(p[2],q[2],t*t)-.007*roll]
+   const at=row=>row[j].map((v,l)=>mix(v,row[j+1][l],k-j))
+   const end=at(section),next=at(rows[1])
+   const span=Math.max(0,end[2]-p[2])
+   const bend=sat(i,0,7)
+   const start=[mix(p[0],end[0],.47),p[1],p[2]+.011*bend]
+   const ratio=span*.459/Math.max(.001,next[2]-end[2])
+   const finish=end.map((v,l)=>v+(v-next[l])*ratio)
+   return steps(19,0,1,t=>{
+    const q=1-t
+    return p.map((v,l)=>q**3*v+3*t*q*(q*start[l]+t*finish[l])+t**3*end[l])
    })
-  }))
+  })
+  const wall=skin(paint,turn)
+  shareEdge(panel,section.slice(8).map((p,i)=>i+6),wall,turn.map((r,i)=>(i+1)*r.length-1),8)
   const side=(u,v,h=0)=>{
    const t=mix(.816-.21*v**.921+.031*v**9,.998-.021*v**8,u)
    const [x,y,z]=opening(t,v)
@@ -117,15 +127,24 @@ export function gt3Nose(frame,m,kit){
   rail(metal,bridge.map(r=>r[2]),.0028)
   skin(shadow,steps(24,.027,.988,u=>[side(u,.748,-.002),side(u,.578,-.002)]))
   // One continuous strip rolls around both corners of the front splitter.
-  const profile=(x,z,nx,nz)=>[
-   P(x-.032*nx,.159,z-.08*nz),P(x+.015*nx,.158,z+.039*nz),
-   P(x+.028*nx,.147,z+.066*nz),P(x+.032*nx,.127,z+.075*nz),
-   P(x+.031*nx,.114,z+.073*nz),P(x-.128*nx,.114,z-.119*nz)
-  ]
-  const arc=.853,edgeZ=bow(arc,-2.278)
-  const skirt=steps(51,0,arc,x=>profile(x,bow(x,-2.278),0,-1))
-  skirt.push(...steps(12,0,.5*Math.PI,t=>profile(arc,edgeZ,Math.sin(t),-Math.cos(t))).slice(1))
-  skirt.push(...steps(25,-2.278,axle-arch,z=>profile(sample(hull,z)[1],bow(sample(hull,z)[1],z),1,0)).slice(1))
+  const profile=([x,h,z],angle,reach)=>{
+   const out=Math.sin(angle),forward=Math.cos(angle)
+   const at=(amount,y)=>[x+s*amount*out,h-y,z-amount*forward]
+   return [at(-.063,-.006),at(.001,-.002),at(.008,0),at(reach-.004,.008),
+    at(reach,.014),at(reach-.003,.028),at(reach-.049,.035),at(-.136,.028)]
+  }
+  const skirt=steps(60,0,1,t=>profile(opening(t,0),.244*t,.053-.024*t*t))
+  const arc=turn.at(-1)
+  for(const [i,p] of arc.slice(1).entries()){
+   const t=(i+1)/(arc.length-1)
+   skirt.push(profile(p,mix(.244,1.114,t),mix(.029,.019,t)))
+  }
+  for(const row of rows.slice(1)){
+   const z=row[0][2]
+   if(z>axle-arch)break
+   const u=sat(z,-2.278,-1.942)
+   skirt.push(profile(row.at(-1),mix(1.114,Math.PI/2,u),.019+.005*u))
+  }
   skin(dark,skirt)
   facet(frame,dark,skirt.at(-1))
   // Short upright tyre deflector and tapered side marker.
@@ -144,7 +163,62 @@ export function gt3Nose(frame,m,kit){
    return [pt(x-.002,h+w,z),pt(x+.004*k,h+.81*w,z),
     pt(x+.006*k,h,z),pt(x+.004*k,h-.87*w,z),pt(x-.002,h-w,z)]
   })
-  skin(vent,marker)
-  skin(metal,marker.map(row=>[row[1],row[2]]))
+  skin(vent,marker.map(row=>row.slice(0,2)))
+  skin(metal,marker.map(row=>row.slice(1,3)))
+  skin(vent,marker.map(row=>row.slice(2)))
  }
+}
+
+// Four low-profile light guides sit around recessed projector lenses.
+// Each coordinate is taken in the canted plane of the headlamp housing.
+export function gt3Headlamp(frame,m,kit,{s,top,rail,running,beam}){
+ const {steps,loft,std}=kit
+ const {paint,metal,chrome,vent,glass,trim}=m
+ const point=(x,z,h)=>[s*(.718+.147*x+.011*z),.657+.12*z-.015*x+h,-2.025+.138*z+.025*x-h*.589]
+ const circle=(r,h)=>steps(56,0,Math.PI*2,t=>point(r*Math.cos(t),r*Math.sin(t),h))
+ const skin=(mat,rows)=>loft(frame,mat,rows,s<0)
+ const shell=steps(56,0,2*Math.PI,t=>top(.713+.201*Math.cos(t)+.01*Math.sin(t),-2.036+.242*Math.sin(t),-.004))
+ const rim=circle(1.064,.002)
+ const slope=shell.map((p,i)=>p.map((v,n)=>mix(v,rim[i][n],.546)+(n===1?.008:n===2?-.003:0)))
+ skin(paint,[shell,slope,rim,circle(1.018,.009)])
+ skin(vent,[circle(1.019,.01),circle(.941,.014),circle(.891,.018),circle(.794,.019),circle(.344,.018),circle(0,.018)])
+ rail(chrome,circle(.977,.015),.00335,64)
+ rail(trim,circle(.943,.016),.0029,64)
+ rail(metal,circle(.902,.016),.0034,64)
+ rail(glass,circle(.831,.014),.005,64)
+ const projectors=[]
+ for(const tx of [-1,1])for(const tz of [-1,1]){
+  const z=tz*.326
+  const guide=(u,v,h)=>{
+   const k=tx*(.207+.577*u),y=z+tz*.013*u
+   const factor=1-.41*(u*2-1)**8
+   return point(k,y+v*factor,h-.008*u**3)
+  }
+  // Rolled return around the white daytime strip, with a silver upper edge.
+  const socket=steps(22,0,1,u=>[
+   guide(u,-.147,.006),guide(u,-.102,.022),guide(u,-.047,.028),
+   guide(u,.047,.028),guide(u,.093,.023),guide(u,.149,.007)
+  ])
+  skin(trim,socket)
+  skin(metal,socket.map(r=>r.slice(3,5).map(([x,y,z])=>[x,y+.0004,z-.0007])))
+  const diffuser=steps(20,.032,.971,u=>[
+   guide(u,-.046,.024),guide(u,-.032,.034),guide(u,0,.035),
+   guide(u,.032,.034),guide(u,.046,.024)
+  ])
+  skin(running,diffuser)
+  projectors.push(steps(14,.068,.938,u=>guide(u,0,.043)))
+  // Reflector bowl, lens rim and a glass dome over each optical element.
+  const [x,y,d]=point(.149*tx,.142*tz,.0335)
+  const ring=(r,h)=>steps(28,0,Math.PI*2,t=>[
+   x+r*Math.cos(t),y+r*Math.sin(t),d-h+.197*r*Math.sin(t)
+  ])
+  skin(trim,[ring(.0181,-.039),ring(.0184,.002),ring(.0171,.005)])
+  skin(chrome,[ring(.0171,.005),ring(.016,.006),ring(.0143,.005),ring(.0137,.002)])
+  skin(glass,[ring(.0144,.003),ring(.011,.008),ring(.0078,.009)])
+  skin(beam,[ring(.0078,.009),ring(.004,.0102),ring(0,.0105)])
+ }
+ const cover=std(0x24446a,.14,.107,{side:T.DoubleSide,transparent:true,opacity:.218,depthWrite:false})
+ cover.name='lens cover'
+ skin(cover,[circle(1.009,.012),circle(.931,.033),circle(.815,.044),circle(.58,.054),circle(.31,.061),circle(0,.064)])
+ return projectors
 }

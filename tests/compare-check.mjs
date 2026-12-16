@@ -21,15 +21,24 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
   const key=k=>p.keyboard.press(k)
   await p.waitForFunction(()=>[...document.querySelectorAll('#cars canvas')].every(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(n=>n>15)))
   const settle=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
-  const digest=()=>p.evaluate(()=>['left','right'].map(id=>{
+  const digest=(check='')=>p.evaluate(check=>['left','right'].map(id=>{
    const source=document.getElementById(id),c=document.createElement('canvas')
    c.width=96;c.height=54
    const ctx=c.getContext('2d')
    ctx.drawImage(source,0,0,96,54)
    const data=ctx.getImageData(0,0,96,54).data
+   if(check==='store')source.initial=data
+   if(check==='reset'){
+    // Edge can round a single channel up or down by one when re-rendering.
+    let changed=0
+    for(let i=0;i<data.length;i++)if(data[i]!==source.initial[i]){
+     if(Math.abs(data[i]-source.initial[i])>1||++changed>4)return false
+    }
+    return true
+   }
    return data.reduce((n,v)=>Math.imul(n^v,16777619)>>>0,0)
-  }))
-  const initial=await digest()
+  }),check)
+  const initial=await digest('store')
   assert.notEqual(initial[0],initial[1])
   const handle=p.locator('#handle'),rect=await handle.boundingBox()
   const x=rect.x+rect.width/2,y=rect.y+rect.height/2
@@ -42,7 +51,7 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
   assert(rotated.every((n,i)=>n!==initial[i]),'both models rotate')
   await key('0')
   await settle()
-  assert.deepEqual(await digest(),initial)
+  assert.deepEqual(await digest('reset'),[true,true],'camera reset restores both models')
   await select('after');assert(await handle.isHidden());assert(await active('after'))
   await select('before');assert(await active('before'))
   await select('compare');assert.equal(await handle.getAttribute('aria-valuenow'),'50')

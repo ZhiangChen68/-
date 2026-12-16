@@ -1,9 +1,9 @@
 import {frontStorage} from './frunk.js'
 import * as T from 'three'
 import {gt3Rear,gt3Script} from './gt3-rear.js'
-import {gt3Hood,gt3Nose} from './gt3-front.js'
+import {gt3Hood,gt3Nose,gt3Headlamp} from './gt3-front.js'
 import {crest} from './insignia.js'
-import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,rollArches} from './automotive.js'
+import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,rollArches,runningLamps} from './automotive.js'
 
 const sides=[-1,1], axles=[-1.267,1.19], radius=.368, arch=.385
 const {abs,sin,cos,PI,sqrt,max,min}=Math
@@ -11,7 +11,8 @@ const sat=t=>max(0,min(1,t))
 const blend=(a,b,t)=>a+(b-a)*t
 
 export function porsche(body,m,kit){
- const {paint,glass,trim,chrome,metal,vent,white}=m
+ const {paint,glass,trim,chrome,metal,vent}=m
+ const lamps=runningLamps(kit)
  const {box,pod,strut,loft,facet,sample,steps,bake,badge,contact,bloom,led}=kit
  const frame=new T.Group()
  body.add(frame)
@@ -20,6 +21,8 @@ export function porsche(body,m,kit){
  paint.metalness=.35;paint.roughness=.224
  glass.color.set('#102035')
  const windowGlass=glazing()
+ const beam=led('#b9d6ff',{side:T.DoubleSide})
+ beam.name='matrix projectors'
  const stop=led('#ff2733',{side:T.DoubleSide})
  const reflector=kit.std(0x80101c,.26,.25,{side:T.DoubleSide,emissive:0x320009})
  const flame=led('#48e5ff',{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
@@ -71,6 +74,14 @@ export function porsche(body,m,kit){
    if(z<-2.055){
     const fade=T.MathUtils.smoothstep(z,-2.278,-2.055)
     for(let k=0;k<9;k++)row[k][1]=blend(h-.016*(row[k][0]/w)**2,row[k][1],fade)
+    // Let the apron roll around the intake, getting progressively deeper
+    // towards the splitter. The upper edge stays on the bonnet section.
+    const rise=1-T.MathUtils.smoothstep(z,-2.278,-2.043)
+    for(let k=9;k<row.length;k++){
+     const roll=rise*T.MathUtils.smoothstep(k,8,11)
+     row[k][0]+=s*.031*roll
+     row[k][2]+=.059*roll
+    }
    }
    return row
   }
@@ -124,35 +135,7 @@ export function porsche(body,m,kit){
    emblem.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
    emblem.name='bonnet badge'
   }
-  const light=(x,z,h)=>[s*(.718+.146*x+.014*z),.658+.121*z-.014*x+h,-2.025+.137*z+.025*x-h*.56]
-  const eye=(r,h)=>steps(44,0,2*PI,t=>light(r*cos(t),r*sin(t),h))
-  const base=steps(44,0,2*PI,t=>top(.714+.191*cos(t)+.011*sin(t),-2.039+.226*sin(t),-.003))
-  const edge=eye(1.065,.002)
-  const slope=base.map((point,j)=>point.map((p,k)=>blend(p,edge[j][k],.558)+(k===1?.009:k===2?-.002:0)))
-  loft(frame,paint,[base,slope,edge,eye(1.012,.008)])
-  loft(frame,vent,[eye(1.018,.01),eye(.945,.014),eye(.64,.019),eye(.31,.019),eye(0,.018)])
-  rail(chrome,eye(.961,.019),.0042,52)
-  rail(metal,eye(.876,.018),.0025,52)
-  rail(glass,eye(.801,.019),.005,52)
-  // Each of the four horizontal matrix elements sits in its own reflector.
-  for(const tx of sides)for(const tz of sides){
-   const z=tz*.337
-   const path=steps(12,0,1,u=>{
-    const k=tx*(.236+.511*u),y=z+tz*.016*u
-    const t=(2*u-1)**8
-    return [light(k,y-.092+.046*t,.014),light(k,y-.054+.025*t,.027),
-     light(k,y+.047-.021*t,.028),light(k,y+.091-.035*t,.016)]
-   })
-   loft(frame,metal,path,s>0)
-   loft(frame,white,steps(12,0,1,u=>{
-    const k=tx*(.241+.468*u),h=z+tz*.015*u,w=.027-.012*(u*2-1)**8
-    return [light(k,h-w,.031),light(k,h+w,.031)]
-   }),s<0)
-   pod(frame,chrome,...light(.146*tx,z*.52,.022),.012,.009,.013)
-   pod(frame,glass,...light(.148*tx,z*.52,.031),.01,.009,.009)
-  }
-  const cover=kit.std(0x273e57,.33,.096,{side:T.DoubleSide,transparent:true,opacity:.286,depthWrite:false})
-  loft(frame,cover,[eye(1.009,.012),eye(.912,.031),eye(.66,.049),eye(.34,.057),eye(0,.058)])
+  const segments=gt3Headlamp(frame,m,kit,{s,top,rail,running:lamps.guide(s),beam})
   // Canted windshield, single arcing roof, quarter glass and wide C-pillars.
   const canopy=z=>{
    const [,w,h,b]=sample(roof,z),k=max(.01,h-b)
@@ -231,7 +214,7 @@ export function porsche(body,m,kit){
   rail(paint,sill.map(row=>row[1]),.007)
   gt3Script(frame,kit,s*.941,.226,-.586,.164,.041,s*PI*.5)
   kit.collectDoor(frame,frame.children.length-1,s,'door lettering')
-  front({s,bow,pt,hull,sample,rail,section:rows[0],axle:axles[0],arch})
+  front({s,pt,hull,sample,rail,rows,panel:skin,axle:axles[0],arch})
   // Rear glass to engine deck. The vertical vanes echo the raised centre brake light.
   const deck=(x,z,y)=>top(x,z,y)
   loft(frame,vent,steps(16,1.529,1.982,z=>steps(8,0,.554,x=>deck(x,z,.012))),s<0)
@@ -241,9 +224,6 @@ export function porsche(body,m,kit){
     deck(x+.009,z,.032),deck(x+.011,z,.011)]),s<0)
   }
   rail(stop,steps(11,1.582,1.926,z=>deck(.013,z,.026)),.0085)
-  const segments=sides.flatMap(x=>sides.map(z=>[
-   light(.239*x,.337*z,.044),light(.717*x,.353*z,.044)
-  ]))
   rear({s,pt,top,bow,rail,segments,skin,rows,axle:axles[1],arch})
   const startWing=frame.children.length
   // Swan neck: mount climbs ahead of the wing, hooking back onto its upper skin.
@@ -267,7 +247,7 @@ export function porsche(body,m,kit){
  }
  box(frame,vent,0,.143,0,1.26,.056,3.98)
  // Tail script and recessed number plates.
- box(frame,trim,0,.361,-2.322,.498,.157,.042)
+ box(frame,trim,0,.361,-2.313,.498,.157,.061)
  badge(frame,0,.361,-2.347,.457,.137,'P J  •  9 1 1','#1b2a40','#f7fafe',PI).name='frontLicense'
  box(frame,trim,0,.49,2.309,.486,.145,.026)
  badge(frame,0,.49,2.326,.458,.126,'PJ • 911','#142136','#edf3ff')
@@ -295,7 +275,10 @@ export function porsche(body,m,kit){
  cabinDetail(body,m,kit,'porsche')
  const drive=roadWheels(body,m,kit,[[axles[0],.8005,.34325,.255,20,'255 / 35 ZR20'],[axles[1],.7765,.3612,.315,21,'315 / 30 ZR21']],'gt3')
  contact(body,false)
- return ({speed=0,steer=0,brake=false,boost=false,dt=0,light})=>{
+ return state=>{
+  const {speed=0,steer=0,brake=false,boost=false,dt=0,light}=state
+  lamps.update(state)
+  beam.color.set(light==='off'?0x18304b:light==='high'?0xffffff:0xc7e3ff)
   drive(dt,speed,steer)
   stop.color.set(brake?'#ff998b':light==='off'?'#bf1026':'#ff2741')
   glow.opacity=brake?.556:light==='off'?.04:.193

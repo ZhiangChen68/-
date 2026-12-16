@@ -66,11 +66,11 @@ export function reflectiveCoat(body,m){
  const uniforms={rain:rainSurface(body.name),strength:{value:0},localMap:{value:null},dark:{value:0}}
  const materials=new Set([m.paint,m.glass])
  body.children[0].traverse(o=>{
-  if(o.material?.name==='DR-86 livery'||o.material?.name==='glazing')materials.add(o.material)
+  if(o.material?.name==='DR-86 livery'||o.material?.name==='glazing'||o.material?.name==='lens cover')materials.add(o.material)
  })
  for(const material of materials){
   const previous=material.onBeforeCompile,program=material.customProgramCacheKey()
-  const glass=material===m.glass||material.name==='glazing'
+  const glass=material===m.glass||material.name==='glazing'||material.name==='lens cover'
   material.customProgramCacheKey=()=>program+(glass?'glass':'lacquer')
   material.onBeforeCompile=(s,r)=>{
    previous.call(material,s,r)

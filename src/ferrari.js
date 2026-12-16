@@ -3,7 +3,7 @@ import * as T from 'three'
 import {horse} from './insignia.js'
 import {f8Nose,f8Headlights} from './f8-front.js'
 import {f8Rear} from './f8-rear.js'
-import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,rollArches} from './automotive.js'
+import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,rollArches,runningLamps} from './automotive.js'
 
 // F8 Tributo. A single transverse surface runs from the nose to the ducktail.
 // Its curved fenders, side ducts and canopy share section heights at their seams.
@@ -21,8 +21,9 @@ export function ferrari(body,m,kit){
  const lamp=led('#ff2c21'),lens=std('#8d0909',.37,.25,{emissive:0x380002})
  const flare=led('#64dfff',{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
  const ink=std('#0e1016',.13,.51,{side:T.DoubleSide})
- const enamel=std('#eea90b',.35,.25,{side:T.DoubleSide})
  const glows=[]
+ const lamps=runningLamps(kit),beam=led('#b9d6ff',{side:T.DoubleSide})
+ beam.name='matrix projectors'
  const rearPanel=f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows})
  const arch=.3795,hub=.349,nose=-2.329,tail=2.126
  // Centre spine, crest over each wheel and shoulder. The side window sill
@@ -93,7 +94,7 @@ export function ferrari(body,m,kit){
   }
   skin.geometry.setIndex(remain)
   surface(liner,duct)
-  return {skin,border:outer.at(-1).map((p,i)=>(outer.length-1)*cols+i)}
+  return {skin,border:outer.at(-1).map((p,i)=>(outer.length-1)*cols+i),front:outer[0].map((p,i)=>i)}
  }
  const arches=[front,rear]
  const hook=-2.071
@@ -160,7 +161,7 @@ export function ferrari(body,m,kit){
    return pts
   }
   const rows=stations.map(section)
-  surface(paint,steps(16,nose,hook,z=>section(z).slice(0,10)))
+  const bonnet=surface(paint,steps(29,nose,hook,z=>section(z).slice(0,10)))
   sinkCabin(rows,-.961,.743,.745)
   // The buttresses hide the rim of the recessed engine bay. The red intake
   // covers and oil tank are visible through the hatch with either paint finish.
@@ -323,10 +324,11 @@ export function ferrari(body,m,kit){
   line(trim,mirror.map(r=>r.at(-1)),.005)
   kit.collectDoor(shell,mirrorStart,s,'door mirror')
 
-  const drl=f8Headlights({shell,kit,m,ink,hood,surface,line,mix})
+  const drl=f8Headlights({shell,kit,m,ink,hood,surface,line,mix,running:lamps.guide(s),beam})
   line(carbon,steps(31,0,1,t=>hood(.549+.17*t,-2.235+1.104*t,.003)),.003)
   line(ink,steps(51,0,1,t=>hood(.55*t,-2.266+.031*t**6,.0023)),.0023)
-  f8Nose({shell,kit,m,carbon,ink,surface,line,P,s,mix,sat,section,shape,hook,hood,nose,front,arch})
+  const flankEdge=rows.filter(row=>row[0][2]<front-arch).map(row=>row[17])
+  f8Nose({shell,kit,m,carbon,surface,line,P,s,mix,sat,section,hook,hood,nose,bonnet,quarter,flankEdge})
 
   const bumperJoint=steps(33,rear+.239,tail,z=>{
    const t=(z-rear-.239)/(tail-rear-.239)
@@ -341,11 +343,9 @@ export function ferrari(body,m,kit){
   return [[x,h,z],[x*.972,h-.011,z+.027],[x*.851,h-.015,z+.046]]
  }))
  for(const s of [-1,1])box(shell,liner,s*.148,.313,-2.284,.03,.116,.182)
- box(shell,trim,0,.307,-2.379,.447,.143,.025)
+ box(shell,trim,0,.307,-2.367,.449,.144,.051)
  badge(shell,0,.307,-2.395,.431,.13,'P J  •  F 8','#101f34','#ebf4ff',pi).name='frontLicense'
  const mountLid=f8Engine(shell,m,kit,roof)
- box(shell,enamel,0,.498,-2.351,.041,.044,.009,.13)
- emblem(0,.498,-2.359,.026,.034,pi)
  box(shell,trim,0,.449,2.333,.453,.142,.014)
  badge(shell,0,.449,2.344,.43,.126,'PJ   •   F8','#181d2c','#f9fcff')
  emblem(0,.664,2.344,.064,.065)
@@ -356,7 +356,10 @@ export function ferrari(body,m,kit){
  cabinDetail(body,m,kit,'ferrari')
  const drive=roadWheels(body,m,kit,[[front,.8385,.33975,.245,20,'245 / 35 ZR20'],[rear,.823,.3455,.305,20,'305 / 30 ZR20']],'f8')
  contact(body,false)
- return ({speed=0,steer=0,brake=false,boost=false,dt=0,light})=>{
+ return state=>{
+  const {speed=0,steer=0,brake=false,boost=false,dt=0,light}=state
+  lamps.update(state)
+  beam.color.set(light==='off'?0x365578:light==='high'?0xffffff:0xc7e3ff)
   drive(dt,speed,steer)
   lamp.color.set(brake?'#ff9b87':light==='off'?'#c00d16':'#ff2938')
   glows.forEach(h=>h.opacity=brake?.91:light==='off'?.046:.351)

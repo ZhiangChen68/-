@@ -1,9 +1,39 @@
 import * as T from 'three'
-import {grille} from './automotive.js'
+import {grille,shareEdge} from './automotive.js'
+import {horse} from './insignia.js'
+
+// The enamel insert sits on the curved leading edge of the bonnet. Offset
+// each sample from that surface so the horse remains visible in profile.
+function shield(shell,kit,profile){
+ const map=kit.texture(160,208,c=>{
+  c.fillStyle='#171511';c.fillRect(0,0,160,208)
+  c.fillStyle='#ffcd10';c.fillRect(6,6,148,196)
+  for(const [i,tone] of ['#17834c','#fff','#d32229'].entries()){
+   c.fillStyle=tone;c.fillRect(6+49*i,6,50,21)
+  }
+  c.translate(80,111);c.scale(2.04,2.14)
+  horse(c,'#0c0f16')
+ })
+ const uv=[]
+ const body=kit.steps(20,0,1,t=>{
+  const y=.474+.04*t
+  let i=0
+  while(i<profile.length-2&&profile[i+1][1]>y)i++
+  const [,h,z]=profile[i],[,h2,z2]=profile[i+1]
+  const depth=T.MathUtils.lerp(z,z2,(y-h)/(h2-h))
+  return kit.steps(6,0,1,u=>{
+   uv.push(u,t)
+   return [.0175-.035*u,y,depth-.0024]
+  })
+ })
+ const badge=kit.loft(shell,kit.std('#ffffff',.216,.271,{map,side:T.DoubleSide}),body)
+ badge.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ badge.name='nose emblem'
+}
 
 // The splitter and fascia reach further forward than the intakes. The
 // perimeter of each aperture rolls back into a recessed radiator housing.
-export function f8Nose({shell,kit,m,carbon,ink,surface,line,P,s,mix,sat,section,shape,hook,hood,nose,front,arch}){
+export function f8Nose({shell,kit,m,carbon,surface,line,P,s,mix,sat,section,hook,hood,nose,bonnet,quarter,flankEdge}){
  const {steps,facet,std,led}=kit
  const {paint}=m
  const dark=led(0x050709,{side:T.DoubleSide})
@@ -40,39 +70,59 @@ export function f8Nose({shell,kit,m,carbon,ink,surface,line,P,s,mix,sat,section,
  }
  innerWall(shapeAt,steps(17,0,1,v=>throat(1,v)))
  grille(shell,screen,(u,v)=>throat(.257+.669*u,.021+.944*v,-.008),27,10)
- // Blend the upper rim into the leading edge of the bonnet.
- const brow=steps(53,0,1,t=>{
+ // Bend a single painted edge over the grille. The outermost station
+ // shares the knot at which the front wing meets the bonnet.
+ const edge=section(nose).slice(0,10)
+ const stations=steps(54,0,1,t=>t)
+ for(const p of edge.slice(1,-1)){
+  const t=p[0]/edge[9][0]
+  stations[Math.round(t*54)]=t
+ }
+ const brow=stations.map(t=>{
   const [x,y,z]=aperture(t,1)
-  return [hood(Math.abs(x)*.974,nose,.0001),[x*.984,.514+.003*t,z-.009],
-   [x*.998,.482+.007*t**4,z-.018],[x,y+.024,z-.023],
-   [x,y+.009,z-.014],[x,y,z],[x*.996,y-.002,z+.027]]
+  const foot=hood(Math.abs(edge[9][0])*t,nose,0),h=foot[1]
+  const lead=-2.362+.018*t*t
+  return [foot,[mix(foot[0],x,.39),mix(h,y,.135),mix(nose,lead,.546)],
+   [mix(foot[0],x,.724),mix(h,y,.338),mix(nose,lead,.896)],[x,mix(y,h,.329),lead],
+   [x,y+.008,mix(lead,z,.343)],[x,y,z],[x*.996,y-.002,z+.027]]
  })
- surface(paint,brow)
- const lower=steps(53,0,1,t=>{
+ if(s===1)shield(shell,kit,brow[0])
+ const face=surface(paint,brow)
+ shareEdge(bonnet,Array.from({length:10},(_,i)=>i),face,brow.map((row,i)=>i*row.length))
+ const lower=steps(54,0,1,t=>{
   const [x,y,z]=aperture(t,0)
-  return [[x*.997,y+.002,z+.058],[x,y,z],[x,y-.006,z-.011],
-   [x,.135+.014*t*t,z-.009],[x*.992,.124,z+.011],[x*.976,.119,z+.166]]
+  return [[x*.997,y+.002,z+.058],[x,y,z],[x,y-.009,z-.012],
+   [x,.134+.019*t*t,z-.011],[x*.992,.12+.004*t*t,z+.011],[x*.976,.119,z+.166]]
  })
  surface(paint,lower)
- const skirt=lower.at(-1),top=brow.at(-1),join=section(hook)
+ const skirt=lower.at(-1),top=brow.at(-1)
  const corner=[...skirt.slice(1,5).reverse(),...shapeAt.slice(1,-1),...top.slice(0,6).reverse()]
- // The inner bend is most visible in profile. Keep a continuous edge along
- // the headlight, fender and bottom lip while rolling the wall outwards.
- const shoulder=corner.map(([x,y,z],i)=>{
-  const q=i/(corner.length-1)
-  const k=17-8*(.6*q+.4*sat(y,.124,.542)),j=Math.min(16,Math.floor(k))
-  const end=join[j].map((v,h)=>mix(v,join[j+1][h],k-j))
-  return steps(24,0,1,t=>{
-   if(q===1)return section(mix(nose,hook,t))[9]
-   const a=mix(z,hook,t),w=shape(a)[1]
-   const x1=mix(Math.abs(x),w,1-(1-t)**2.66)
-   const y1=mix(y,end[1],t*(.63+.37*t))
-   const side=mix(x1,Math.abs(end[0]),sat(t,.024,1))
-   return P(side+Math.sin(pi*q)*.005*Math.sin(pi*t),y1,a)
+ const route=[17,16.445,16,15.73,15.477,15,14.55,14,13.789,13.621,13.481,13.286,13.14,13,
+  12.808,12.628,12.446,12.248,12,11.6,11,10.556,10,9.76,9.38,9]
+ // Each row tracks a longitudinal body curve plus a small displacement for
+ // the mouth of the intake. The displacement fades to zero at the fender.
+ const wing=steps(29,nose,hook,section)
+ const shoulder=corner.map((p,i)=>{
+  const k=route[i],j=Math.floor(k)
+  const at=profile=>profile[j].map((v,n)=>mix(v,profile[j+1][n],k-j))
+  const first=at(wing[0])
+  const roll=sat(i,0,5)*(1-sat(i,20,25))
+  return wing.map((row,n)=>{
+   const t=n/(wing.length-1),q=at(row)
+   const dx=(p[0]-first[0])*(1-t)**2.838
+   const dy=(p[1]-first[1])*(1-t)**1.385
+   const dz=(p[2]-first[2])*(1-t)**1.439
+   return [q[0]+dx+s*.016*roll*Math.sin(pi*t)**1.45,q[1]+dy,q[2]+dz]
   })
  })
- surface(paint,shoulder)
- surface(carbon,shoulder[0].map(([x,y,z])=>[[x,y,z],[x+s*.011,.12,z-.011],[x-s*.122,.117,z+.002]]))
+ const wall=surface(paint,shoulder),cols=wing.length
+ // At the three-way junction the fender and the intake wall reference the
+ // same upper bonnet edge. Resolve it before welding the wall to both.
+ const lastRow=(wing.length-1)*10
+ shareEdge(bonnet,edge.map((p,i)=>lastRow+i),quarter.skin,quarter.front.slice(0,12))
+ shareEdge(quarter.skin,quarter.front,wall,shoulder.map((r,i)=>(i+1)*cols-1),8)
+ shareEdge(bonnet,wing.map((r,i)=>10*i+9),wall,wing.map((r,i)=>cols*(shoulder.length-1)+i))
+ shareEdge(face,top.map((p,i)=>(brow.length-1)*top.length+i),wall,top.slice(0,6).map((p,i)=>(shoulder.length-i-1)*cols))
  // Curved fins split the side passages from the honeycomb core.
  const blade=steps(28,0,1,t=>{
   const x=.785-.128*t,y=.181+.274*t
@@ -83,90 +133,104 @@ export function f8Nose({shell,kit,m,carbon,ink,surface,line,P,s,mix,sat,section,
  surface(paint,blade)
  for(const row of [blade[0],blade.at(-1)])facet(shell,paint,row)
  line(carbon,blade.map(r=>r[0]),.005)
- surface(carbon,steps(17,0,1,t=>{
-  const x=.155+.067*t,y=.17+.104*t,z=-2.359+.049*t
-  return [P(x,y,z),P(x+.079,y,z+.013),P(x+.128,y,z+.12)]
+ // The small transverse aerofoil and two oblique strakes carry the plate
+ // between the two main openings, with a dark return under each end.
+ surface(carbon,steps(24,0,1,t=>{
+  const x=.148+.104*t,y=.165+.109*t,z=-2.349+.037*t
+  return [P(x,y,z),P(x+.006,y-.006,z+.005),P(x+.038,y-.006,z+.057),P(x+.119,y,z+.158)]
  }))
- surface(paint,steps(24,0,1,t=>{
-  const x=.296*t,h=.294-.015*t**6
-  return [P(x,h+.04,-2.22),P(x,h+.006,-2.329),P(x,h,-2.362),P(x,h-.024,-2.353),P(x,h-.031,-2.277)]
- }))
- // The splitter has a thin satin front edge and a flat underside.
- const splitter=steps(60,0,1,t=>{
-  const x=.94*t,z=-2.382+.279*t**12
-  return [P(x,.142,z+.226),P(x,.129,z+.004),P(x,.102,z-.002),P(x,.094,z+.09),P(x,.114,z+.264)]
+ const centre=steps(28,0,1,t=>{
+  const x=.287*t,h=.285+.009*t**5,z=-2.36+.045*t**6
+  return [P(x,h+.027,-2.205),P(x,h+.024,z+.043),P(x,h+.019,z+.005),
+   P(x,h+.012,z),P(x,h-.006,z+.003),P(x,h-.011,z+.018),P(x,h-.014,z+.124)]
  })
+ surface(paint,centre.map(r=>r.slice(0,5)))
+ surface(carbon,centre.map(r=>r.slice(4)))
+ facet(shell,carbon,centre.at(-1))
+ // Continuous return from the centre of the splitter into the wheel opening.
+ const profile=([x,h,z],angle,d)=>{
+  const tip=Math.sin(angle),forward=Math.cos(angle)
+  const q=(amount,y)=>[x+s*tip*amount,h+y,z-forward*amount]
+  return [q(-.095,.013),q(-.021,.005),q(0,.003),q(d-.004,-.002),
+   q(d,-.006),q(d,-.014),q(d-.021,-.024),q(-.145,-.023)]
+ }
+ const splitter=lower.map((r,i)=>profile(r[4],.636*i/54,.043-.007*(i/54)**6))
+ for(const [i,p] of shoulder[0].entries()){
+  if(!i)continue
+  const u=i/(cols-1)
+  splitter.push(profile(p,mix(.636,1.449,sat(u,0,.791)),mix(.037,.014,u)))
+ }
+ for(const p of flankEdge.slice(1))splitter.push(profile(p,1.449,.014))
  surface(carbon,splitter)
  facet(shell,carbon,splitter.at(-1))
- surface(carbon,steps(21,hook-.043,front-arch,z=>{
-  const w=shape(z)[1]
-  return [P(w-.007,.175,z),P(w+.005,.139,z),P(w+.008,.121,z),P(w-.19,.112,z)]
- }))
 }
 
-// The light strip follows the front lip of the lens, with the cooling
-// passage tucked into the trailing corner over the top of the wing.
-export function f8Headlights({shell,kit,m,ink,hood,surface,line,mix}){
- const {steps,std,hoop,pod}=kit
- const {chrome,metal,glass,white}=m
+// The cover and each optical element have a common canted coordinate system.
+// Moving a projector into the bowl never moves the perimeter of the lens.
+export function f8Headlights({kit,m,ink,hood,surface,line,mix,running,beam}){
+ const {steps,std}=kit
+ const {chrome,metal,glass,trim}=m
  const pi=Math.PI
  const at=(u,v,h=0)=>{
-  const x=mix(.605+.236*u,.636+.224*u,v)
-  const back=-2.218+.155*u-.019*Math.sin(pi*u)
-  const forward=-2.324+.089*u**1.29+.014*(1-u)**12
+  const x=mix(.59+.257*u,.63+.239*u,v)+.003*Math.sin(v*pi)
+  const back=-2.208+.146*u-.018*Math.sin(pi*u)
+  const forward=-2.326+.095*u**1.35+.008*(1-u)**12
   const z=mix(forward,back,v)
   const [a,b]=hood(x,z,0)
-  return [a,b+h+.004+.003*Math.sin(pi*u),z]
+  const y=b+.006+.004*Math.sin(pi*u)
+  return [a,y+.714*h,z-.774*h]
  }
- const shape=fn=>steps(31,0,1,u=>steps(12,0,1,v=>fn(u,v)))
- const dark=std('#17202b',.392,.222,{side:T.DoubleSide})
- const smoke=std('#8092a1',.252,.11,{side:T.DoubleSide,transparent:true,opacity:.293,depthWrite:false})
+ const dark=std('#071124',.366,.227,{side:T.DoubleSide})
+ const smoke=std('#264368',.28,.102,{side:T.DoubleSide,transparent:true,opacity:.227,depthWrite:false,envMapIntensity:1.326})
  smoke.name='lens cover'
- const back=shape((u,v)=>at(u,v,.003))
- surface(dark,back)
- const canopy=shape((u,v)=>{
-  const roll=Math.pow(Math.max(0,Math.sin(pi*u)*Math.sin(pi*v)),.537)
-  const [x,y,z]=at(u,v,.013+.023*roll)
-  return [x,y,z-.003-.015*roll]
+ const shape=fn=>steps(44,0,1,u=>steps(18,0,1,v=>fn(u,v)))
+ const backing=shape((u,v)=>at(u,v,.001))
+ surface(dark,backing)
+ const cover=shape((u,v)=>{
+  const roll=Math.max(0,Math.sin(pi*u)*Math.sin(pi*v))**.53
+  return at(u,v,.008+.037*roll)
  })
- surface(smoke,canopy)
- for(const edge of [0,12]){
-  const path=canopy.map(row=>row[edge])
-  surface(ink,path.map(([x,y,z],i)=>[[x,y,z],back[i][edge],[x,y-.027,z+.003]]))
-  line(ink,path,.0039)
+ surface(smoke,cover)
+ const seal=(rim,base)=>{
+  surface(ink,rim.map(([x,y,z],i)=>[[x,y,z],base[i],[x,y-.022,z+.009]]))
+  line(ink,rim,.0032)
  }
- for(const n of [0,31]){
-  const path=canopy[n]
-  surface(ink,path.map(([x,y,z],i)=>[[x,y,z],back[n][i],[x,y-.027,z]]))
-  line(ink,path,.0044)
+ for(const edge of [0,18])seal(cover.map(row=>row[edge]),backing.map(row=>row[edge]))
+ for(const edge of [0,44])seal(cover[edge],backing[edge])
+ // Recess the three projectors under the slanted blue-grey cover. The rolled
+ // rims, bowls and inner lenses follow the hood curvature independently.
+ const support=steps(33,.041,.964,u=>[at(u,.258,.002),at(u,.468,.004),at(u,.831,.006),at(u,.893,.002)])
+ surface(trim,support)
+ line(metal,support.map(r=>r[2]),.0018)
+ for(const [u,width,height] of [[.224,.087,.157],[.492,.102,.156],[.764,.102,.147]]){
+  const ring=(r,d)=>steps(26,0,2*pi,t=>{
+   const a=u+width*r*Math.cos(t),b=.524+height*r*Math.sin(t)
+   return at(a,b,d)
+  })
+  surface(ink,[ring(1.231,.001),ring(1.106,.011),ring(1,.016)])
+  surface(chrome,[ring(1,.016),ring(.92,.017),ring(.884,.014)])
+  surface(metal,[ring(.884,.014),ring(.681,.01),ring(.483,.012)])
+  surface(glass,[ring(.68,.011),ring(.559,.017),ring(.387,.019)])
+  surface(beam,[ring(.387,.019),ring(.22,.021),ring(0,.0215)])
  }
- // Three low reflectors, each with a polished inner rim and recessed lamp.
- const beam=steps(32,.09,.941,u=>[at(u,.216,.006),at(u,.457,.013),at(u,.749,.014),at(u,.91,.006)])
- surface(metal,beam)
- for(const [u,r] of [[.225,.0185],[.488,.0235],[.767,.024]]){
-  const [x,y,z]=at(u,.568,.014)
-  const h=.593
-  pod(shell,chrome,x,y,z,r+.003,.011,r+.005)
-  hoop(shell,chrome,x,y+.006,z-.01,r-.001,.0035,h)
-  const l=pod(shell,glass,x,y+.007,z-.011,r-.003,r-.003,.01)
-  l.rotation.x=h
-  pod(shell,white,x,y+.012,z-.02,.006,.004,.005)
- }
- const drl=steps(34,.035,.951,u=>{
-  const [x,y,z]=at(u,.035,.013)
-  return [x,y,z-.007]
+ const strip=steps(44,.043,.942,u=>{
+  const v=.109,h=.053-.02*((u-.493)/.45)**6
+  return [at(u,v-h-.033,.002),at(u,v-h-.017,.01),at(u,v-h,.013),
+   at(u,v,.016),at(u,v+h,.013),at(u,v+h+.017,.009),at(u,v+h+.064,.002)]
  })
- line(ink,drl.map(([x,y,z])=>[x,y-.002,z+.005]),.013)
- line(chrome,drl,.0102)
- line(white,drl.map(([x,y,z])=>[x,y+.002,z-.009]),.0089)
- const channel=steps(27,0,1,t=>{
-  const start=at(.598,1),end=at(1,1)
-  const a=hood(mix(Math.abs(start[0]),.823,t),mix(start[2],-1.81,t),.004)
-  const b=hood(mix(Math.abs(end[0]),.893,t),mix(end[2],-1.843,t),.005)
-  const x=mix(Math.abs(a[0]),Math.abs(b[0]),.5)
-  return [a,hood(x,mix(a[2],b[2],.5),.007),b]
+ surface(chrome,strip.map(a=>a.slice(0,3)))
+ surface(running,strip.map(a=>a.slice(2,5)))
+ surface(metal,strip.map(a=>a.slice(4)))
+ const drl=steps(38,.047,.941,u=>at(u,.109,.023))
+ // Dark outlet aft of the headlamp with a thin rolled rim and inset vanes.
+ const channel=steps(32,0,1,t=>{
+  const start=at(.625,1),end=at(1,1)
+  const a=hood(mix(Math.abs(start[0]),.828,t),mix(start[2],-1.811,t),.006)
+  const b=hood(mix(Math.abs(end[0]),.898,t),mix(end[2],-1.843,t),.007)
+  return steps(9,0,1,v=>hood(Math.abs(mix(a[0],b[0],v)),mix(a[2],b[2],v),.004+.003*v))
  })
  surface(ink,channel)
- for(const edge of [0,2])line(m.trim,channel.map(r=>r[edge]),.004)
+ for(const edge of [0,9])line(trim,channel.map(r=>r[edge]),.004)
+ for(const idx of [8,14,20,26])line(trim,channel[idx],.0026)
  return drl
 }

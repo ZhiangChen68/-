@@ -125,7 +125,7 @@ export function checkModels(){
   const display=state=>vehicle.animate({...stroke,...state,opening:0})
   display({blink:.12,turn:-1,speed:8})
   check(turn.length===2&&turn.every(o=>o.visible===(o.userData.indicator===-1)),'left indicator')
-  if(id==='model3'||id==='modely'){
+  if(spec[id]){
    const drl=['left DRL','right DRL'].map(name=>frame.children.find(o=>o.material?.name===name)?.material)
    check(drl.every(Boolean),'missing running lights')
    const [a,b]=drl.map(mat=>mat.color)
@@ -150,8 +150,18 @@ export function checkModels(){
    continue
   }
   const engine=id==='ferrari'
+  if(engine)check(frame.getObjectByName('nose emblem')?.material.map,'missing enamel insert')
   if(engine||id==='porsche')check(frame.getObjectByName('steering wheel').getObjectByName('wheel badge')?.material.map,'steering badge')
   if(engine||id==='porsche'){
+   const optics=frame.children.find(o=>o.material?.name==='matrix projectors')
+   const covers=frame.children.filter(o=>o.material?.name==='lens cover')
+   check(covers.length>=1&&covers.every(o=>o.material.transparent&&o.material.opacity<.4),'opaque headlamp')
+   const readBeam=light=>{
+    display({light})
+    return optics.material.color.r
+   }
+   const off=readBeam('off'),lowBeam=readBeam('low'),highBeam=readBeam('high')
+   check(highBeam>lowBeam&&lowBeam>off,'headlamp brightness')
    // Trace the actual line of sight from behind. This catches reversed
    // triangle winding or a trim strip hiding a stop light.
    const cast=g.cast
@@ -172,14 +182,16 @@ export function checkModels(){
    const sample=engine?[-.17,-.12,-.015,.015,.12,.17]:[-.671,-.422,-.07,.07,.422,.671]
    for(const x of sample)check(topLamp(x)>dim+.07,'stop strip did not light')
    const curved=frame.children.find(o=>o.geometry?.userData.seams)
-   check(curved?.geometry.userData.seams.length>=(engine?180:34),'rear panels not joined')
+   const joints=curved?.geometry.userData.seams
+   check(joints.some(([i])=>curved.geometry.attributes.position.getZ(i)<-1.68),'front panels not joined')
+   check(joints.filter(([i])=>curved.geometry.attributes.position.getZ(i)>1.72).length>=(engine?180:34),'rear panels not joined')
    const {position:points,normal}=curved.geometry.attributes
    const point=(a,i)=>frame.position.clone().fromBufferAttribute(a,i)
    for(const [i,a,b,t] of curved.geometry.userData.seams){
     const v=point(points,a).lerp(point(points,b),t)
-    check(v.distanceTo(point(points,i))<.00001,'open rear body seam')
+    check(v.distanceTo(point(points,i))<.00001,'open body seam '+i)
     const n=point(normal,a).lerp(point(normal,b),t).normalize()
-    check(Math.abs(n.dot(point(normal,i)))>.993,'highlight discontinuity')
+    check(Math.abs(n.dot(point(normal,i)))>.993,'highlight discontinuity '+i)
    }
   }
   if(engine){
@@ -242,5 +254,5 @@ export function checkModels(){
   const frontPlate=frame.getObjectByName('frontLicense')
   check(frontPlate?.material.map&&frontPlate.material.map===frame.getObjectByName('license')?.material.map,'plate mismatch')
  }
- return '8 exteriors, hinges, glass, suspension travel, wiper linkages and water masks, steering, seats, 8 sets of lamp controls, 4 lids, 8 struts, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 2 optical assemblies, panel joints, 4 lids, 8 struts, repairs and 24 metric dimensions verified'
 }

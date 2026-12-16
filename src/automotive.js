@@ -3,6 +3,24 @@ import {horse,crest} from './insignia.js'
 const pi=Math.PI,tau=pi*2
 const sides=[-1,1]
 const tireMaps=new Map()
+
+export function runningLamps({led}){
+ const guides=sides.map((s,i)=>{
+  const mat=led(0xe7fbff,{side:T.DoubleSide})
+  mat.name=i?'right DRL':'left DRL'
+  return mat
+ })
+ // Each white guide yields to its own amber turn indicator. In a parked
+ // studio vehicle the manual light switch still works with the engine off.
+ function update({speed=0,engine,occupied,turn,blink,light}){
+  const daytime=engine!==false&&(occupied||Math.abs(speed)>.05)
+  for(const [i,side] of sides.entries()){
+   const flash=(turn===side||turn===2)&&blink<.4
+   guides[i].color.set(flash?0x47331e:light!=='off'||daytime?0xe5f5ff:0x708297)
+  }
+ }
+ return {guide:s=>guides[s>0?1:0],update}
+}
 let treadMap
 // Smooth tread blocks and fine shoulder sipes share a repeating strip.
 // The sidewall has its own circular UV layout, so lettering never stretches.
