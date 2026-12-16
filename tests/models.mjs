@@ -17,6 +17,11 @@ export function checkModels(){
   check(frame.getObjectByName('passenger compartment')?.children.length>=3,'incomplete interior')
   const mounts=body.children.filter(o=>o.isGroup&&o.position.y>.2&&Math.abs(o.position.x)>.45)
   check(mounts.length===4,'wheel count')
+  if(id!=='trail')for(const mount of mounts){
+   const tire=mount.children[0].children.find(o=>o.material?.map?.repeat.y>1)
+   const g=tire?.geometry
+   check(g&&g.attributes.uv.count===g.attributes.position.count,'tread UVs')
+  }
   const axle=z=>mounts.filter(o=>Math.sign(o.position.z)===z).sort((a,b)=>a.position.x-b.position.x)
   const front=axle(-1),rear=axle(1)
   const stroke={speed:8,steer:.2,dt:.05,opening:.91,car:g.p.car,time:0}
@@ -76,7 +81,7 @@ export function checkModels(){
   }
   const distance=(a,b)=>b.position.x-a.position.x
   const measured=[high-low,height,rear[0].position.z-front[0].position.z,distance(...front),distance(...rear),right-left]
-  const tolerance=[.011,.003,.001,.001,.001,.003]
+  const tolerance=[.007,.003,.001,.001,.001,.003]
   measured.forEach((n,k)=>check(Math.abs(n-spec[id][k])<tolerance[k],'dimension '+k+' = '+n))
   const frontPlate=frame.getObjectByName('frontLicense')
   check(frontPlate?.material.map&&frontPlate.material.map===frame.getObjectByName('license')?.material.map,'plate mismatch')

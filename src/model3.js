@@ -55,7 +55,7 @@ function highland({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,dec
   }
   // The backing meets the peak of the curved bumper. Neither plate floats
   // when viewed from the side or from the driver's free orbit camera.
-  box(shell,vent,0,.386,-2.336,.463,.145,.038)
+  box(shell,vent,0,.386,-2.319,.463,.145,.072)
   badge(shell,0,.386,-2.357,.447,.132,'沪A·D38013','#abdcb7','#122739',Math.PI).name='frontLicense'
  }
  // Lip and the inset seam of the boot lid across the full width of the car.

@@ -94,7 +94,7 @@
 
 四款实车的前侧窗和后视镜会随门转动，前挡风玻璃与车柱保持固定。两款特斯拉的横向中控、GT3 的五连表、F8 的黄色转速表和圆形出风口都能从车外看见。车辆转向、转速和内饰换色会同步到外部模型。中控小屏为示意图，行驶数据和导航以 **C** 切进的驾驶舱为准。
 
-- 参考[特斯拉 Model 3 选配页](https://www.tesla.cn/model3/design#overview)与[Model Y 选配页](https://www.tesla.cn/modely/design#overview)区分七片与五组叶片式轮盖、上挑式日行灯与贯穿灯带。
+- 参考[特斯拉 Model 3 选配页](https://www.tesla.cn/model3/design#overview)与[Model Y 选配页](https://www.tesla.cn/modely/design#overview)区分 Model 3 的 18 英寸七片式轮盖与 Model Y 的 19 英寸五片式轮盖。两车分别建了上挑式日行灯和贯穿灯带，前门开口、后轮拱、肩线和尾门曲面也按车型调整。
 - [911 GT3 的车身](https://www.porsche.com/usa/models/911/911-gt3-models/911-gt3/)采用弧形翼子板、天鹅颈尾翼、锻造风格轮毂和[四点式灯组](https://pnr-prd2-pub2.newsroom.porsche.com/dam/jcr%3Adc96f022-9549-4f03-a0f2-4e92f84d3bd6/2025%20Porsche_911_GT3%20U.S.%20press%20kit%201.pdf#page=10)。
 - 对照 [Auto Express 的 F8 图集](https://www.autoexpress.co.uk/ferrari/f8-tributo/107801/new-ferrari-f8-tributo-2019-review-pictures)与 [Car and Driver 的实拍](https://www.caranddriver.com/photos/g32703148/2020-ferrari-f8-tributo-us-drive-gallery/)，调整了侧进气口、机舱盖百叶、五角星形轮毂和四圆尾灯。
 

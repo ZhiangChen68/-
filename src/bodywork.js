@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {doorLayout,doorTrim} from './doors.js'
+import {doorLayout,doorTrim,teslaOpenings} from './doors.js'
 
 // Hinge X, front/rear door edges, sill, belt, window top, rear light Y/Z, nose.
 export const outline={
@@ -7,8 +7,7 @@ export const outline={
  drift:[.954,-.898,.42,.211,.798,1.257,.734,2.337,-2.30],
  trail:[1.014,-.92,.19,.455,1.192,1.845,1.032,2.242,-2.35],
  electric:[.975,-.923,.27,.267,.88,1.354,.87,2.469,-2.43],
- model3:[.891,-.957,.204,.216,.972,1.321,.822,2.319,-2.308],
- modely:[.937,-.957,.204,.263,1.092,1.487,.985,2.337,-2.34],
+ ...teslaOpenings,
  porsche:[.913,-.705,.527,.181,.784,1.212,.76,2.2,-2.28],
  ferrari:[.934,-.871,.37,.203,.849,1.121,.689,2.294,-2.316]
 }

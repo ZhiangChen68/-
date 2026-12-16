@@ -11,34 +11,40 @@ function juniper({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,deck
  const add=([x,y,z],h,d=0)=>[x,y+h,z+d]
  // The narrow central running light is flanked by two tapered blade lenses.
  // Their upper edges follow the bonnet and turn into the front quarters.
- const strip=t=>top(t)-.022+.011*t**4
+ const strip=t=>top(t)-.022-.052*t**4
  const bridge=steps(38,0,.575,t=>[
   face(t,strip(t)+.018,.003),face(t,strip(t)+.009,.009),face(t,strip(t)-.014,.012),
   face(t,strip(t)-.024,.005)
  ])
  surf(silk,bridge)
  line(white,steps(38,0,.58,t=>face(t,strip(t)-.003,.013)),.0074)
- const brow=steps(29,.562,.985,(t,i)=>{
-  const u=i/29,f=Math.sin(Math.PI*u)**.624
-  const y=strip(t)+.015*u
-  return [hood(t,.123*f,.006),face(t,y+.01*f,.008),face(t,y-.006,.012),
-   face(t,y-.018-.022*f,.011),face(t,y-.017-.027*f,.006)]
+ const brow=steps(39,.562,1,(t,i)=>{
+  const u=i/39,f=Math.sin(Math.PI*u*.717)**.624
+  const y=strip(t)+.016*u
+  return [face(t,y+.034*f,.006),face(t,y+.023*f,.009),face(t,y-.002,.012),
+   face(t,y-.011-.022*f,.011),face(t,y-.012-.027*f,.006)]
  })
+ // From the corner the headlamps continue into the wings above the arch.
+ const lensEnd=brow.at(-1)
+ brow.push(...steps(21,0,1,t=>lensEnd.map(([,y],j)=>{
+  const r=t**(j<3?1.68:1.32)
+  return nose.side(nose.limit+.171*t-.023*t*j/4,y+(.84-y)*r,.01)
+ })).slice(1))
  surf(vent,brow)
  line(silk,brow.map(a=>a[0]),.005)
- line(white,brow.map(a=>a[2]),.009)
+ line(white,brow.slice(0,-1).map(a=>a[2]),.0078,58)
  surf(white,brow.map((row,i)=>{
   const [x,y,z]=row[2]
-  const f=Math.sin(Math.PI*i/29)
+  const f=Math.sin(Math.PI*i/60)
   return [[x,y-.003,z],[x,y+.018*f,z]]
  }))
- line(chrome,brow.slice(5,27).map(a=>add(a[2],.016,-.001)),.0025)
- line(white,brow.slice(5,25).map(a=>add(a[3],.011,-.002)),.0046)
+ line(chrome,brow.slice(9,52).map(a=>add(a[2],.016,-.001)),.0025)
+ line(white,brow.slice(10,50).map(a=>add(a[3],.011,-.002)),.0046)
  const seamAt=Math.abs(deck(nose.limit)[7][0]/deck(nose.limit).at(-1)[0])
  line(seam,steps(21,0,1,t=>hood(.574+(.872*seamAt-.574)*t,t,.002)),.0033)
  // Independent dipped projector modules under a smoked bezel.
  const recess=steps(24,0,1,t=>{
-  const u=.593+t*.362,h=.583+.025*t,f=1-(1-t)**6
+  const u=.593+t*.378,h=.583+.025*t,f=1-(1-t)**6
   return [face(u,h+.007,.006),face(u,h-.016*f,.009),face(u,h-.08*f,.012),face(u,h-.087*f,.004)]
  })
  surf(silk,recess)
@@ -52,7 +58,7 @@ function juniper({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,deck
  }
  // Corner blades and the painted ridge above the cooling inlet.
  run(silk,0,1,18,u=>{
-  const t=.949-.06*u,y=.609-.295*u
+  const t=.967-.068*u,y=.609-.295*u
   return [face(t+.007,y,.004),face(t-.013,y,.007),face(t-.019,y,.003)]
  })
  line(seam,steps(21,0,1,u=>face(.573+.326*u,.276+.039*u**2,.006)),.004)
@@ -73,7 +79,7 @@ function juniper({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,deck
   const z=face(0,.585,.007)[2]
   box(shell,silk,0,.585,z,.071,.024,.014)
   pod(shell,m.glass,0,.585,z-.009,.011,.011,.006)
-  box(shell,vent,0,.442,-2.375,.462,.142,.048)
+  box(shell,vent,0,.442,-2.36,.462,.142,.078)
   badge(shell,0,.442,-2.401,.447,.133,'沪A·D25907','#a9deb9','#162634',Math.PI).name='frontLicense'
  }
  // A kicked-up liftgate above a thin dark applique. The return beneath
@@ -114,7 +120,7 @@ function juniper({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,deck
  line(seam,corner.map(a=>a[0]),.004)
  line(vent,corner.map(a=>a[3]),.0041)
  line(stop,quarter.slice(0,13).map(a=>[a[2][0],a[2][1]-.009,a[2][2]]),.009)
- kit.signals(shell,s,brow.slice(2,26).map(row=>add(row[2],.005,-.011)),
+ kit.signals(shell,s,brow.slice(2,49).map(row=>add(row[2],.005,-.011)),
   steps(20,.6,.843,t=>back(t,y(t)-.024,.035)),
   steps(10,.513,.634,t=>back(t,y(t)-.051,.021)))
  line(reflector,side.slice(1,14).map(a=>add(a[1],-.016)),.005)
@@ -123,11 +129,13 @@ function juniper({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,deck
  line(seam,[tail.side(1.881,1.135,.003),tail.side(1.752,1.161,.002),tail.side(1.584,1.179,.001)],.0022)
  // Deep valance, raised licence surround, short reflectors and diffuser.
  const belt=t=>.584+.031*t**4
- run(trim,0,1,54,t=>[back(t,belt(t),.003),back(t,.518+.012*t**4,.012),
-    back(t,.422,.026),back(t,.291,.022),back(t,.226,.009),back(t,.169,.004)])
+ run(trim,0,1,54,t=>steps(19,0,1,v=>{
+  const y=.169+v*(belt(t)-.169)
+  return back(t,y,.004+.022*Math.sin(v*Math.PI)**1.1)
+ }))
  run(trim,1.805,tail.limit,24,z=>{
   const f=(z-1.805)/(tail.limit-1.805)
-  return [tail.side(z,.472+.143*f,.006),tail.side(z,.363+.167*f,.012),
+  return [tail.side(z,.559+.056*f,.006),tail.side(z,.411+.119*f,.012),
    tail.side(z,.219+.037*f,.014),tail.side(z,.17,.006)]
  })
  const bezel=steps(38,0,1,u=>{
@@ -142,7 +150,7 @@ function juniper({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,deck
  line(vent,steps(14,.521,.711,t=>back(t,.437-.26*t**7,.027)),.014)
  line(reflector,steps(14,.534,.706,t=>back(t,.437-.26*t**7,.038)),.009)
  if(s===1){
-  const z=back(0,.391,.026)[2]
+  const z=back(0,.391,.004)[2]
   box(shell,vent,0,.397,z,.496,.168,.049)
   badge(shell,0,.397,z+.026,.458,.134,'P J   •   M Y','#172237','#e2eaf2')
   const name=badge(shell,0,1.068,back(0,1.068,.041)[2],.59,.05,'T   E   S   L   A','transparent','#b5bac4')

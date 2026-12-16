@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {fascia} from './tesla-fascia.js'
+import {doorLayout,teslaOpenings} from './doors.js'
 import {cabinDetail,roadWheels,rollArches} from './automotive.js'
 
 // Body stations in metres, +Z toward the rear. The vertical values specify
@@ -10,10 +11,10 @@ const juniper=[
  [-2.138,.904,.867,.831,.88,.87,.765],[-1.909,.947,.962,.903,.977,.948,.793],
  [-1.62,.95,1.012,.943,1.018,.989,.816],[-1.35,.944,1.031,.956,1.055,1.014,.838],
  [-1.164,.935,1.043,.956,1.081,1.031,.831],[-.86,.932,1.059,.966,1.09,1.053,.854],
- [-.48,.935,1.079,.986,1.10,1.067,.861],[-.06,.937,1.094,1.004,1.122,1.082,.868],
- [.42,.939,1.116,1.025,1.129,1.103,.865],[.867,.946,1.137,1.053,1.16,1.128,.844],
- [1.17,.954,1.156,1.079,1.187,1.162,.825],[1.406,.957,1.173,1.096,1.23,1.211,.799],
- [1.651,.952,1.18,1.098,1.261,1.267,.741],[1.859,.94,1.17,1.083,1.239,1.22,.715],
+ [-.48,.935,1.083,.986,1.10,1.08,.861],[-.06,.937,1.102,1.004,1.122,1.103,.868],
+ [.42,.939,1.124,1.025,1.139,1.123,.865],[.867,.946,1.151,1.053,1.173,1.15,.844],
+ [1.17,.954,1.17,1.079,1.19,1.177,.825],[1.406,.957,1.191,1.096,1.25,1.233,.786],
+ [1.56,.955,1.193,1.104,1.299,1.303,.747],[1.651,.952,1.184,1.103,1.303,1.29,.741],[1.859,.94,1.17,1.083,1.239,1.22,.715],
  [2.092,.92,1.162,1.063,1.207,1.184,.693],[2.238,.888,1.158,1.043,1.184,1.163,.684],
  [2.3985,.808,1.163,1.059,1.212,1.188,.643]
 ]
@@ -24,20 +25,20 @@ const highland=[
  [-1.14,.898,.927,.858,.954,.924,.817],[-.959,.891,.936,.866,.962,.94,.826],
  [-.518,.889,.951,.882,.972,.949,.839],[-.05,.888,.966,.898,.991,.968,.843],
  [.44,.891,.989,.925,1.008,.989,.843],[.849,.902,1.016,.948,1.045,1.018,.826],
- [1.154,.919,1.045,.979,1.068,1.045,.819],[1.375,.924,1.067,.994,1.099,1.095,.784],
- [1.60,.919,1.081,1.001,1.131,1.132,.699],[1.856,.912,1.067,.978,1.078,1.061,.692],
+ [1.154,.919,1.045,.979,1.068,1.045,.819],[1.375,.924,1.067,.994,1.099,1.094,.772],
+ [1.526,.922,1.083,1.001,1.142,1.136,.707],[1.6,.919,1.081,1.001,1.131,1.132,.699],[1.856,.912,1.067,.978,1.078,1.061,.692],
  [2.069,.895,1.037,.958,1.023,1.039,.666],[2.228,.862,1.025,.948,1.005,1.018,.646],
  [2.36,.798,1.031,.946,1.048,1.041,.605]
 ]
 // Roof height, upper glass line and half widths of roof and daylight opening.
 const roofY=[
  [-1.164,1.081,1.033,.791,.833],[-1.025,1.157,1.045,.772,.844],
- [-.807,1.293,1.199,.749,.803],[-.593,1.416,1.311,.724,.778],
- [-.363,1.509,1.407,.698,.741],[-.128,1.574,1.466,.678,.73],
- [.088,1.608,1.498,.664,.722],[.328,1.622,1.513,.658,.717],
- [.52,1.624,1.515,.65,.709],[.778,1.605,1.491,.644,.714],
- [1.048,1.562,1.446,.637,.718],[1.312,1.498,1.381,.622,.731],
- [1.522,1.429,1.319,.603,.743],[1.651,1.38,1.269,.589,.741],
+ [-.807,1.293,1.184,.749,.803],[-.593,1.416,1.301,.724,.778],
+ [-.363,1.509,1.395,.698,.741],[-.128,1.574,1.448,.678,.73],
+ [.088,1.608,1.479,.664,.722],[.328,1.622,1.49,.658,.717],
+ [.52,1.624,1.491,.65,.709],[.778,1.605,1.471,.644,.714],
+ [1.048,1.562,1.432,.637,.718],[1.312,1.498,1.377,.622,.731],
+ [1.522,1.429,1.316,.603,.743],[1.566,1.412,1.302,.6,.746],[1.651,1.38,1.284,.589,.741],
  [1.83,1.315,1.231,.588,.709],[2.12,1.203,1.18,.6,.631]
 ]
 const roof3=[
@@ -62,20 +63,23 @@ export function tesla(body,m,kit,suv,finish){
  paint.emissive.copy(paint.color).multiplyScalar(.017)
  paint.metalness=suv?.21:.43;paint.roughness=suv?.246:.229
  trim.color.set(0x292d34);vent.color.set(0x090d12);metal.color.set(0x3c424c)
- const shade=std(0x0a1821,.24,.106,{side:T.DoubleSide,transparent:true,opacity:.53,depthWrite:false,envMapIntensity:1.54})
+ const shade=std(0x0a131b,.24,.096,{side:T.DoubleSide,transparent:true,opacity:.592,depthWrite:false,envMapIntensity:1.38})
  shade.name='glazing'
- const privacy=shade.clone();privacy.opacity=.807
- const glass=shade.clone();glass.opacity=.46
+ const privacy=shade.clone();privacy.opacity=.828
+ const glass=shade.clone();glass.opacity=.548
  const roofGlass=std(0x12212f,.36,.124,{side:T.DoubleSide,envMapIntensity:1.23})
  roofGlass.name='glazing'
  const silk=std(0x121418,.25,.22,{side:T.DoubleSide})
+ const liner=std(0x111217,.013,.887,{side:T.DoubleSide,envMapIntensity:.07})
  const seam=std(0x23242a,.21,.394,{side:T.DoubleSide})
  const profile=suv?juniper:highland,roof=suv?roofY:roof3
  const frontCut=suv?-2.096:-2.036,rearCut=suv?2.143:2.071
  const start=roof[0][0],end=roof.at(-1)[0]
  const track=suv?.818:.792,r=suv?.355:.334,arch=suv?.431:.397
- const axles=suv?[-1.5025,1.3875]:[-1.492,1.383],windowEnd=suv?1.637:1.526
+ const axles=suv?[-1.5025,1.3875]:[-1.492,1.383],windowEnd=suv?1.562:1.526
  const floor=suv?.167:.138
+ const opening=teslaOpenings[id],layout=doorLayout(id,opening,true)
+ const post=opening[2],upperPost=post+.108,quarter=suv?1.217:1.249
  // Sample each arch by angle, independently of the longitudinal panels.
  // Keep the two windshield joins on exact stations without near-coincident knots.
  const xs=steps(14,frontCut,axles[0]-arch-.0003,z=>z)
@@ -102,20 +106,21 @@ export function tesla(body,m,kit,suv,finish){
    const [,w,f,b,h,l,v]=sample(profile,z)
    const near=Math.min(...axles.map(a=>Math.abs(a-z)))
    const lower=near<arch?r+Math.sqrt(arch*arch-near*near):floor+.007
-   const crisp=smooth(arch,arch+.17,near)*(1-smooth(1.7,2.13,Math.abs(z)))
+   const crisp=smooth(arch,arch+.23,near)*(1-smooth(1.7,2.13,Math.abs(z)))
    const bulge=smooth(1.72,2.193,Math.abs(z))
-   const hi=Math.max(b,lower+.021)
+   const shoulder=smooth(-1.76,-1.16,z)*(1-smooth(.931,1.554,z))
+   const hi=Math.max(b+((suv?.902:.791)+.056*z-b)*shoulder,lower+.021)
    const foot=(t,tuck)=>{
-    const line=(1-smooth(.633,.977,Math.abs(z+.086)))*smooth(.38,.717,t)*(1-smooth(.781,.993,t))
-    const u=tuck*crisp+(t*t*.042+t*.009)*bulge+.012*line
-    const crease=.037*(z+.396)*line
+    const line=(1-smooth(.643,1.012,Math.abs(z+.089)))*smooth(.42,.699,t)*(1-smooth(.79,.953,t))
+    const u=tuck*crisp+(t*t*.042+t*.009)*bulge+.013*line
+    const crease=((suv?.022:.017)+.026*(z+.396))*line
     return pt(w-u,hi*(1-t)+lower*t+crease,z)
    }
    return [pt(v,l,z),pt(mix(v,w,.34),mix(l,f,.735)+.004,z),
-    pt(mix(v,w,.67),f+.001,z),pt(mix(v,w,.9),f-(f-hi)*.229,z),
-    pt(w-.002,f-(f-hi)*.623,z),pt(w,hi,z),foot(.037,.002),
-    foot(.173,.004),foot(.427,.014),foot(.602,.031),foot(.695,.047),
-    foot(.749,.051),foot(.776,.033),foot(.889,.032),foot(.967,.033),foot(1,.031)]
+    pt(mix(v,w,.67),f+.001-.024*shoulder,z),pt(mix(v,w,.9)-.008*shoulder,f-(f-hi)*.397,z),
+    pt(w-.002,f-(f-hi)*(.623+.294*shoulder),z),pt(w,hi,z),foot(.025,.0004),
+    foot(.173,.002),foot(.427,.014),foot(.592,.032),foot(.661,.053),
+    foot(.693,.054),foot(.712,.026),foot(.871,.028),foot(.967,.031),foot(1,.031)]
   }
   function roofAt(z){
    const [,y,glassTop,c,u]=sample(roof,z)
@@ -160,14 +165,14 @@ export function tesla(body,m,kit,suv,finish){
   // Both panes share the slanted edge of the B pillar.
   for(const mat of [shade,privacy]){
    const from=shell.children.length
-   const pane=steps(40,0,1,t=>[.283,.248,.213,.178].map((edge,j)=>{
+   const pane=steps(40,0,1,t=>[upperPost,post+.072,post+.036,post].map((edge,j)=>{
     const z=mat===shade?mix(-1.013,edge,t):mix(edge,windowEnd,t)
     return roofAt(z)[j+9]
    }))
    surf(mat,pane)
    if(mat===shade){
-    line(silk,trace(12,-1.014,.178,.004,.003),.014)
-    line(metal,trace(12,-.94,.178,.006,-.005),.0035)
+    line(silk,trace(12,-1.014,post,.004,.003),.014)
+    line(metal,trace(12,-.94,post,.006,-.005),.0035)
     kit.collectDoor(shell,from,s,'side glass')
    }
   }
@@ -175,9 +180,9 @@ export function tesla(body,m,kit,suv,finish){
   line(seam,trace(5,start,end,.002,.001),.005)
   for(const z of [start,cross,header,end])line(silk,roofAt(z).slice(0,6),z===header?.005:.01)
   line(silk,trace(9,-1.03,windowEnd,.005),.013)
-  line(silk,trace(12,.178,windowEnd,.004,.003),.014)
-  line(metal,trace(12,.178,windowEnd-.024,.006,-.005),.0035)
-  for(const [top,bottom,width] of [[.283,.178,.058],[1.218,1.145,.031]]){
+  line(silk,trace(12,post,windowEnd,.004,.003),.014)
+  line(metal,trace(12,post,windowEnd-.024,.006,-.005),.0035)
+  for(const [top,bottom,width] of [[upperPost,post,.063],[quarter-.039,quarter,.026]]){
    const pillar=steps(16,0,1,t=>{
     const z=mix(top,bottom,t)
     const strip=roofAt(z).slice(9),j=Math.min(2,Math.floor(t*3)),u=t*3-j
@@ -188,26 +193,44 @@ export function tesla(body,m,kit,suv,finish){
    line(seam,pillar.map(([a,b])=>[(a[0]+b[0])/2+s*.004,(a[1]+b[1])/2,(a[2]+b[2])/2]),.0035)
   }
   // Recessed handles, curved shut lines and flush repeater cameras.
-  function flank(z,k,push=.003){
-   const row=edges(z).slice(0,15)
-   const j=Math.min(13,Math.floor(k)),t=k-j
-   const [x,y,u]=row[j].map((v,i)=>mix(v,row[j+1][i],t))
-   return [x+push*s,y,u]
+  // Work in height rather than vertex number. The bottom of a body
+  // station sweeps up over the arch while the shoulder stays level.
+  function flank(z,y,push=.002){
+   const row=edges(z)
+   let j=2
+   while(j<row.length-2&&y<row[j+1][1])j++
+   const v=row[j],w=row[j+1]
+   const t=T.MathUtils.clamp((y-v[1])/(w[1]-v[1]),0,1)
+   return [mix(v[0],w[0],t)+push*s,mix(v[1],w[1],t),z]
   }
-  for(const [a,b,f] of [[-.979,-.957,-.037],[.204,.132,-.019],[1.365,.781,.054]]){
-   const gap=steps(32,0,1,t=>flank(mix(a,b,t*t*(3-2*t))+f*Math.sin(t*Math.PI),14*t,.0023))
-   line(seam,gap,.0039)
+  for(let k=0;k<2;k++){
+   const z=layout.ends(opening[4])[k],cap=edges(z).slice(0,3)
+   const curve=steps(54,cap[2][1],opening[3],y=>flank(layout.ends(y)[k],y))
+   line(seam,[...cap.slice(0,2),...curve],.0031,75)
   }
-  for(const z of [.005,1.038]){
-   const a=steps(11,-.105,.105,u=>{
-    const [x,y,q]=flank(z+u,4.84,.006)
-    return [x,y+.04*u,q]
+  const cap=edges(quarter).slice(0,3)
+  const rearGap=suv?[[0,quarter,cap[2][1]],[.1,1.275,1.142],[.224,1.308,1.083],[.49,1.304,.979],[1,1.257,.763]]:
+   [[0,quarter,cap[2][1]],[.078,1.293,1.027],[.161,1.334,.956],[.46,1.119,.663],[.711,.925,.419],[.881,.805,.304],[1,.66,.26]]
+  const gap=steps(54,0,1,u=>{
+   const [,z,y]=sample(rearGap,u)
+   return flank(z,y)
+  })
+  line(seam,[...cap.slice(0,2),...gap],.0032,72)
+  line(seam,steps(56,-.956,suv?.923:.66,z=>flank(z,opening[3]+.007)),.0027)
+  for(const z of [suv?.042:.026,suv?1.085:1.068]){
+   const outline=steps(34,0,1,t=>{
+    const a=2*t-1,r=Math.sin(Math.PI*t)**.37
+    const h=(suv?.987:.853)+z*.055+.007*a
+    const q=z+.102*a
+    const heel=smooth(.56,.88,t)
+    return [flank(q,h+.008*r+.015*heel*r,.004),flank(q,h+.005*r+.014*heel*r,.007),
+     flank(q,h-.005*r,.008),flank(q,h-.009*r,.004)]
    })
-   line(silk,a,.0095)
-   line(silk,a.slice(8).map(([x,y,q])=>[x-s*.001,y+.006,q]),.0095)
+   surf(trim,outline)
+   for(const a of [0,3])line(silk,outline.map(p=>p[a]),.0023,36)
   }
   line(seam,steps(36,frontCut,start,z=>deck(z)[7]),.0031)
-  const camera=flank(-1.114,6,.001)
+  const camera=flank(-1.121,suv?.848:.739,.001)
   const [x,y,z]=camera
   const lens=steps(23,0,1,t=>{
    const q=z-.098+.193*t,h=.064*Math.sin(Math.PI*t**.517)**.387*(1-.785*t)
@@ -219,13 +242,13 @@ export function tesla(body,m,kit,suv,finish){
   pod(shell,vent,x+.012*s,y-.015,z-.051,.006,.017,.027)
   pod(shell,m.glass,x+.015*s,y-.013,z-.042,.006,.011,.016)
   // The mirror has a painted cap, a black lower bezel and a glass insert.
-  const mw=suv?1.06:1.04,my=suv?1.102:.997,mz=-.775
+  const mw=suv?1.06:1.04,my=suv?1.097:.997,mz=-.753
   const mirrorStart=shell.children.length
   strut(shell,silk,[s*(mw-.227),my-.071,mz-.057],[s*(mw-.129),my-.035,mz],.041,.049)
   const mirror=steps(25,0,1,u=>{
-   const x=mw-.212+.212*u,h=.057*Math.sin(Math.PI*u)**.372+.004
+   const x=mw-.212+.212*u,h=.061*Math.sin(Math.PI*u)**.31+.004
    const a=(y,z)=>[s*x,my+.034*u+y,mz+.075*u+z]
-   return [a(-h,.06),a(-h*.95,-.022),a(-h*.64,-.064),a(.12*h,-.1),a(.92*h,-.068),a(h,.023),a(h*.91,.062)]
+   return [a(-h*.8,.066),a(-h*.82,-.029),a(-h*.64,-.082),a(-h*.475,-.107),a(.85*h,-.062),a(h,.024),a(h*.91,.062)]
   })
   surf(silk,mirror.map(row=>row.slice(0,4)))
   surf(paint,mirror.map(row=>row.slice(3)))
@@ -238,7 +261,7 @@ export function tesla(body,m,kit,suv,finish){
     const z=axle-d*Math.cos(t)
     return pt(sample(profile,z)[1]+dx,r+d*Math.sin(t),z)
    })
-   const lip=contour(arch-.006,.001),upper=contour(arch+(suv?.038:.023),-.008)
+   const lip=contour(arch-.005,.001),upper=contour(arch+(suv?.049:.019),suv?.006:-.003)
    for(const row of [lip,upper]){
     const [a,,b]=row[0],[x,,t]=row.at(-1)
     for(let i=1;i<=6;i++){
@@ -252,10 +275,36 @@ export function tesla(body,m,kit,suv,finish){
      [x+s*.004,y,z],[x-s*.006,y,z],[x-.042*s,y,z]]
    })
    surf(suv?trim:paint,band)
-   surf(vent,lip.map(([x,y,z])=>[[x-.017*s,y-.002,z],[s*.594,y-.002,z]]))
-   facet(shell,vent,lip.map(([,y,z])=>[s*.598,y,z]))
+   const basin=lip.map(([x,y,z])=>{
+    const dz=(axle-z)*.024
+    return [[x-.002*s,y-.002,z],[x-.01*s,y-.009,z+dz],[s*.583,y-.009,z+dz]]
+   })
+   surf(liner,basin)
+   for(const [i,d] of [[0,-1],[lip.length-1,1]]){
+    const z=lip[i][2]
+    surf(liner,steps(6,0,1,(_,j)=>{
+     const [a,b,c]=lip[i+(i===0?j:-j)]
+     return [[a-s*.023,b-.0001,c],[a-s*.023,b-.0001,c+.036*d],[s*.592,b-.0001,z+.036*d]]
+    }))
+   }
+   facet(shell,liner,basin.map(row=>row[2]))
    for(const row of [band[0],band.at(-1)])facet(shell,vent,row)
-   line(suv?trim:paint,lip,.0035)
+   line(suv?silk:paint,lip,.0038,112)
+   if(suv){
+    line(silk,upper,.0026)
+    const edge=contour(arch+.103,0)
+    const flare=edge.map(([,y,z],i)=>{
+     const [a,b,c]=upper[i+6]
+     const [x]=flank(z,y,.0013)
+     return [[x-s*.003,y+.003,z],[x,y,z],
+      [mix(x,a,.85)+s*.009,mix(y,b,.85),mix(z,c,.85)],[a,b,c]]
+    })
+    if(axle>0){
+     // Terminate the painted arch at the top of the dark rear valance.
+     const last=flare.findLastIndex(row=>row[0][1]>.563)
+     surf(paint,flare.slice(0,last+1));surf(trim,flare.slice(last))
+    }else surf(paint,flare)
+   }
   }
   const sill=z=>{
    const [,u]=sample(profile,z)
@@ -263,7 +312,7 @@ export function tesla(body,m,kit,suv,finish){
    const tip=1-smooth(arch+.023,arch+.19,dist)
    const end=Math.max(smooth(1.915,2.128,z),1-smooth(-2.094,-1.94,z))
    const w=u+.017*tip-.011*end
-   const h=floor+(suv?.088:.071)-.017*end
+   const h=floor+(suv?.088:.071)-.009*end
    return [pt(w-.043,h+.008,z),pt(w-.012,h+.002,z),pt(w-.009,h-.018,z),
     pt(w-.013,floor+.011,z),pt(w-.039,floor-.002,z),pt(w-.208,floor-.003,z)]
   }
@@ -274,9 +323,25 @@ export function tesla(body,m,kit,suv,finish){
   }
   finish({...ctx,nose,tail})
  }
- box(shell,vent,0,floor+.034,0,1.424,.072,4.369)
+ box(shell,liner,0,floor+.034,0,1.132,.072,4.369)
  bake(shell)
  rollArches(shell,axles,arch,r,.029)
+ // Turn both bumper corners up towards the wheel openings. Keep the
+ // rocker height constant between the axles and leave the wheels in place.
+ for(const part of shell.children){
+  if(!part.isMesh||part.position.lengthSq()>.00001)continue
+  const g=part.geometry,p=g.attributes.position
+  let changed=false
+  for(let j=0;j<p.count;j++){
+   const y=p.getY(j),z=p.getZ(j),a=Math.abs(z)
+   if(y>.45||a<1.766)continue
+   const low=1-smooth(floor+.008,.45,y)
+   const rise=z>0?(suv?.082:.042)*smooth(1.775,2.224,a):.04*smooth(1.92,2.29,a)
+   p.setY(j,y+rise*low)
+   changed=true
+  }
+  if(changed){g.computeVertexNormals();p.needsUpdate=true}
+ }
  // Pull in only the extremities of the trim, door grips and small cameras.
  // Keep the measured half-width (excluding the two mirrors) at the arches.
  const edge=suv?.96:.924
@@ -299,7 +364,7 @@ export function tesla(body,m,kit,suv,finish){
  cabinDetail(body,m,kit,id)
  const drive=roadWheels(body,m,kit,axles.map(z=>[z,track,r,suv?.255:.235,suv?19:18,suv?'255 / 45 R19':'235 / 45 R18']),suv?'y':'3')
  contact(body,false)
- const glows=suv?[bloom(shell,'#ff1426',0,1.015,2.369,2.23,.219)]:sides.map(s=>bloom(shell,'#ff1321',s*.646,.888,2.305,.79,.244))
+ const glows=suv?[bloom(shell,'#ff1426',0,1.015,2.309,2.23,.219)]:sides.map(s=>bloom(shell,'#ff1321',s*.646,.888,2.263,.79,.244))
  const high=led('#ff101a',{transparent:true,depthWrite:false})
  const brakeZ=suv?1.47:1.61,brakeY=sample(roof,brakeZ)[1]+.006
  box(shell,high,0,brakeY,brakeZ,.487,.012,.025,.32)

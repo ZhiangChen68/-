@@ -33,16 +33,17 @@ export function fascia(ctx,rear){
   // Sections of the bumper at the number plate, the lower intake and the
   // boot recess. A small undercut gives the deck lid its overhanging lip.
   if(rear){
-   const depth=suv?.111:.093,step=suv?.578:.522
-   const under=(suv?.131:.102)*(1-smooth((y-low)/.284))
-   const ledge=depth*smooth((y-step+.057)/.198)*(1-smooth((y-.883)/.251))
-   const recess=(suv?.029:.033)*bump((y-(suv?.765:.697))/.203)*(1-smooth((t-.286)/.48))
-   const flare=.024*smooth((y-(suv?1.061:.897))/.136)*(1-smooth((y-(suv?1.19:1.008))/.05))
-   return .025+under+ledge+recess+flare
+   const step=suv?.568:.51
+   const under=(suv?.093:.077)*(1-smooth((y-low)/.247))
+   const ledge=(suv?.045:.069)*smooth((y-step+.034)/.11)
+   const rise=smooth((y-step+.043)/(suv?.501:.441))*(suv?.088:.046)
+   const recess=(suv?.009:.024)*bump((y-(suv?.765:.697))/.153)*(1-smooth((t-.286)/.48))
+   const lip=(suv?.017:.038)*smooth((y-(suv?1.087:.946))/.115)
+   return .025+under+(.98-.21*t*t)*(ledge+rise+recess-lip)
   }
   const plate=suv?.47:.392
-  const crease=.032*bump((y-(plate+.014))/.066)*(1-t**4)
-  const lip=.024*bump((y-(suv?.39:.316))/.052)
+  const crease=.018*bump((y-(plate+.017))/.067)*(1-t**4)
+  const lip=.021*bump((y-(suv?.39:.316))/.065)
   const lower=.062*(1-smooth((y-floor)/.199))
   const upper=Math.max(0,y-(suv?.616:.467))
   return .032+.32*upper*upper+lower+crease-lip

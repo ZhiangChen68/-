@@ -1,16 +1,20 @@
 // Door edge functions are shared by the exterior cut, jambs and interior trim.
 // Coordinates are in the final body space, including the coupe's roof taper.
+export const teslaOpenings={
+ model3:[.891,-.953,.249,.253,.979,1.321,.822,2.319,-2.308],
+ modely:[.937,-.955,.268,.261,1.113,1.487,.985,2.337,-2.34]
+}
 const clamp=t=>Math.max(0,Math.min(1,t))
 const mix=(a,b,t)=>a+(b-a)*t
 export function doorLayout(id,shape,frameless){
  const [w,z1,z2,sill,belt,top]=shape
  const gt=id==='porsche',f8=id==='ferrari',tesla=id==='model3'||id==='modely'
- const slope=tesla?.041:f8?.053:gt?.024:0
+ const slope=tesla?.049:f8?.053:gt?.024:0
  const height=z=>belt+slope*z
  const span=belt-sill
  const ends=h=>{
   const k=clamp((h-sill)/span)
-  if(tesla)return [z1-.024*k-.033*Math.sin(Math.PI*k),z2-.074*(1-k*k*(3-2*k))-.016*Math.sin(Math.PI*k)]
+  if(tesla)return [z1-.016*k-.025*Math.sin(Math.PI*k),z2-.042*(1-k)-.032*Math.sin(Math.PI*k)]
   if(gt)return [z1,z2-.35*(1-Math.sqrt(1-(1-clamp(k/.547))**2))]
   if(f8)return [z1-.021*Math.sin(Math.PI*k),z2-.103*(1-k)+.126*Math.sin(Math.PI*k)]
   return [z1,z2]
