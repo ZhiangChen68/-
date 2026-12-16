@@ -51,6 +51,20 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
    assert(await active(car),car)
    const pixels=await digest();assert.notEqual(pixels[0],pixels[1],car)
   }
+  const finishMotion=()=>p.evaluate(async()=>{
+   // The animation bounds dt on slow software renderers.
+   for(let i=0;i<14;i++)await new Promise(done=>requestAnimationFrame(done))
+  })
+  await key('H');assert(await active('bay'))
+  assert.equal(await button('bay').getAttribute('aria-label'),'机舱')
+  await p.waitForTimeout(760);await finishMotion()
+  const openBay=await digest()
+  await key('H');await p.waitForTimeout(760);await finishMotion()
+  const closedBay=await digest()
+  assert.equal(openBay[0],closedBay[0])
+  assert.notEqual(openBay[1],closedBay[1])
+  await key('6')
+  assert.equal(await button('bay').getAttribute('aria-label'),'前备箱')
   await select('wheel');assert(await active('wheel'))
   await select('seats');assert(await active('door'))
   await p.waitForTimeout(700)

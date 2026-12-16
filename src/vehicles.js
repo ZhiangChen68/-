@@ -96,7 +96,7 @@ function steps(n,lo,hi,fn) {
 // so a single reflection can travel across the bonnet with no central seam.
 // Retain real vertical edges, such as the walls of the intake openings.
 function smoothCentre(frame,paint){
-  for(const mesh of frame.children){
+  for(const mesh of frame.children.flatMap(o=>o.userData.section?o.children:[o])){
     if(mesh.material!==paint)continue
     const {position:p,normal:n}=mesh.geometry.attributes
     for(let i=0;i<p.count;i++){
@@ -443,6 +443,7 @@ export function makeVehicle(kind,id='gt') {
   return {body,cockpit,customize,reflections,animate(state) {
     if(!air)customize(state.car?.mods)
     parts?.(state)
+    body.children[0].userData.lift?.(state.lift)
     if(cabin){
       wheel.rotation.z=-(state.steer||0)*.615
       cabin.userData.update(state)

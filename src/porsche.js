@@ -1,3 +1,4 @@
+import {frontStorage} from './frunk.js'
 import * as T from 'three'
 import {gt3Rear,gt3Script} from './gt3-rear.js'
 import {gt3Hood,gt3Nose} from './gt3-front.js'
@@ -43,6 +44,7 @@ export function porsche(body,m,kit){
   [.611,.85,1.272,.825],[.962,.848,1.14,.86],
   [1.307,.81,.992,.895],[1.603,.76,.871,.899]
  ]
+ const storage=frontStorage(frame,m,kit,'porsche')
  const front=gt3Nose(frame,m,kit)
  const rear=gt3Rear(frame,m,kit,{stop,reflector,flame})
  const bow=(x,z)=>z+(z<0?1-.384*T.MathUtils.smoothstep(-z,2.059,2.278):-.78)*max(0,abs(z)-1.793)**2*x*x
@@ -72,9 +74,10 @@ export function porsche(body,m,kit){
   stations.push(...steps(37,axles[0]+arch+.0002,axles[1]-arch-.0002,z=>z))
   stations.push(...steps(19,axles[1]+arch+.0002,2.259,z=>z))
   for(const axle of axles)stations.push(...steps(36,0,PI,t=>axle-(arch-.00001)*cos(t)))
+  stations.push(-2.216,-.904)
   const rows=stations.sort((a,b)=>a-b).map(bodyRow)
   sinkCabin(rows,-.867,.822,.695)
-  gt3Hood({frame,m,s,rows,kit,bow,rail,top})
+  gt3Hood({frame,m,s,rows,kit,bow,storage,top})
   for(const row of [rows.at(-1)]){
    loft(frame,paint,row.slice(0,12).map(([x,y,z])=>[[x,y,z],[x*.913,.722,z-.05],[x*.911,.135,z-.031]]),s*(row[0][2])<0)
   }
@@ -109,7 +112,7 @@ export function porsche(body,m,kit){
   }
   if(s===1){
    const uv=[]
-   const emblem=loft(frame,enamel,steps(16,-1,1,t=>steps(8,-1,1,u=>{
+   const emblem=loft(storage.lid,enamel,steps(16,-1,1,t=>steps(8,-1,1,u=>{
     uv.push(.5-.5*u,.5+.5*t)
     const [x,y,z]=top(Math.abs(u)*.031,-2.163+.036*t,.0028)
     return [Math.sign(u)*x,y,z]
@@ -267,9 +270,11 @@ export function porsche(body,m,kit){
  gt3Script(frame,kit,0,.7,2.323,.176,.042)
  const name=badge(frame,0,.777,2.341,.718,.046,'P O R S C H E','transparent','#bec6ce')
  name.material.transparent=true
+ const mountLid=storage.finish()
  bake(frame)
  rollArches(frame,axles,arch,.38,.044)
  shapeSport(frame,'porsche')
+ mountLid()
  cabinDetail(body,m,kit,'porsche')
  const glow=bloom(frame,'#ff162b',0,.789,2.256,2.323,.197)
  const drive=roadWheels(body,m,kit,[[axles[0],.8005,.34325,.255,20,'255 / 35 ZR20'],[axles[1],.7765,.3612,.315,21,'315 / 30 ZR21']],'gt3')

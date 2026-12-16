@@ -162,8 +162,11 @@ export function bodywork(body,id,m,kit){
  const original=new Map(),deform=[...originals]
  // Keep the open shell and the lenses on the same deformation curve as the
  // closed body. The undeformed geometry remains available after a repair.
- for(const group of [...indicators.map(a=>a.lights),back]){
-  for(const node of group.children)if(node.isMesh&&!node.material.map)deform.push(node)
+ const lid=frame.getObjectByName('deck lid')
+ const groups=[...indicators.map(a=>a.lights),back,...frame.children.filter(o=>o.userData.section)]
+ if(lid)groups.push(lid)
+ for(const group of groups){
+  for(const node of group.children)if(node.isMesh&&node.position.lengthSq()<.00001)deform.push(node)
  }
  function dent(damage,rear){
   if(prev===damage&&(!damage||rear===atBack))return

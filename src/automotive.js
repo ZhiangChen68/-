@@ -394,7 +394,7 @@ export function shapeSport(frame,id){
   const longitudinal=(gt?(nose?.006:.005):(nose?.002:.002))*smooth(u,1.71,2.254)
   return [side-Math.sign(side)*inset,h+tuck,depth-Math.sign(z)*longitudinal]
  }
- for(const obj of frame.children.flatMap(o=>o.userData.swing||o.userData.indicator||o.name==='reverse lamps'?o.children:[o])){
+ for(const obj of frame.children.flatMap(o=>o.userData.swing||o.userData.section||o.userData.indicator||o.name==='reverse lamps'?o.children:[o])){
   if(obj.name==='stockWing'){
    obj.scale.set(gt?.956:1,gt?.979:1,gt?.974:1)
    continue

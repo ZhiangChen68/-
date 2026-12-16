@@ -13,7 +13,7 @@ export function cabinDetail(body,m,kit,id){
  const gt=id==='porsche',f8=id==='ferrari',sport=!ev&&!suv
  const base=suv?.765:id==='modely'?.495:ev?.371:id==='drift'?.316:.255
  const height=suv?1.197:id==='modely'?1.065:ev?.937:id==='drift'?.823:f8?.809:.757
- const z=sport?.05:-.04
+ const z=sport?.05:-.04,dx=-.408
  const main=new T.Group();main.name='passenger compartment';body.children[0].add(main)
  const half=pi/2,ds={side:T.DoubleSide}
  const leather=std(tesla?0x4b4c51:0x28292d,.04,.612,ds)
@@ -146,6 +146,40 @@ export function cabinDetail(body,m,kit,id){
    box(main,red,x-.24*s,y+.194,o-.027,.029,.016,.045,-.14)
   }
  }
+ if(gt){
+  // The Clubsport hoop sits behind the buckets. Rear stays and a crossed
+  // brace meet the carpeted shelf under the steep rear glass.
+  const cage=std(0x555a60,.612,.33,ds)
+  const platform=steps(27,.5,1.51,z=>{
+   const top=.818+.041*(z-.5),w=.68-.151*(z-.5)
+   return [[-w,top+.002,z],[-.61*w,top-.011,z],[0,top-.014,z],[.61*w,top-.011,z],[w,top+.002,z]]
+  })
+  loft(main,shadow,platform)
+  for(const row of [platform[0],platform.at(-1)]){
+   loft(main,shadow,row.map(([x,y,z])=>[[x,y,z],[x,.697,z]]))
+  }
+  for(const s of sides){
+   const p=(x,y,z)=>[s*x,y,z]
+   const path=[p(.64,.395,.427),p(.63,.728,.447),p(.578,1.016,.486),p(.519,1.105,.511),
+    p(.39,1.128,.514),p(0,1.143,.519)]
+   rail(main,cage,path,.022,25)
+   strut(main,cage,p(.523,1.08,.512),p(.471,.839,1.237),.021)
+   strut(main,cage,p(.487,1.082,.521),p(-.425,.859,1.097),.017)
+   box(main,satin,s*.461,.835,1.197,.104,.023,.161,-.072)
+   box(main,m.metal,s*.464,.855,1.208,.069,.011,.091)
+   for(const t of sides)cyl(main,m.chrome,s*(.461+.032*t),.865,1.226,.006,.006,.006,0,0,6)
+   rail(main,shadow,[p(.667,.726,.47),p(.654,.824,.721),p(.623,.845,1.02),p(.527,.861,1.481)],.017,19)
+  }
+  strut(main,cage,[-.608,.817,.471],[.608,.817,.471],.021)
+  for(const k of [-1,1]){
+   const x=dx+k*.112
+   loft(main,stitch,steps(19,0,1,t=>{
+    const y=.819+.013*Math.sin(pi*t),d=.236+.249*t
+    return [[x-.018,y,d],[x+.018,y,d]]
+   }))
+   box(main,m.metal,x,.836,.386,.04,.009,.017)
+  }
+ }
  if(!sport){
   inset(main,leather,[.081,.396,.536,.576].map(h=>ellipse(0,base+h,.877+.229*h,.216,.112)))
   inset(main,leather,[[.595,.103],[.62,.131],[.729,.123],[.758,.086]].map(([h,w])=>ellipse(0,base+h,.991,w,.078)))
@@ -189,7 +223,7 @@ export function cabinDetail(body,m,kit,id){
  }
  // Sweep the fascia back towards the doors and blend its crown around
  // the instrument binnacle. The air outlets sit below the leading edge.
- const dx=-.408,dy=height-.042,dz=tesla?-.476:-.369
+ const dy=height-.042,dz=tesla?-.476:-.369
  const panelWidth=f8?.776:gt?.755:.788
  const rearAt=x=>dashZ+.214-.056*(x/panelWidth)**2
  const crown=x=>!ev?.087*Math.exp(-(((x-dx)/.205)**4)):0

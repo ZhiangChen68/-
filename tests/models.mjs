@@ -84,7 +84,50 @@ export function checkModels(){
   if(id==='porsche')check(turn.every(side=>side.children.filter(a=>a.name==='front indicator').length===4),'four-point lights')
   frontLens.geometry.computeBoundingBox();backLens.geometry.computeBoundingBox()
   check(frontLens.geometry.boundingBox.max.z<-1.7&&backLens.geometry.boundingBox.min.z>1.75,'signal placement')
-  if(!spec[id])continue
+  const lid=frame.getObjectByName('deck lid')
+  if(!spec[id]){
+   check(!lid,'unexpected hinged cover')
+   continue
+  }
+  const engine=id==='ferrari'
+  check(lid?.parent.name==='lid hinge','missing hinged cover')
+  const named=name=>{
+   const matches=[]
+   frame.traverse(o=>{if(o.name===name)matches.push(o)})
+   return matches
+  }
+  const feet=named('strut foot'),eyes=named('strut eye'),jackets=named('lift strut'),rods=named('piston rod')
+  check([feet,eyes,jackets,rods].every(group=>group.length===2),'incomplete linkage')
+  if(engine){
+   const bay=frame.getObjectByName('V8 engine bay')
+   check(bay?.getObjectByName('engine badge')&&bay.getObjectByName('central screen')&&named('intake lettering').length===2,'incomplete engine')
+   check(lid.children.some(m=>m.material.name==='glazing'&&m.material.transparent),'opaque hatch')
+  }else{
+   check(frame.getObjectByName('front luggage compartment')?.getObjectByName('storage rim'),'empty front compartment')
+   if(id==='porsche')check(lid.getObjectByName('bonnet badge'),'badge did not move with lid')
+  }
+  const pt=(o,y=0)=>o.localToWorld(o.position.clone().set(0,y,0))
+  const edge=()=>lid.localToWorld(lid.position.clone().set(0,.81,engine?2:-2.04))
+  const latched=edge()
+  for(const lift of [0,.42,1,.61,0]){
+   display({lift,speed:0,steer:0})
+   body.updateWorldMatrix(true,true)
+   check(lift?edge().y>latched.y+.21:edge().distanceTo(latched)<.00001,'cover travel '+lift)
+   for(let k=0;k<2;k++){
+    check(jackets[k].scale.y>0&&rods[k].scale.y>.001,'collapsed strut')
+    check(pt(jackets[k],-.5).distanceTo(pt(feet[k]))<.00001,'strut foot disconnected')
+    check(pt(rods[k],.5).distanceTo(pt(eyes[k]))<.00001,'strut eye disconnected')
+    check(pt(rods[k],-.5).distanceTo(pt(jackets[k],.5))<.0031,'broken link')
+   }
+  }
+  const surface=lid.children.filter(o=>o.isMesh&&o.position.lengthSq()<.00001)
+   .map(o=>o.geometry.attributes.position.array)
+  const good=surface.map(a=>a.slice())
+  const changed=()=>surface.some((a,j)=>a.some((v,i)=>v!==good[j][i]))
+  display({damage:.8,hitRear:engine})
+  check(changed(),'lid did not deform with the body')
+  display({damage:0})
+  check(!changed(),'repair did not restore the cover')
   let low=5,high=-5,height=0,left=1,right=-1
   for(const mesh of frame.children){
    if(!mesh.isMesh||mesh.material.map||mesh.material.transparent)continue
@@ -100,5 +143,5 @@ export function checkModels(){
   const frontPlate=frame.getObjectByName('frontLicense')
   check(frontPlate?.material.map&&frontPlate.material.map===frame.getObjectByName('license')?.material.map,'plate mismatch')
  }
- return '8 exteriors, hinges, glass, steering, seats, 8 sets of lamp controls and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, steering, seats, 8 sets of lamp controls, 4 lids, 8 struts, repairs and 24 metric dimensions verified'
 }

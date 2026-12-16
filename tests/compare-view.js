@@ -20,7 +20,7 @@ const paths={
 const icon=name=>'<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.72" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[name]+'"/></svg>'
 const button=(k,title,label='',shape=k)=>'<button type="button" data-k="'+k+'" title="'+title+'" aria-label="'+title+'">'+
  (paths[shape]?icon(shape):'')+(label?'<span>'+label+'</span>':'')+'</button>'
-const views={whole:'整车',side:'侧面',front:'车头',rear:'车尾',wheel:'轮毂',seats:'内饰'}
+const views={whole:'整车',side:'侧面',front:'车头',rear:'车尾',wheel:'轮毂',bay:'俯视',seats:'内饰'}
 const order=['modely','model3','porsche','ferrari','gt','drift','electric','trail'].map(id=>cars.find(c=>c.id===id))
 const makeCode=(n)=>String(n).padStart(2,'0')
 const brand={model3:'TESLA',modely:'TESLA',ferrari:'FERRARI',porsche:'PORSCHE'}
@@ -57,6 +57,8 @@ function start(){
  const registry=[new Map(),new Map()]
  let selected=order[0],yaw=0,tilt=0,zoom=1,reference=3,panScale=1
  let view='whole',mode='compare',split=50,night=false,light=true,open=false,opening=0,spin=false
+ let raised=false,lift=0
+ const canLift=()=>selected.hasFrunk||selected.id==='ferrari'
  let dirty=false,scheduled=false,lastTime=performance.now(),saving=false
  const fingers=new Map()
  let gesture,sliding=null
@@ -72,8 +74,13 @@ function start(){
   for(const k of ['before','compare','after'])pressed(k,mode===k)
   for(const k in views)pressed(k,k===view)
   for(const [k,value] of Object.entries({door:open,light,night,spin}))pressed(k,value)
+  const name=selected.hasFrunk?'前备箱':selected.id==='ferrari'?'机舱':'俯视'
+  control('bay').querySelector('span').textContent=name
+  control('bay').title=name+(canLift()?' · 再点一次开合 V2.0 盖板 H':'')
+  control('bay').setAttribute('aria-label',name)
   stage.classList.toggle('night',night)
   $('hint').textContent=matchMedia('(pointer:coarse),(max-width:655px)').matches?'拖动中线对比　·　单指环绕　·　双指缩放和平移':mouseHint
+  if(canLift()&&view==='bay')$('hint').textContent='仅 V2.0 支持开合　·　再点一次「'+name+'」或按 H'
   handle.hidden=mode!=='compare'
   const value=mode==='compare'?split:mode==='after'?0:100
   handle.setAttribute('aria-valuenow',String(Math.round(value)))
@@ -82,10 +89,17 @@ function start(){
  }
  function setView(k){
   const {id,height:h}=selected
+  raised=k==='bay'&&canLift()
   view=k;zoom=1;spin=false;yaw=-.816;tilt=.145;focus.set(0,h*.475,0)
   if(k==='front'){yaw=0;tilt=.07}
   if(k==='side'){yaw=-pi/2;tilt=.033}
   if(k==='rear'){yaw=pi;tilt=.076}
+  if(k==='bay'){
+   open=false
+   if(id==='ferrari'){yaw=-2.965;tilt=1.025;focus.set(0,.936,1.223)}
+   else if(selected.hasFrunk){yaw=-.314;tilt=.754;focus.set(0,h*.621,-1.66)}
+   else {yaw=-pi/2;tilt=1.39;focus.set(0,h*.48,0)}
+  }
   if(k==='wheel'){
    yaw=-1.378;tilt=.097;open=false
    const z=({gt:-1.407,drift:-1.345,trail:-1.46,electric:-1.505,model3:-1.492,modely:-1.5025,porsche:-1.267,ferrari:-1.348})[id]
@@ -101,7 +115,7 @@ function start(){
  }
  function select(car){
   if(!car)return
-  selected=car
+  selected=car;lift=0
   $('brand').textContent=brand[car.id]||'PUJIANG'
   $('name').textContent=car.code
   $('count').textContent=makeCode(order.indexOf(car)+1)+' / '+makeCode(order.length)
@@ -116,7 +130,7 @@ function start(){
  }
  function present(vehicle,isThumb=false){
   const {v,spec}=vehicle
-  v.animate({car:spec,opening:isThumb?0:opening,light:isThumb||light?'low':'off',
+  v.animate({car:spec,lift:isThumb?0:lift,opening:isThumb?0:opening,light:isThumb||light?'low':'off',
    speed:0,steer:0,brake:false,time:0,boost:false,dt:0,occupied:false})
   studio.add(v.body)
   try{
@@ -135,9 +149,10 @@ function start(){
   const top=pad('top'),bottom=pad('bottom'),free=Math.max(h*.36,h-top-bottom)
   const hh=Math.max(0,selected.height-1.44)
   const head=view==='front'||view==='rear',medium=w<685
-  const spanX=view==='wheel'?(medium?1.54:2.108):view==='seats'?(medium?2.46:3.37):
+  const detail=view==='bay'&&canLift()
+  const spanX=detail?(medium?2.134:3.162):view==='wheel'?(medium?1.54:2.108):view==='seats'?(medium?2.46:3.37):
    head?(medium?3.17:3.77)+opening*1.55:(medium?5.65:6.23)+opening*.65
-  const spanY=view==='wheel'?1.039+hh*.498:view==='seats'?1.435+hh*.82:
+  const spanY=detail?2.122:view==='wheel'?1.039+hh*.498:view==='seats'?1.435+hh*.82:
    head?2.017+hh*1.38:2.331+hh*1.414
   reference=Math.max(spanX*h/w,spanY*h/free)
   const span=reference/zoom,d=span/(2*Math.tan(cam.fov*pi/360))
@@ -165,10 +180,11 @@ function start(){
   scheduled=false
   const dt=clamp((now-lastTime)*.001,.004,.071);lastTime=now
   if(opening!==+open)opening=open?Math.min(1,opening+dt*3):Math.max(0,opening-dt*3)
+  if(lift!==+raised)lift=raised?Math.min(1,lift+dt*1.644):Math.max(0,lift-dt*1.644)
   if(spin)yaw+=dt*.285
   if(dirty)render()
   dirty=false
-  if(spin||opening!==+open)schedule()
+  if(spin||opening!==+open||lift!==+raised)schedule()
  }
  function thumb(car){
   const c=control(car.id).querySelector('canvas'),rise=Math.max(0,car.height-1.51)
@@ -245,6 +261,11 @@ function start(){
  }
  function act(k){
   if(!k)return
+  if(k==='lid'||k==='bay'&&view==='bay'&&canLift()){
+   if(!canLift())return
+   if(view!=='bay')return setView('bay')
+   raised=!raised;update();schedule();return
+  }
   if(k in views)return setView(k)
   const car=order.find(a=>a.id===k)
   if(car)return select(car)
@@ -314,7 +335,7 @@ function start(){
   if(k==='ArrowLeft'||k==='ArrowRight'){
    e.preventDefault();select(order[(order.indexOf(selected)+(k==='ArrowLeft'?7:1))%8]);return
   }
-  const action={KeyO:'door',KeyN:'night',KeyL:'light',KeyR:'spin',Digit0:'reset',Home:'reset',KeyB:'compare',
+  const action={KeyO:'door',KeyH:'lid',KeyN:'night',KeyL:'light',KeyR:'spin',Digit0:'reset',Home:'reset',KeyB:'compare',
    BracketLeft:'before',BracketRight:'after',Equal:'plus',Minus:'minus',NumpadAdd:'plus',NumpadSubtract:'minus',F2:'picture'}[k]
   if(action){e.preventDefault();act(action)}
  })

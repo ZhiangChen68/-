@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {frontStorage} from './frunk.js'
 import {fascia} from './tesla-fascia.js'
 import {doorLayout,teslaOpenings} from './doors.js'
 import {cabinDetail,roadWheels,rollArches} from './automotive.js'
@@ -95,7 +96,8 @@ export function tesla(body,m,kit,suv,finish){
  const point=(x,y,z)=>[x,y,z]
  const stop=led(0xff2936,{side:T.DoubleSide}),reflector=std(0x8f0917,.26,.212,{side:T.DoubleSide,emissive:0x3b0307})
  const charge=led(0x52ecff,{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
- const frame={suv,profile,frontCut,rearCut,floor,shell,stop,reflector,charge,silk,seam,m,kit}
+ const storage=frontStorage(shell,m,kit,id)
+ const frame={storage,suv,profile,frontCut,rearCut,floor,shell,stop,reflector,charge,silk,seam,m,kit}
 
  for(const s of sides){
   const pt=(x,y,z)=>point(x*s,y,z)
@@ -151,7 +153,9 @@ export function tesla(body,m,kit,suv,finish){
     return j===12?sill:pt(x,mix(crown+hood,band[j][1],t),z)
    })
   }
-  surf(paint,xs.filter(z=>z<=start).map(deck))
+  const fore=xs.filter(z=>z<=start).map(deck)
+  storage.skin(fore.map(r=>r.slice(0,8)),s)
+  surf(paint,fore.map(r=>r.slice(7)))
   surf(paint,xs.filter(z=>z>=end).map(deck))
   const ctx={...frame,pt,line,surf,run,deck,edges,s}
   const nose=fascia(ctx,false),tail=fascia(ctx,true)
@@ -229,7 +233,6 @@ export function tesla(body,m,kit,suv,finish){
    surf(trim,outline)
    for(const a of [0,3])line(silk,outline.map(p=>p[a]),.0023,36)
   }
-  line(seam,steps(36,frontCut,start,z=>deck(z)[7]),.0031)
   const camera=flank(-1.121,suv?.848:.739,.001)
   const [x,y,z]=camera
   const lens=steps(23,0,1,t=>{
@@ -324,6 +327,7 @@ export function tesla(body,m,kit,suv,finish){
   finish({...ctx,nose,tail})
  }
  box(shell,liner,0,floor+.034,0,1.132,.072,4.369)
+ const mountLid=storage.finish()
  bake(shell)
  rollArches(shell,axles,arch,r,.029)
  // Turn both bumper corners up towards the wheel openings. Keep the
@@ -361,6 +365,7 @@ export function tesla(body,m,kit,suv,finish){
   }
   p.needsUpdate=true;g.computeBoundingBox();g.computeVertexNormals()
  }
+ mountLid()
  cabinDetail(body,m,kit,id)
  const drive=roadWheels(body,m,kit,axles.map(z=>[z,track,r,suv?.255:.235,suv?19:18,suv?'255 / 45 R19':'235 / 45 R18']),suv?'y':'3')
  contact(body,false)

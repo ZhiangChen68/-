@@ -67,10 +67,11 @@
 
 点击右上角的「车库」或按 **B** 暂停游戏。左右拖动车模可查看各个角度。点击车型卡片，或用 **← / →**、**A / D**、**1–8** 预览。按 **Enter** 确认，按 **Esc** 或 **B** 取消。
 
-点击预览区右上角的**放大看车**进入展厅。底部可以切换整车、车头、侧面、车尾、轮毂、内饰和驾驶席。选择内饰会打开驾驶侧的车门。驾驶席预览的仪表使用演示数据。
+点击预览区右上角的**放大看车**进入展厅。底部可以切换整车、车头、侧面、车尾、轮毂、俯视、内饰和驾驶席。5–8 号车的俯视会自动对准前备箱或机舱并打开盖板。选择内饰会打开驾驶侧的车门。驾驶席预览的仪表使用演示数据。
 
 - 左键拖动环绕，右键或按住 Shift 拖动平移，滚轮对准细节缩放，双击复位。触屏可用一指旋转、双指缩放及平移。
 - **O** 开关车门，**L** 切换车灯，**N** 切换日景和夜景，**C** 查看驾驶席。展厅的灯光和车门状态不影响上路驾驶。
+- 选 5、6、7 号车按 **H** 开合前备箱，选 8 号车按 **H** 开合后部发动机舱盖。整车视角也可操作。开盖仅限展厅，离开展厅会复位。
 - 按 **F2** 或点相机图标导出当前构图的 PNG，长边 2,560 像素，照片中不含菜单。按 **Esc** 返回车库，再按一次退出。
 
 驾驶中可以直接用数字键换车。车库展示的是游戏性能。极速包含额外加速效果，零百时间按铺装路面上只按 W 起步计算。车辆用代码手工建模，行驶参数按游戏节奏调整。
@@ -94,13 +95,12 @@
 
 八辆车的前侧窗和后视镜会随门转动，前挡风玻璃与车柱保持固定。转向灯和倒车灯跟随各自的灯罩轮廓。两款特斯拉的横向中控、GT3 的五连表、F8 的黄色转速表和圆形出风口都能从车外看见。车辆转向、转速和内饰换色会同步到外部模型。中控小屏为示意图，行驶数据和导航以 **C** 切进的驾驶舱为准。
 
-- 参考[特斯拉 Model 3 选配页](https://www.tesla.cn/model3/design#overview)与[Model Y 选配页](https://www.tesla.cn/modely/design#overview)区分 Model 3 的 18 英寸七片式轮盖与 Model Y 的 19 英寸五片式轮盖。两车分别建了上挑式日行灯和贯穿灯带，前门开口、后轮拱、肩线和尾门曲面也按车型调整。
-- [911 GT3 的车身](https://www.porsche.com/usa/models/911/911-gt3-models/911-gt3/)参考了[保时捷发布图集](https://newsroom.porsche.com/en_US/2024/products/porsche-the-2025-911-gt3-double-premiere-37598.html)。前盖有两道出风口，前保险杠采用内凹进气道，轮圈为五组分叉辐条，车尾配有天鹅颈尾翼、中置双排气和贯穿灯带。[四点式灯组](https://pnr-prd2-pub2.newsroom.porsche.com/dam/jcr%3Adc96f022-9549-4f03-a0f2-4e92f84d3bd6/2025%20Porsche_911_GT3%20U.S.%20press%20kit%201.pdf#page=10)兼作前转向灯。
-- 对照 [Auto Express 的 F8 图集](https://www.autoexpress.co.uk/ferrari/f8-tributo/107801/new-ferrari-f8-tributo-2019-review-pictures)与 [Car and Driver 的实拍](https://www.caranddriver.com/photos/g32703148/2020-ferrari-f8-tributo-us-drive-gallery/)，重做了车头 S 形风道、侧进气口、机舱盖百叶、五角星形轮圈和四个独立环形尾灯。两款跑车都能看到随车轮转动的轮心和保持在转向节上的制动卡钳。
-
+- 参考[特斯拉 Model 3 选配页](https://www.tesla.cn/model3/design#overview)与[Model Y 选配页](https://www.tesla.cn/modely/design#overview)区分 Model 3 的 18 英寸七片式轮盖与 Model Y 的 19 英寸五片式轮盖。两车分别建了上挑式日行灯和贯穿灯带，前门开口、后轮拱、肩线和尾门曲面也按车型调整。前舱参考了 [Model 3](https://www.tesla.cn/ownersmanual/model3/zh_cn/GUID-356E0168-47E5-400F-AD83-4F1B86C7D991.html) 和 [Model Y](https://www.tesla.cn/ownersmanual/modely/zh_cn/GUID-356E0168-47E5-400F-AD83-4F1B86C7D991.html) 的车主手册插图。
+- [911 GT3 的车身](https://www.porsche.com/usa/models/911/911-gt3-models/911-gt3/)参考了[保时捷发布图集](https://newsroom.porsche.com/en_US/2024/products/porsche-the-2025-911-gt3-double-premiere-37598.html)。前盖有两道出风口，前保险杠采用内凹进气道，轮圈为五组分叉辐条，车尾配有天鹅颈尾翼、中置双排气和贯穿灯带。[四点式灯组](https://pnr-prd2-pub2.newsroom.porsche.com/dam/jcr%3Adc96f022-9549-4f03-a0f2-4e92f84d3bd6/2025%20Porsche_911_GT3%20U.S.%20press%20kit%201.pdf#page=10)兼作前转向灯。前舱比两款特斯拉更窄，座椅后设置了参考 [Clubsport 选装包](https://newsroom.porsche.com/en/press-kits/911-GT3/Cockpit-and-interior.html) 的防滚架。
+- 对照 [Auto Express 的 F8 图集](https://www.autoexpress.co.uk/ferrari/f8-tributo/107801/new-ferrari-f8-tributo-2019-review-pictures)与 [Car and Driver 的实拍](https://www.caranddriver.com/photos/g32703148/2020-ferrari-f8-tributo-us-drive-gallery/)，重做了车头 S 形风道、侧进气口、机舱盖百叶、五角星形轮圈和四个独立环形尾灯。透过[带百叶的透明后盖](https://www.ferrari.com/content/dam/ferrari-fcom/old/pdf/cs_reveal_ferrari_f8_tributo_gbr.pdf#page=2)能看到红色进气歧管、波纹管、卡箍和油盖。两款跑车都能看到随车轮转动的轮心和保持在转向节上的制动卡钳。
 - GT-07、DR-86、RX-4 和 E-9 为原创车型。GT-07 的侧进气口、前唇、尾灯和扩散器按跑车比例制作。DR-86 和 RX-4 带车窗框，RX-4 的四个轮胎和后置备胎共用立体越野胎纹。
 
-下表给出建模参照。参考了车厂的公开尺寸，游戏模型没有使用厂商 CAD 数据。轮距、轴距按米布置，保险杠、牌照、灯具、内饰和外形细节仍有近似。
+下表给出建模参照。参考了车厂的公开尺寸，游戏模型没有使用厂商 CAD 数据。轮距、轴距按米布置，保险杠、牌照、灯具、内饰和外形细节仍有近似。舱内管线、储物空间和盖板机构用来表现外观，不模拟实车机械结构或容积。
 
 | 车型与尺寸资料 | 游戏模型轴距 | 参照车高 | 参照车长 | 参照车宽（不含后视镜） |
 |---|---:|---:|---:|---:|
@@ -111,7 +111,7 @@
 
 ### 独立车型对比页
 
-打开 `outputs/车型对比.html`，可以在同一光线和机位下查看 V1.3 与 V2.0 的八组模型。拖动中线比较差异，或点击版本号查看完整车型。按 1–8 选车，按 O 开门，按 L 切换车灯，按 N 切换夜景，按 R 自动旋转，按 F2 保存 PNG。对比页使用两代原厂配置，不读取或改写游戏存档。
+打开 `outputs/车型对比.html`，可以在同一光线和机位下查看 V1.3 与 V2.0 的八组模型。拖动中线比较差异，或点击版本号查看完整车型。按 1–8 选车，按 O 开门，按 L 切换车灯，按 N 切换夜景，按 R 自动旋转，按 F2 保存 PNG。选 5–8 号车后按 H 查看前备箱或机舱，再按 H 关盖。只有 V2.0 侧会开合。对比页使用两代原厂配置，不读取或改写游戏存档。
 
 ## 改装工坊
 

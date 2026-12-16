@@ -127,3 +127,25 @@
  .viewerDock{bottom:8px}
  .viewerSwitches,.viewerScale{bottom:57px}
 }
+.viewerSwitches button[hidden]{display:none}
+@media (max-width:640px){
+ .viewerSwitches button{width:45px;font-size:11px;gap:3px}
+ .viewerSwitches button svg{width:14px;height:14px}
+ .viewerViews button{padding:0 5px}
+}
+@media (max-width:396px){
+ .viewerSwitches,.viewerScale{padding:3px;gap:1px}
+ .viewerSwitches button{width:37px;min-width:34px;height:39px;flex-direction:column;gap:1px}
+ .viewerScale output{min-width:32px;font-size:10px}
+ .viewerViews button{padding:0 4px;font-size:11px}
+}
+@media (max-height:390px) and (min-width:641px){
+ .viewerSwitches button{height:39px;gap:0}
+}
+.closeStudy .viewerIdentity{background:#f1f6fbd9;padding:8px 12px;border-radius:12px;backdrop-filter:blur(10px)}
+.nightStudio .closeStudy .viewerIdentity{background:#101a23b8}
+@media (max-width:640px){
+ .closeStudy .viewerIdentity{top:57px;padding:5px 9px;gap:8px}
+ .closeStudy .viewerIdentity strong{font-size:22px}
+ .closeStudy .viewerIdentity small{padding-left:9px}
+}

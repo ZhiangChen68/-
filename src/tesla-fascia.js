@@ -79,9 +79,17 @@ export function fascia(ctx,rear){
  }
  ys.sort((a,b)=>a-b)
  const face=ts.map(t=>ys.map(v=>at(t,mix(top(t),low,v))))
- const lid=ts.map(t=>kit.steps(16,0,1,v=>hood(t,v)))
  surf(m.paint,face)
- surf(m.paint,lid)
+ if(rear)surf(m.paint,ts.map(t=>kit.steps(16,0,1,v=>hood(t,v))))
+ else{
+  const side=v=>mix(suv?.574:.432,Math.abs(crown[7][0])/span,v)
+  // Subdivide at the actual shut line, retaining the crease that flows into
+  // the front quarter. Both surfaces include the same boundary positions.
+  const cap=kit.steps(28,0,1,v=>kit.steps(39,0,side(v),t=>hood(t,v)))
+  const flanks=kit.steps(28,0,1,v=>kit.steps(38,side(v),1,t=>hood(t,v)))
+  ctx.storage.skin(cap,s)
+  surf(m.paint,flanks)
+ }
  // The base returns underneath the body and terminates at the rocker.
  surf(m.trim,ts.map(t=>{
   const [x,y,z]=at(t,low)

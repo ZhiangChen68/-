@@ -40,8 +40,6 @@ function juniper({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,deck
  }))
  line(chrome,brow.slice(9,52).map(a=>add(a[2],.016,-.001)),.0025)
  line(white,brow.slice(10,50).map(a=>add(a[3],.011,-.002)),.0046)
- const seamAt=Math.abs(deck(nose.limit)[7][0]/deck(nose.limit).at(-1)[0])
- line(seam,steps(21,0,1,t=>hood(.574+(.872*seamAt-.574)*t,t,.002)),.0033)
  // Independent dipped projector modules under a smoked bezel.
  const recess=steps(24,0,1,t=>{
   const u=.593+t*.378,h=.583+.025*t,f=1-(1-t)**6

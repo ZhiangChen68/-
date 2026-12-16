@@ -1,7 +1,7 @@
 import {tesla} from './tesla-body.js'
 
 export const model3=(body,m,kit)=>tesla(body,m,kit,false,highland)
-function highland({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,deck,s,nose,tail}){
+function highland({shell,storage,stop,reflector,charge,silk,seam,m,kit,line,surf,run,deck,s,nose,tail}){
  const {paint,vent,metal,trim,white,chrome}=m
  const {box,pod,badge,steps,facet}=kit
  const face=nose.at,back=tail.at
@@ -28,8 +28,6 @@ function highland({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,dec
   pod(shell,m.glass,...hood(u,.357,.012),.026,.009,.02)
   pod(shell,white,...hood(u,.322,.015),.013,.003,.013)
  }
- const target=Math.abs(deck(nose.limit)[7][0]/deck(nose.limit).at(-1)[0])*.862
- line(seam,steps(27,0,1,t=>hood(.432+(target-.432)*t,t,.0025)),.0029)
  line(seam,steps(31,0,.47,t=>face(t,top(t)-.017,.0039)),.0033)
  // Distinct lower lip, rolled intake edges and a short rising cheek crease.
  run(paint,0,1,46,t=>{
@@ -50,8 +48,8 @@ function highland({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,dec
   // Sunk into the same crown as the centre of the bonnet.
   const mark=(x,v,h=.004)=>{const [,y,z]=hood(Math.abs(x),.563+v,h);return [x,y,z]}
   for(const d of [-1,1]){
-   facet(shell,chrome,[mark(0,.061),mark(.046*d,.037),mark(.038*d,.016),mark(.008*d,.023),mark(.004*d,-.091),mark(0,-.122)])
-   line(chrome,[mark(0,.078),mark(.031*d,.072),mark(.046*d,.055)],.0021)
+   facet(storage.lid,chrome,[mark(0,.061),mark(.046*d,.037),mark(.038*d,.016),mark(.008*d,.023),mark(.004*d,-.091),mark(0,-.122)])
+   kit.rail(storage.lid,chrome,[mark(0,.078),mark(.031*d,.072),mark(.046*d,.055)],.0021)
   }
   // The backing meets the peak of the curved bumper. Neither plate floats
   // when viewed from the side or from the driver's free orbit camera.

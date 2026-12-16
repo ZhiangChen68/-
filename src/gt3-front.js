@@ -6,36 +6,43 @@ const mix=T.MathUtils.lerp
 
 // The GT3's narrow bonnet outlets have a rolled front edge. The panel
 // rises again on the far side, meeting the two fender crowns.
-export function gt3Hood({frame,m,s,rows,kit,bow,rail,top}){
+export function gt3Hood({frame,m,s,rows,kit,bow,storage,top}){
  const {loft,steps,led}=kit
+ const lid=storage.lid
+ const rail=(mat,pts,r)=>kit.rail(lid,mat,pts,r,pts.length)
  const recess=(x,z)=>sat(z,-2.172,-2.113)*(1-sat(z,-2.078,-1.855))*
   sat(x,.054,.108)*(1-sat(x,.323,.373))
  const panel=rows.map(row=>{
   const [a,b,c]=row
   const z=a[2],n=24
+  if(z>=-2.278&&z<=-.84){
+   const d=.378+.044*(z+2.216)
+   row[2]=top(d,z)
+  }
   return steps(n,0,1,t=>{
-   const v=Math.abs(c[0])*t,first=v<Math.abs(b[0])
+   const v=Math.abs(row[2][0])*t,first=v<Math.abs(b[0])
    const r=first?a:b,k=first?b:c
    const y=mix(r[1],k[1],(s*v-r[0])/(k[0]-r[0]))
    return [s*v,y-.036*recess(v,z),bow(v,z)]
   })
  })
- loft(frame,m.paint,panel,s<0)
+ loft(frame,m.paint,panel.filter(r=>r[0][2]<=-2.216),s<0)
+ storage.skin(panel.filter(r=>r[0][2]>=-2.216&&r[0][2]<=-.904),s)
+ loft(frame,m.paint,panel.filter(r=>r[0][2]>=-.904),s<0)
  loft(frame,m.paint,rows.map(row=>row.slice(2)),s<0)
  const dark=led(0x08090e,{side:T.DoubleSide})
  const cavity=steps(44,0,1,t=>{
   const x=.086+.258*t,a=(t*2-1)**8,z=-2.143+.021*a
   return [top(x,z,-.003),top(x,z+.02,-.011),top(x,-2.091,-.018),top(x,-2.077-.024*a,-.011)]
  })
- loft(frame,dark,cavity,s>0)
+ loft(lid,dark,cavity,s>0)
  rail(m.trim,cavity.map(r=>r[0]),.0029)
  rail(m.trim,cavity.map(r=>r.at(-1)),.0029)
- loft(frame,m.trim,steps(44,0,1,t=>{
+ loft(lid,m.trim,steps(44,0,1,t=>{
   const x=.087+.256*t,a=(t*2-1)**6
   return [top(x,-2.077-.023*a,-.01),top(x,-2.068-.015*a,-.019),top(x,-2.028,-.04)]
  }),s>0)
- rail(m.trim,steps(52,0,.378,x=>top(x,-2.224+.014*(x/.378)**7,.0018)),.002)
- rail(m.trim,steps(50,-2.21,-.895,z=>top(.378+.05*(z+2.21),z,.0021)),.0024)
+
 }
 
 export function gt3Nose(frame,m,kit){

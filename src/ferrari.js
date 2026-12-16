@@ -1,3 +1,4 @@
+import {f8Engine} from './f8-engine.js'
 import * as T from 'three'
 import {horse} from './insignia.js'
 import {f8Nose} from './f8-front.js'
@@ -14,7 +15,7 @@ export function ferrari(body,m,kit){
  const pi=Math.PI,front=-1.348,rear=1.302
  paint.color.set('#ffc106');paint.emissive.set('#321500')
  paint.metalness=.36;paint.roughness=.234
- const windows=glazing(),smoke=glazing();smoke.opacity=.735;windows.opacity=.622
+ const windows=glazing();windows.opacity=.622
  const liner=std(0x0f1014,.063,.804,{side:T.DoubleSide,envMapIntensity:.138})
  const carbon=std('#191921',.44,.32,{side:T.DoubleSide})
  const lamp=led('#ff2c21'),lens=std('#8d0909',.37,.25,{emissive:0x380002})
@@ -99,6 +100,16 @@ export function ferrari(body,m,kit){
   const rows=stations.map(section)
   surface(paint,steps(16,nose,hook,z=>section(z).slice(0,10)))
   sinkCabin(rows,-.961,.743,.745)
+  // The buttresses hide the rim of the recessed engine bay. The red intake
+  // covers and oil tank are visible through the hatch with either paint finish.
+  for(const row of rows){
+   const z=row[0][2],depth=sat(z,.601,.679)*(1-sat(z,1.941,2.064))
+   if(!depth)continue
+   for(let j=0;j<=4;j++){
+    const p=row[j],k=depth*(j===4?1-sat(z,1.14,1.84):1)
+    p[1]=mix(p[1],j===4?.632:.397,k)
+   }
+  }
   surface(paint,rows)
   // Re-use the exact transverse sections when laying out markers and cut lines.
   function hood(x,z,add=.002){
@@ -221,7 +232,6 @@ export function ferrari(body,m,kit){
   surface(windows,panes.map(a=>a.slice(4)))
   line(trim,panes.map(a=>a[7]),.0095)
   kit.collectDoor(shell,sideGlass,s,'side glass')
-  surface(smoke,steps(54,.519,2.075,z=>cabin(z).slice(0,4)))
   surface(windows,steps(14,.519,.805,z=>cabin(z).slice(3)))
   surface(paint,steps(28,-.211,.481,z=>cabin(z).slice(0,4).map(([x,y,u])=>[x,y+.009,u])))
   const pillar=steps(67,-1.137,1.548,z=>{
@@ -331,22 +341,9 @@ export function ferrari(body,m,kit){
  for(const s of [-1,1])box(shell,liner,s*.148,.313,-2.284,.03,.116,.182)
  box(shell,trim,0,.307,-2.379,.447,.143,.025)
  badge(shell,0,.307,-2.395,.431,.13,'P J  •  F 8','#101f34','#ebf4ff',pi).name='frontLicense'
- for(const s of [-1,1]){
-  strut(shell,chrome,[s*.38,.901,.704],[-s*.315,.892,1.535],.02)
-  box(shell,red,s*.183,.899,1.164,.282,.105,.561)
-  for(let k=0;k<7;k++)box(shell,carbon,s*.186,.958,1.012+.05*k,.192,.016,.017)
- }
+ const mountLid=f8Engine(shell,m,kit,roof)
  box(shell,enamel,0,.498,-2.351,.041,.044,.009,.13)
  emblem(0,.498,-2.359,.026,.034,pi)
- for(let j=0;j<3;j++){
-  const z=.984+.243*j,y=sample(roof,z)[2]
-  const bar=steps(26,-1,1,t=>{
-   const x=t*(.41-.023*j)
-   return [[x,y-.012*t*t,z-.021],[x,y+.008-.011*t*t,z-.011],[x,y-.011*t*t,z+.034],[x,y-.024-.012*t*t,z+.05]]
-  })
-  loft(shell,carbon,bar)
-  rail(shell,metal,bar.map(row=>row[1]),.003,28)
- }
  box(shell,lens,0,.844,2.381,.424,.021,.018)
  box(shell,lamp,0,.844,2.393,.41,.008,.006)
  box(shell,trim,0,.449,2.333,.453,.142,.014)
@@ -355,6 +352,7 @@ export function ferrari(body,m,kit){
  bake(shell)
  rollArches(shell,arches,arch,.36,.038)
  shapeSport(shell,'ferrari')
+ mountLid()
  cabinDetail(body,m,kit,'ferrari')
  const drive=roadWheels(body,m,kit,[[front,.8385,.33975,.245,20,'245 / 35 ZR20'],[rear,.823,.3455,.305,20,'305 / 30 ZR20']],'f8')
  contact(body,false)

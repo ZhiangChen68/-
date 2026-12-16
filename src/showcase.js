@@ -4,11 +4,12 @@ import {backdrop,polishedFloor} from './studio-stage.js'
 import {downloadPNG} from './download.js'
 
 const clamp=T.MathUtils.clamp,pi=Math.PI
-const views={whole:'整车',front:'车头',side:'侧面',rear:'车尾',wheels:'轮毂',seats:'内饰',dash:'驾驶席'}
+const views={whole:'整车',front:'车头',side:'侧面',rear:'车尾',wheels:'轮毂',bay:'俯视',seats:'内饰',dash:'驾驶席'}
 const paths={
  expand:'M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15',
  back:'M19 12H5M11 6L5 12L11 18',prev:'M15 5L8 12L15 19',next:'M9 5L16 12L9 19',
  light:'M3 12Q3 5 10 5L13 6V18L10 19Q3 19 3 12ZM16 7L21 5M16 12L21 10M16 17L21 15',
+ lid:'M3 18L4 13L13 12L16 9L21 10V18H3ZM4 12L10 5L14 11M7 18V20M18 18V20',
  door:'M3 11L10 4H20V20H3ZM4 11H20M14 14H17',
  night:'M11 2A10 10 0 1 0 22 13A9 9 0 0 1 11 2Z',
  plus:'M5 12H19M12 5V19',minus:'M5 12H19',reset:'M4 10A8 8 0 1 1 5 17M4 4V10H10'
@@ -24,7 +25,7 @@ const chrome='<div class="showcaseTools">'+
  '<div class="viewerCycle">'+control('prev','上一辆')+'<b></b>'+control('next','下一辆')+'</div>'+
  control('save','保存展厅照片 F2','','camera')+'<button class="viewerDrive" data-action="useCar"></button></div>'+
  '<div class="viewerStatus" role="status"></div>'+
- '<div class="viewerSwitches">'+control('door','车门 O','车门')+control('light','车灯 L','车灯')+
+ '<div class="viewerSwitches">'+control('door','车门 O','车门')+control('lid','机盖 H','机盖')+control('light','车灯 L','车灯')+
  control('night','切换展厅灯光','夜景')+'</div>'+
  '<div class="viewerScale">'+control('plus','放大')+'<output></output>'+control('minus','缩小')+control('reset','恢复视角')+'</div>'+
  '<div class="viewerDock"><div class="viewerViews">'+Object.entries(views).map(([k,v])=>control(k,v,v,null)).join('')+
@@ -34,6 +35,7 @@ const chrome='<div class="showcaseTools">'+
 // controls change the road camera, save data, engine or parked vehicle state.
 export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  let root,menu,tools,active=false,night=false,lamps=true,open=false,opening=0
+ let bayName='俯视',canLift=false,raised=false,lift=0
  let view='whole',model,heading=-.867,pitch=.158,zoom=1,reference=3,span=3,dirty=false
  let drag=null,pinch=null,floor,timer
  const focus=new T.Vector3()
@@ -50,6 +52,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   if(!active)return
   menu.classList.toggle('nightStudio',night)
   menu.classList.toggle('dashStudio',view==='dash')
+  tools.classList.toggle('closeStudy',['wheels','bay','seats'].includes(view))
   const bg=root.querySelector('.studioBackground')
   const key=night?'night':view==='dash'?'dash':'day'
   if(bg.dataset.light!==key){
@@ -57,15 +60,22 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    bg.dataset.light=key
   }
   for(const k of Object.keys(views))button(k).setAttribute('aria-pressed',String(k===view))
-  for(const [k,on] of Object.entries({door:open,light:lamps,night}))button(k).setAttribute('aria-pressed',String(on))
-  button('door').disabled=button('light').disabled=view==='dash'
+  for(const [k,on] of Object.entries({door:open,lid:raised,light:lamps,night}))button(k).setAttribute('aria-pressed',String(on))
+  button('lid').hidden=!canLift
+  button('door').disabled=button('lid').disabled=button('light').disabled=view==='dash'
   const text=view==='dash'?'驾驶席预览　·　仪表使用演示数据':matchMedia('(pointer:coarse)').matches?'单指环绕　·　双指缩放和移动':'拖动环绕　·　滚轮缩放　·　右键平移　·　双击复位'
   tools.querySelector('.viewerHint').textContent=text
   tools.querySelector('output').textContent=Math.round(zoom*100)+'%'
  }
  function select(index,car,label,count){
   model=car
+  bayName=car.id==='ferrari'?'机舱':car.hasFrunk?'前备箱':'俯视'
+  canLift=bayName!=='俯视';raised=false;lift=0
   if(!tools)return
+  button('bay').textContent=bayName
+  button('bay').setAttribute('aria-label',bayName);button('bay').title=bayName
+  const tip=(car.id==='ferrari'?'开关发动机舱盖':'开关前备箱盖')+' H'
+  button('lid').title=tip;button('lid').setAttribute('aria-label',tip)
   tools.querySelector('.viewerIdentity strong').textContent=car.code
   tools.querySelector('.viewerIdentity small').textContent=(car.brand?car.brand+' · ':'')+car.label
   tools.querySelector('.viewerCycle b').textContent=(index+1)+' / '+count
@@ -74,7 +84,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  }
  function preset(k){
   const h=model.height,high=Math.max(0,h-1.42)
-  view=k;zoom=1
+  view=k;zoom=1;raised=k==='bay'&&canLift
   heading=-.85;pitch=.148;focus.set(0,h*.474,0)
   if(k==='front'){heading=0;pitch=.089}
   if(k==='side'){heading=-pi/2;pitch=.048}
@@ -83,6 +93,18 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    const z=({gt:-1.407,drift:-1.345,trail:-1.46,electric:-1.505,model3:-1.492,modely:-1.5025,porsche:-1.267,ferrari:-1.348})[model.id]
    heading=-1.343;pitch=.119;open=false
    focus.set(-.811,.421+high*.131,z)
+  }
+  if(k==='bay'){
+   open=false
+   if(model.id==='ferrari'){
+    heading=-2.965;pitch=1.025
+    focus.set(0,.936,1.223)
+   }else if(canLift){
+    heading=-.314;pitch=.729
+    focus.set(0,h*.611,-1.651)
+   }else{
+    heading=-pi/2;pitch=1.39;focus.set(0,h*.512,0)
+   }
   }
   if(k==='seats'){
    heading=-2.166;pitch=.196;open=true
@@ -93,7 +115,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function activate(value){
   active=value;menu.classList.toggle('inspecting',active)
   menu.scrollTop=0;drag=pinch=null;pointers.clear()
-  night=false;open=false;opening=0;lamps=true
+  night=false;open=false;opening=0;lamps=true;lift=0;raised=false
   if(active){
    preset('whole')
    tools.querySelector('.viewerDrive').focus({preventScroll:true})
@@ -123,7 +145,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
     backdrop(ctx,night,view==='dash')
     ctx.drawImage(canvas,0,0)
    }finally{repaint()}
-   await downloadPNG(image,model.code+'-'+views[view])
+   await downloadPNG(image,model.code+'-'+(view==='bay'?bayName:views[view]))
    status.textContent='已生成 '+image.width+' × '+image.height+' PNG'
   }catch{status.textContent='未能保存照片，请重试'}
   finally{
@@ -139,6 +161,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   if(k==='next'||k==='prev'){pick(k==='next'?1:-1);return}
   if(k in views)preset(k)
   else if(k==='night')night=!night
+  else if(k==='lid'&&view!=='dash'&&canLift)raised=!raised
   else if(k==='door'&&view!=='dash')open=!open
   else if(k==='light'&&view!=='dash')lamps=!lamps
   else if(k==='reset')preset('whole')
@@ -147,7 +170,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  }
  function key(k){
   if(!active)return false
-  const a={F2:'save',KeyO:'door',KeyL:'light',KeyN:'night',KeyC:view==='dash'?'whole':'dash',Escape:'back',
+  const a={F2:'save',KeyO:'door',KeyH:'lid',KeyL:'light',KeyN:'night',KeyC:view==='dash'?'whole':'dash',Escape:'back',
    NumpadAdd:'plus',Equal:'plus',NumpadSubtract:'minus',Minus:'minus',Digit0:'reset',Home:'reset'}[k]
   if(!a)return false
   alter(a);return true
@@ -159,25 +182,40 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    opening=open?Math.min(1,opening+delta):Math.max(0,opening-delta)
    dirty=true
   }
+  if(lift!==+raised){
+   const delta=clamp(dt,0,.12)*1.59
+   lift=raised?Math.min(1,lift+delta):Math.max(0,lift-delta)
+   dirty=true
+  }
   if(!dirty)return
   dirty=false;repaint()
  }
  function draw(camera,body,aspect){
   const tall=Math.max(0,model.height-1.44)
-  const lower=view==='wheels'?1.49+tall*.51:view==='seats'?1.885+tall*1.15:
+  const detail=view==='bay'&&canLift
+  const lower=detail?(model.id==='ferrari'?2.44:2.78):view==='wheels'?1.49+tall*.51:view==='seats'?1.885+tall*1.15:
    view==='front'||view==='rear'?2.582+tall*1.71:2.977+tall*1.52
   const narrow=canvas.clientWidth<=640
-  const wide=view==='wheels'?(narrow?1.61:2.44):view==='seats'?(narrow?2.63:3.43):
+  const wide=detail?(narrow?2.43:3.25):view==='wheels'?(narrow?1.61:2.44):view==='seats'?(narrow?2.63:3.43):
    view==='front'||view==='rear'?(narrow?2.91:3.79)+opening*1.65:(narrow?5.57:6.85)+opening*.91
-  reference=Math.max(lower,wide/aspect)
+  // The mid-engine hatch rises much higher than the three front lids.
+  // Allow space for the preset bar below the nearest wheel even at 21:9.
+  const travel=['whole','front','rear','side'].includes(view)?lift:0
+  const rearHatch=model.id==='ferrari',shift=travel*(rearHatch?.393:.135)
+  const expanded=rearHatch?4.26:3.857+tall*1.345
+  reference=Math.max(lower+(expanded-lower)*travel,wide/aspect)
   span=reference/zoom
   const distance=span/(2*Math.tan(camera.fov*pi/360))
   const ground=distance*Math.cos(pitch)
   camera.position.set(ground*Math.sin(heading),Math.sin(pitch)*distance,-ground*Math.cos(heading)).add(focus)
   camera.position.y=Math.max(.089,camera.position.y)
+  if(shift){
+   camera.position.y+=shift
+   camera.lookAt(focus.x,focus.y+shift,focus.z)
+  }else camera.lookAt(focus)
   // A very narrow portrait viewport needs more than 50 m of camera range.
   camera.far=distance+12
-  camera.aspect=aspect;camera.lookAt(focus);camera.updateProjectionMatrix()
+  camera.aspect=aspect;camera.updateProjectionMatrix()
   const prev=studio.environmentIntensity,mode=renderer.toneMapping,exposure=renderer.toneMappingExposure
   try{
    platform.visible=false
@@ -261,6 +299,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   get inside(){return active&&view==='dash'},
   get night(){return night},
   get opening(){return active?opening:0},
+  get lift(){return active?lift:0},
   get doorSide(){return view==='seats'?-1:0},
   get light(){return lamps?'low':'off'}
  }
