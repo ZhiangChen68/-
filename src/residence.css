@@ -1,0 +1,13 @@
+.estateGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
+.estateGrid section{display:flex;flex-direction:column;border:1px solid color-mix(in srgb,var(--tint) 28%,transparent);padding:20px 16px 17px;border-radius:16px;background:linear-gradient(137deg,color-mix(in srgb,var(--tint) 13%,transparent),#ffffff03 72%)}
+.estateGrid section>div:first-child{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;color:var(--tint)}
+.estateGrid section>div:first-child svg{width:32px;height:32px}
+.estateGrid h3{font-size:22px}
+.estateGrid p{color:#d3deec;font-size:13px;margin-bottom:24px}
+.estateGrid b{color:var(--tint)}
+.estateGrid .flex{display:grid;grid-template-columns:1fr;gap:8px}
+.estateGrid button{width:100%;padding:9px 8px;font-size:14px}
+#hud.indoor #radarBox,#hud.indoor #climateHud{display:none}
+#hud.indoor #pedStatus{bottom:auto;top:14.2%;right:auto;left:3.15%;line-height:1.75}
+#hud.indoor #pedStatus strong{color:#85ffdf;display:block}
+@media(max-width:720px){.estateGrid{grid-template-columns:1fr}.estateGrid section{padding:14px}.estateGrid .flex{display:flex}.estateGrid .flex button{width:auto}.estateGrid p{margin-bottom:10px}.estateGrid section>div:first-child{margin:0}.estateGrid section svg{display:none}#hud.indoor #pedStatus{top:19%}}

@@ -20,7 +20,7 @@ export function tireMarks(scene){
   const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
   const curr=[-1.02,-.76,.76,1.02].map(w=>{
    let x=p.x+1.44*s+w*c,z=p.z+1.44*c-w*s
-   return [x,p.deck?H(x)+.12:p.y+.008,z]
+   return [x,p.deck?H(x)+.12:p.y+.008-Math.sin(p.pitch)*1.44,z]
   })
   if(prev&&d<5){
    for(const k of [0,2]){

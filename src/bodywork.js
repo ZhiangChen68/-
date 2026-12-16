@@ -117,10 +117,10 @@ function makeDoors(frame,shape,m,kit,originals){
   box(seat,m.paint,s*.939*w,sill,z,.076,.065,length)
   bake(trim);bake(seat)
  }
- return k=>{
+ return (k,side)=>{
   openShell.visible=k>0
   for(const mesh of hidden)mesh.visible=!openShell.visible
-  for(const {joint,s} of doors)joint.rotation.y=s*k*k*(3-2*k)*1.035
+  for(const {joint,s} of doors)joint.rotation.y=side&&side!==s?0:s*k*k*(3-2*k)*1.035
  }
 }
 
@@ -167,7 +167,7 @@ export function bodywork(body,id,m,kit){
   kit.rail(back,reverse,strip(.498,y-.07,z,.134),.018)
   indicators.push({side,lights})
  }
- let open,wasOpen=0,prev=0,atBack=false
+ let open,wasOpen=0,wasSide=0,prev=0,atBack=false
  const original=new Map()
  function dent(damage,rear){
   if(prev===damage&&(!damage||rear===atBack))return
@@ -190,12 +190,12 @@ export function bodywork(body,id,m,kit){
   for(const {side,lights} of indicators)lights.visible=(state.turn===side||state.turn===2)&&state.blink<.4
   back.visible=state.speed<-.4
   const k=state.opening||0
-  if(k!==wasOpen){
+  if(k!==wasOpen||k&&wasSide!==(state.doorSide||0)){
    if(!open){
     dent(0,false)
     open=makeDoors(frame,shape,m,kit,originals)
    }
-   open(k);wasOpen=k
+   wasSide=state.doorSide||0;open(k,wasSide);wasOpen=k
   }
   dent(state.damage||0,!!state.hitRear)
  }

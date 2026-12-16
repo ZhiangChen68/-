@@ -98,13 +98,14 @@ export function mood(scene){
   #include <colorspace_fragment>
  }`}))
  sky.renderOrder=-50;sky.frustumCulled=false;sky.layers.enable(1);scene.add(sky)
- const water=new T.Mesh(new T.PlaneGeometry(8000,8000),new T.ShaderMaterial({vertexShader:vert,uniforms:u,fragmentShader:`
+ const water=new T.Mesh(new T.PlaneGeometry(21000,21000),new T.ShaderMaterial({vertexShader:vert,uniforms:u,fragmentShader:`
  varying vec3 w;uniform vec3 uMoon;
  ${atmosphere}
  ${noise}
  ${reflection}
  void main(){
   vec3 dir=normalize(w-cameraPosition);
+  if(abs(w.z-2640.)<14.2&&abs(w.x)>609.&&abs(w.x)<1068.)discard;
   vec2 st=w.xz;float t=uTime*.45;
   float dist=length(cameraPosition-w);
   float v=noise2(st*vec2(.25,1.7)+vec2(t*.45,t))+.56*noise2(st*vec2(.51,3.2)-t);

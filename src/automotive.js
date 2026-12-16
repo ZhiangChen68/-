@@ -186,10 +186,15 @@ export function cabinDetail(body,m,kit,id){
   box(main,m.glass,0,height-.024,-.491,.406,.22,.008,-.12)
  }
  const x=-.408,dy=height-.042,dz=tesla?-.476:-.369
- hoop(main,console,x,dy,dz,.174,.019,-.25)
- cyl(main,console,x,dy,dz,.082,.078,.092,pi*.5-.25)
- box(main,console,x,dy,dz,.338,.047,.04)
- box(main,shadow,x,dy-.106,dz+.024,.046,.147,.041,-.25)
+ const wheel=new T.Group();main.add(wheel)
+ wheel.name='steering wheel'
+ wheel.position.set(x,dy,dz);wheel.rotation.x=-.25
+ hoop(wheel,console,0,0,0,.174,.019)
+ cyl(wheel,console,0,0,0,.082,.078,.092,pi*.5)
+ box(wheel,console,0,0,0,.338,.047,.04)
+ box(wheel,shadow,0,-.106,0,.046,.147,.041)
+ bake(wheel)
+ main.userData.seat={x,y:base+.135,z:z-.032,wheelY:dy,wheelZ:dz,scale:sport?.819:.923}
  if(ev||suv)box(main,console,0,height+.294,-.584,.249,.071,.041)
  bake(main)
  return {leather,stitch}

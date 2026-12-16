@@ -20,11 +20,19 @@ export function checkModels(){
   const axle=z=>mounts.filter(o=>Math.sign(o.position.z)===z).sort((a,b)=>a.position.x-b.position.x)
   const front=axle(-1),rear=axle(1)
   const stroke={speed:8,steer:.2,dt:.05,opening:.91,car:g.p.car,time:0}
-  vehicle.animate(stroke)
+  vehicle.animate({...stroke,occupied:true})
+  const driver=frame.getObjectByName('driver')
+  check(driver?.visible,'missing driver')
+  driver.updateWorldMatrix(true,true)
+  const roof=spec[id]?.[1]||g.p.car.height
+  const head=driver.children[0].children[0].children[0]
+  const top=head.matrixWorld.elements[13]-body.position.y+.19*driver.children[0].scale.y
+  check(top<roof+.006,'helmet clips roof '+top+' vs '+roof)
   check(front.every(a=>a.rotation.y<0)&&rear.every(a=>!a.rotation.y),'steering pivot')
   check(mounts.every(a=>a.children[0].rotation.x<0),'wheel spin')
   check(!glass.visible,'door did not open')
   vehicle.animate({...stroke,speed:0,steer:0,opening:0})
+  check(!driver.visible,'driver remains in parked car')
   check(glass.visible,'door did not latch')
   if(!spec[id])continue
   let low=5,high=-5,height=0

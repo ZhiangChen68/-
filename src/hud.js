@@ -1,4 +1,5 @@
 import {stations,bridges,overBridge} from './roads.js'
+import {grades,channel,decks,outer} from './region.js'
 import {dist,clamp,swapStation} from './physics.js'
 import {samples,entryX,raceway,center} from './circuit.js'
 import {chrono} from './motorsport.js'
@@ -6,6 +7,7 @@ import {jobHint} from './jobs.js'
 import {missions} from './routes.js'
 export const el=id=>document.getElementById(id)
 const paths={
+ house:'M2 11L12 3L22 11M5 9V21H19V9M9 21V14H15V21',
  camera:'M2 7H7L9 4H15L17 7H22V20H2ZM16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13ZM18 10H19',
  hub:'M3 21V9H9V4H15V12H21V21ZM9 9V21M15 12V21M12 8V9M12 13V14M12 17V18M6 12V13M6 17V18M18 16V17',
  briefcase:'M3 7H21V20H3ZM8 7V4H16V7M3 11Q12 16 21 11M12 12V15',
@@ -39,10 +41,16 @@ export const heading=(s,t)=>'<span class="label">'+s+'</span><h2>'+t+'</h2>'
 export const key=t=>'<kbd>'+t+'</kbd>'
 export const fmtDist=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
 export function zone(p){
+ if(p.grade)return grades[p.grade].name
  if(raceway(p.x,p.z))return '浦江国际赛车场'
  if(p.x< -1998&&p.z< -1800)return '西北赛区'
  if(overBridge(p.x,p.z)&&p.y>1)return p.z>500?'南浦大桥':p.z< -500?'北滨大桥':'浦江大桥'
+ if(channel(p.x,p.z))return '长江南支'
  if(Math.abs(p.x)<210)return '黄浦江'
+ if(p.z< -2200&&p.x>0)return '崇明生态岛'
+ if(p.z>2000&&p.x<0)return p.z<2480&&p.x> -2150?'武康路':'徐汇滨江'
+ if(p.x>2030||p.x>0&&p.z>2000)return p.z>1400?'东港码头':'浦东外环'
+ if(p.x< -2020)return p.z>740?'南浦立交':'虹桥机场'
  if(p.x<0)return p.x< -745?'静安街区':p.z< -550?'北外滩':p.z>820?'滨江公园':'外滩大道'
  return p.z<0?(p.x>1100?'浦东新区':'陆家嘴'):p.x>700?'东港新区':'滨江东路'
 }
@@ -107,30 +115,35 @@ let cityPlan
 export function makePlan(blocks){
  cityPlan=document.createElement('canvas');cityPlan.width=cityPlan.height=2048
  const c=cityPlan.getContext('2d')
- c.translate(1024,1024);c.scale(.5,.5)
+ c.translate(1024,1024);c.scale(.25,.25)
+ c.fillStyle='#233f45';c.fillRect(210,-3870,3660,1600)
+ c.fillStyle='#2d4353';c.fillRect(-3400,-1650,115,2240);c.fillRect(-2900,-1510,310,2000)
+ c.fillStyle='#49656c';c.fillRect(-3336,-1630,13,2190)
  for(const b of blocks){
   if(b.b>25||b.h<4||b.r-b.l<9||b.t-b.f<9||Math.abs(b.r)<207)continue
   c.fillStyle=b.h>100?'#476278':b.h>40?'#394e64':'#2d4257'
   c.fillRect(b.l,b.f,b.r-b.l,b.t-b.f)
  }
  for(let s of [-1,1]){
-  c.fillStyle='#2a5853';c.fillRect(s>0?211:-245,-2000,34,4000)
+  c.fillStyle='#2a5853';c.fillRect(s>0?211:-245,-3840,34,7680)
  }
 }
 export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
  const c=canvas.getContext('2d'),size=canvas.width
  c.save();c.clearRect(0,0,size,size);c.translate(size/2,size/2)
  c.scale(size/400,size/400)
- const scale=large?.063:m?.track?.342:.445,centerX=large?-888:p.x,centerZ=large?-840:p.z
+ const scale=large?.049:m?.track?.342:.445,centerX=large?0:p.x,centerZ=large?0:p.z
  const f=(a,b)=>[(a-centerX)*scale,(b-centerZ)*scale]
  if(!large&&!rect){c.beginPath();c.arc(0,0,181,0,tau);c.clip()}
  if(!large)c.rotate(p.yaw)
  c.fillStyle=large?'#192b3f':'#0d1b2ef2';c.fillRect(-300,-300,600,600)
  const str=large?1.75:10
- if(cityPlan)c.drawImage(cityPlan,...f(-2048,-2048),4096*scale,4096*scale)
+ if(cityPlan)c.drawImage(cityPlan,...f(-4096,-4096),8192*scale,8192*scale)
  c.fillStyle='#23566a';c.fillRect(...f(-210,-4800),420*scale,9600*scale)
+ c.fillRect(...f(210,-2270),3820*scale,160*scale)
+ c.fillRect(...f(2100,3690),1740*scale,460*scale)
  for(let a of [-1,1]){
-  line(c,...f(a*210,-1990),...f(a*210,1990),'#4c98a6',large?1.4:3.2)
+  line(c,...f(a*210,-3880),...f(a*210,3880),'#4c98a6',large?1.4:3.2)
   for(let k=0;k<=7;k++){
    const px=(264+k*240)*a
    line(c,...f(px,-1944),...f(px,1944),k===0?'#bed3dc':'#808ea3',str)
@@ -140,6 +153,22 @@ export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
  for(let z of bridges){
   line(c,...f(-716,z),...f(716,z),'#192738',str+4)
   line(c,...f(-716,z),...f(716,z),'#f4ddbd',str+1)
+ }
+ if(large||Math.abs(p.x)>1180||Math.abs(p.z)>1180){
+  c.save();c.lineCap='round';c.lineJoin='round'
+  for(const a of outer){
+   if(!large&&(Math.max(a.x,a.u)<p.x-700||Math.min(a.x,a.u)>p.x+700||Math.max(a.z,a.v)<p.z-700||Math.min(a.z,a.v)>p.z+700))continue
+   line(c,...f(a.x,a.z),...f(a.u,a.v),'#758a9c',large?1.35:str)
+  }
+  for(const a of decks){
+   c.beginPath()
+   a.pts.forEach((b,i)=>{if(!i)c.moveTo(...f(b.x,b.z));else if(i%3===0||b===a.pts.at(-1))c.lineTo(...f(b.x,b.z))})
+   c.strokeStyle='#122738';c.lineWidth=str+(large?1.4:5);c.stroke()
+   if(a.id==='tunnel')c.setLineDash(large?[3,1.8]:[14,6])
+   c.strokeStyle=a.id==='tunnel'?'#a5edff':'#ebc498';c.lineWidth=str+(large?.33:1);c.stroke()
+   c.setLineDash([])
+  }
+  c.restore()
  }
  if(large||p.x<-1440&&p.z<-1350){
   line(c,...f(-1944,-1920),...f(entryX,-1920),'#859799',str)
@@ -168,7 +197,10 @@ export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
  }else{
   text(c,'浦西',...f(-1120,-1230),'bold 14px','#d4e1ee')
   text(c,'浦东',...f(1160,890),'bold 14px','#d4e1ee')
-  text(c,'N',180,-179,'bold 12px')
+  text(c,'N',185,-187,'bold 10px')
+  for(const [name,x,z] of [['虹桥机场',-2830,-785],['崇明岛',1610,-3280],['武康路',-1390,2080],['隧道',0,2860],['东港',2930,3190],['南浦立交',-2780,1460]]){
+   text(c,name,...f(x,z),'bold 9px','#d4e9ee')
+  }
   text(c,'滨江公园',...f(-897,1510),'bold 11px','#d4e6dd');text(c,'陆家嘴',...f(983,-727),'bold 11px','#dbdded')
  }
  function point(x,z){
@@ -178,9 +210,10 @@ export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
  if(!m)for(let j=0;j<missions.length;j++){
   let a=missions[j],u=point(a.start[0],a.start[1])
   if(j===5)u[0]+=large?19:39
-  tag(c,...u,j+1,orange,large?9:13)
+  if(!large)tag(c,...u,j+1,orange,13)
  }
- for(const [j,o] of stations.entries())tag(c,...point(o.x,o.z),large?String.fromCharCode(65+j):'H',color,large?9:16)
+ for(const [j,o] of stations.entries())tag(c,...point(o.x,o.z),large?String.fromCharCode(65+j):'H',color,large?7.2:16)
+ if(p.parked)tag(c,...point(p.parked.x,p.parked.z),'P','#ffbd64',large?8:13)
  c.save();let pos=point(p.x,p.z)
  if(!large&&!rect){arc(c,178,0,tau,'#ffffff85',5);arc(c,171,0,tau,'#1420329a',5)}
  c.translate(...pos);if(large){c.rotate(-p.yaw);c.scale(.52,.52)}
@@ -191,20 +224,20 @@ export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
 }
 const toHTML=(id,v)=>{if(el(id)._markup!==v){el(id).innerHTML=v;el(id)._markup=v}}
 const ctrl=(k,l,id='')=>'<span class="ctrl">'+(id?btn(id,key(k)+l,''):key(k)+l)+'</span>'
-export function hud(p,m,index,clock,score,ai,station,nearest,tagPos,selectedCar){
+export function hud(p,m,index,clock,score,ai,station,nearest,tagPos,selectedCar,homeCall=''){
  const gt=el('hud').classList.contains('gt')
  if(!gt){dial(p);compass(p)}
  drawMap(el('radar'),p,m,index,ai,false,gt&&p.car.tesla)
  toHTML('location',icon('location')+zone(p))
  const air=p.kind==='air'
- toHTML('keys',ctrl('WASD',air?'飞行':'驾驶')+ctrl('Space',air?'上升':'手刹')+(air?ctrl('X','下降')+ctrl('Q F','平移'):'')+ctrl('Shift','加速')+ctrl('C',air?'视角':p.car.id==='gt'?'GT 座舱':'驾驶舱','cam')+(m?ctrl('R','重试','retry'):ctrl('E','换乘','swap')))
+ toHTML('keys',ctrl('WASD',air?'飞行':'驾驶')+ctrl('Space',air?'上升':'手刹')+(air?ctrl('X','下降')+ctrl('Q F','平移'):'')+ctrl('Shift','加速')+ctrl('C',air?'视角':p.car.id==='gt'?'GT 座舱':'驾驶舱','cam')+(m?ctrl('R','重试','retry'):(air?'':ctrl('Q','下车','walk'))+ctrl('E','换乘','swap')))
  let v=''
  if(m)v=m.points[index]?.transfer&&station===0?btn('swap',key('E')+' 换乘 EV-X4',''):''
  else if(raceway(p.x,p.z)&&p.kind==='car'&&Math.abs(p.speed)<2)v=btn('club',key('Enter')+' 赛事中心','')
  else if(station>=0)v=btn('swap',key('E')+' '+stations[station].name+' · 换乘'+(air?selectedCar.name:'飞行器'),'')
  else if(nearest>=0)v=btn('enter'+nearest,key('Enter')+' '+missions[nearest].name,'')
  else if(air&&p.landed)v=btn('lift',key('Space')+' 垂直起飞','')
- toHTML('call',v)
+ toHTML('call',homeCall||v)
  el('racebox').hidden=!m
  el('racebox').classList.toggle('jobs',m?.job!=null)
  el('racebox').classList.toggle('club',!!m?.track)

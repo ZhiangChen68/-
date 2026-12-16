@@ -20,7 +20,7 @@ const footer=()=>'<div class="flex">'+btn('hub','城市大厅')+btn('close','返
 const stat=(v,label)=>'<div><strong>'+v+'</strong><small>'+label+'</small></div>'
 const hubCard=(id,symbol,title,info)=>btn(id,icon(symbol)+'<span><b>'+title+'</b><small>'+info+'</small></span><span class="chev">›</span>','hubCard')
 
-export function cityHub(life,m){
+export function cityHub(life,m,property){
  const d=life.data,on=d.active,level=life.level(),next=240*(level+1)**2,lo=240*level**2
  const total=d.jobs.reduce((a,b)=>a+b,0)
  return heading('PUJIANG　/　CITY LIFE','城市大厅')+
@@ -32,6 +32,7 @@ export function cityHub(life,m){
   '<div class="hubCards">'+hubCard('orders','briefcase','城市订单',on?'6 项委托 · 首单额外奖励 25%':'6 项委托 · 自由练习')+
   hubCard('race','flag','城市挑战','计时、极速与飞行挑战')+
   hubCard('garage','car',on?'购车与改装':'我的车库',on?'用生涯余额购买车辆与配件':'八款车 · 免费改装')+
+  hubCard('residences','house','我的住所',on?property.owned()+' / 3 处住所 · 私人车库':'3 处住所 · 私人车库')+
   hubCard('ledger','ledger','生涯账本','收入、改装、维修与罚单')+
   hubCard('club','wheel','赛事中心','大奖赛、计时、漂移与排行')+
   hubCard('map','map','城市地图','查看路线与换乘站')+

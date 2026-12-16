@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {glazing,cabinDetail,roadWheels,sinkCabin,grille} from './automotive.js'
 import {reflectiveCoat} from './clearcoat.js'
+import {makeAvatar} from './avatar.js'
 import {makeCosmetics} from './cosmetics.js'
 import {bodywork} from './bodywork.js'
 import {drift} from './drift.js'
@@ -517,9 +518,19 @@ export function makeVehicle(kind,id='gt') {
   const parts=air?null:bodywork(body,id,m,kit)
   const customize=air?null:makeCosmetics(body,id,m,kit)
   const reflections=air?null:reflectiveCoat(body,m)
+  const cabin=body.getObjectByName('passenger compartment'),wheel=cabin?.getObjectByName('steering wheel')
+  let occupant
   return {body,cockpit,customize,reflections,animate(state) {
     if(!air)customize(state.car?.mods)
     parts?.(state)
+    if(cabin){
+      wheel.rotation.z=-(state.steer||0)*.615
+      if(state.occupied){
+        if(!occupant){occupant=makeAvatar();cabin.add(occupant.body)}
+        occupant.seated(cabin.userData.seat,state.steer||0)
+      }
+      if(occupant)occupant.body.visible=!!state.occupied
+    }
     if(!air)m.white.color.set(state.light==='off'?0x718398:state.light==='high'?0xffffff:0xe7fbff);
     exterior(state);inside(state);
   }};

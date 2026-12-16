@@ -1,4 +1,5 @@
 import {raceway,locate,asphalt,barrier,entry,openPit,entryX} from './circuit.js'
+import {extent,deckBlock,nearbyDecks,outsideRoad,travelOnGrade,water} from './region.js'
 import {cars,acceleration} from './cars.js'
 import {H,overBridge,byBridge,smoothRoad,stations} from './roads.js'
 const {abs,sin,cos,sign,hypot,min,max,floor}=Math
@@ -23,7 +24,7 @@ export function solids(){
   const objs=near(from.x,from.z)
   for(let i=2;i<=24;i++){
    const u=i/24,x=mix(from.x,to.x,u),z=mix(from.z,to.z,u),y=mix(from.y,to.y,u)
-   if((overBridge(x,z)&&y>H(x)-2.8&&y<H(x)+.12)||objs.some(o=>o.h>=y&&o.b<y&&inside(o,x,z,.25))){
+   if(deckBlock(x,y,z)||(overBridge(x,z)&&y>H(x)-2.8&&y<H(x)+.12)||objs.some(o=>o.h>=y&&o.b<y&&inside(o,x,z,.25))){
     to.lerp(from,1-(i-1)/24);return
    }
   }
@@ -89,7 +90,7 @@ function drive(p,i,dt,wet){
  else if(gas)v+=dt*(acceleration(car,s)+(p.boost?car.boost:0))*power
  else if(reverse)v-=8*dt
  const edge=smoothRoad(p.x,p.z)
- const off=p.road==='track'||p.road==='highway'?false:p.road==='gravel'||min(...edge)>13.5
+ const off=p.road==='track'||p.road==='highway'||p.road==='paved'?false:p.road==='gravel'||min(...edge)>13.5
  const rolling=gas||reverse?.22:car.ev?4.6:1.9
  v=sign(v)*max(0,abs(v)-dt*(rolling+s*.028+(drift?10:0)+(off?(.14*s+2)*car.dirt:0)))
  if(v>car.cruise&&!p.boost)v=max(car.cruise,v-dt*15)
@@ -117,20 +118,45 @@ function fly(p,i,dt){
  p.pitch=mix(p.pitch,p.landed?0:-p.speed*.003,dt*4)
  p.roll=mix(p.roll,p.landed?0:-p.steer*(.09+abs(p.speed)*.006)-p.strafe*.012,dt*4.7)
 }
+// Walking uses the same collision geometry and deck rules as driving.
+function onFoot(p,i,dt){
+ const x=+i('KeyD')-+i('KeyA'),z=+i('KeyW')-+i('KeyS')
+ const maxSpeed=i('ShiftLeft')?6.65:2.58
+ const speed=maxSpeed/Math.max(1,hypot(x,z))
+ const traction=1-Math.exp(-(p.landed?13:3)*dt)
+ const sx=cos(p.yaw)*x-sin(p.yaw)*z,sz=-cos(p.yaw)*z-sin(p.yaw)*x
+ p.vx=mix(p.vx,sx*speed,traction);p.vz=mix(p.vz,sz*speed,traction)
+ p.speed=hypot(p.vx,p.vz)
+ if(p.speed>.13){
+  const a=Math.atan2(-p.vx,-p.vz)-p.bearing
+  p.bearing+=Math.atan2(sin(a),cos(a))*(1-Math.exp(-15*dt))
+ }
+ if(i('Space')&&p.landed&&!p.hopping){p.vy=4.65;p.landed=false}
+ p.hopping=i('Space')
+ p.vy-=12.8*dt
+}
 export function move(p,i,dt,world,cars,bump,wet=0){
  p.hitDelay=max(0,p.hitDelay-dt)
- const air=p.kind==='air'
- if(air)fly(p,i,dt);else drive(p,i,dt,wet)
+ const air=p.kind==='air',foot=p.kind==='foot'
+ if(air)fly(p,i,dt);else if(foot)onFoot(p,i,dt);else drive(p,i,dt,wet)
  const s0=abs(p.speed)
  let x=p.x+p.vx*dt,z=p.z+p.vz*dt,y=p.y+p.vy*dt
  let hit=false
- const radius=air?3.85:1.39
- const high=air?3.05:p.car.height
+ const radius=air?3.85:foot?.355:1.39
+ const high=air?3.05:foot?1.81:p.car.height
  const oldX=p.x,oldZ=p.z
- const pad=abs(abs(x)-310)<26&&abs(abs(z)-360)<26
- let base=pad?.19:.056
+ const pad=stations.some(o=>abs(x-o.x)<26&&abs(z-o.z)<26)
+ let base=pad?.19:.056,pitch=0
  if(air){
-  base=abs(x)<210?.08:base
+  base=water(x,z)?.08:base
+  for(const q of nearbyDecks(x,z)){
+   if(q.y<0)continue
+   if(p.y>=q.y-.27)base=max(base,q.y+.09)
+   else if(y+high>q.y-1.66){
+    if(p.y+high<q.y-1.56){p.vy=min(0,p.vy);y=q.y-1.71-high}
+    else{x=oldX;z=oldZ;hit=true}
+   }
+  }
   if(overBridge(x,z)){
    const bridge=H(x)
    if(p.y>=bridge-.27)base=bridge+.106
@@ -142,9 +168,13 @@ export function move(p,i,dt,world,cars,bump,wet=0){
   y=min(y,645)
   if(y>=645)p.vy=min(0,p.vy)
  }else{
+  const grade=travelOnGrade(p,x,z,radius)
+  x=grade.x;z=grade.z;hit=grade.hit
+  if(p.grade){base=grade.y;pitch=grade.pitch}
   const track=raceway(x,z)?locate(x,z):null
   const access=entry(x,z)||x< -1990&&x>=entryX-13&&abs(z+1920)<13
-  p.road=track&&track.d<asphalt+1?'track':access?'highway':x< -2000||z< -2000?'gravel':'street'
+  p.road=track&&track.d<asphalt+1?'track':access||p.grade?'highway':
+   outsideRoad(x,z)||x> -3376&&x< -3284&&z> -1640&&z<570?'paved':abs(x)>2016||abs(z)>2016?'gravel':'street'
   if(track&&abs(track.d-barrier)<radius+.68&&(p.racing||!openPit(track.s,track.lane))){
    // Resolve against the curved barrier along its normal, not a grid of
    // overlapping square boxes. Cars outside can enter only via the pit gate.
@@ -157,12 +187,15 @@ export function move(p,i,dt,world,cars,bump,wet=0){
   if(p.deck&&abs(x)<688){
    if(abs(z-b)>12.05){z=b+sign(z-b)*12.04;hit=true}
   }else p.deck=overBridge(x,z)&&abs(x)>650
-  if(!p.deck&&abs(x)<213){x=sign(oldX)*213;hit=true}
+  if(!p.grade&&!p.deck&&abs(x)<213){x=sign(oldX)*213;hit=true}
   if(p.deck)base=H(x)+.107
   if(!p.deck&&overBridge(x,z)&&H(x)<5&&abs(x)<652){
    x=oldX;z=oldZ;hit=true
   }
-  y=base
+  if(foot){
+   p.landed=y<=base+.02&&p.vy<=0
+   if(p.landed){y=base;p.vy=0}
+  }else y=base
  }
  function collide(o){
   if(y+high<o.b||!world.inside(o,x,z,radius))return
@@ -180,18 +213,18 @@ export function move(p,i,dt,world,cars,bump,wet=0){
  for(const o of world.near(x,z))collide(o)
  for(const a of cars){
    if(abs(y-a.y)>2.05||abs(x-a.x)>11||abs(z-a.z)>11)continue
-   const r=(air?3.85:1.32)+(a.radius||1.1)
+   const r=(air?3.85:foot?.357:1.32)+(a.radius||1.1)
    for(const j of a.axles||[-.92,.92]){
     const dx=x-(a.x-j*sin(a.yaw)),dz=z-(a.z-j*cos(a.yaw)),d=hypot(dx,dz)
     if(d<r&&d>.001){x+=dx/d*(r-d+.03);z+=dz/d*(r-d+.03);hit=true}
    }
  }
- // The race district extends northwest of the original riverfront.
+ // The outer coast stays just inside the playable land and water meshes.
  const bx=x,bz=z
- x=clamp(x,z< -1815?-3840:-1982,1982)
- z=clamp(z,x< -2005?-3660:-1982,1982)
+ x=clamp(x,-extent,extent)
+ z=clamp(z,-extent,extent)
  if(x!==bx||z!==bz)hit=true
- if(hit){
+ if(hit&&!foot){
   if(!p.hitDelay&&s0>3){p.hitDelay=.75;bump(s0,p.speed<0)}
   p.speed*=-.16;p.vx*=.05;p.vz*=.05;p.strafe*=.05
  }
@@ -201,8 +234,8 @@ export function move(p,i,dt,world,cars,bump,wet=0){
    if(p.vy<-14&&!p.hitDelay){p.hitDelay=.7;bump(-p.vy)}
    y=base;p.vy=0;p.vx*=.81;p.vz*=.81;p.speed*=.84;p.strafe*=.84
   }
- }else{
-  p.pitch=mix(p.pitch,p.deck?Math.atan((H(x-1)-H(x+1))*.5*sin(p.yaw)):0,dt*16)
+ }else if(!foot){
+  p.pitch=mix(p.pitch,p.deck?Math.atan((H(x-1)-H(x+1))*.5*sin(p.yaw)):pitch,dt*16)
   transmission(p)
  }
  p.x=x;p.z=z;p.y=y

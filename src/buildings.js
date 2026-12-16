@@ -755,6 +755,28 @@ export function buildCity(scene,addBox,uniforms) {
     city.layers.enable(1);scene.add(city,near);
     groups.push({city,near,x:side*(504+i*240),z:240+240*j});
   }
+  // Use the original window and storefront atlas in the new outer districts.
+  // Leave a complete block empty around interchanges and private entrances.
+  for(const [baseX,baseZ] of [[2184,-1920],[2664,-1920],[3144,-1920],[2184,-720],[2664,-720],[3144,-720],
+   [2184,480],[2664,480],[3144,480],[-2184,2400],[-2184,2880],[-2184,3360],[-1224,2880],[264,2880],
+   [1224,1920],[744,1920],[-1944,1920],[-984,1920],[-2424,1680],[-2904,1680],[-3384,1680]]) {
+    const rng=randomSource((baseX*9859+baseZ*4781)|0)
+    const shell=batch(),details=batch()
+    const east=baseX>2010
+    for(let i=0;i<2;i++)for(let j=0;j<(east?5:2);j++){
+      const x=baseX+120+i*240,z=baseZ+120+j*240
+      if(east&&(Math.abs(x-2440)<165||z>1360||Math.abs(x-2784)<145&&Math.abs(z+1014)<198))continue
+      if(!east&&(z>3680||Math.abs(z-3000)<150&&Math.abs(x+1520)<183||z<2150&&Math.abs(x+1344)<180))continue
+      if(baseZ===1920&&(j===1||baseX<0&&x===-1584))continue
+      if(rng()<.25)continue
+      flat(shell,x,z,185,185,.015,W,14,11)
+      streetBlock(shell,details,x,z,rng,addBox)
+    }
+    if(!shell.indices.length)continue
+    const city=bake(shell,material),near=bake(details,material)
+    city.layers.enable(1);scene.add(city,near)
+    groups.push({city,near,x:baseX+240,z:baseZ+(east?600:240)})
+  }
   return {
     roof:{x:625,y:135,z:-360},
     update(x,z,quality=1) {

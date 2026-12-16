@@ -1,0 +1,78 @@
+import {launch} from './harness.mjs'
+
+const {page,finish}=await launch()
+try{
+ console.log(await page.evaluate(()=>{
+  const g=window.testGame,dt=1/90
+  const assert=(v,msg)=>{if(!v)throw Error(msg)}
+  const step=(n,...keys)=>{
+   g.keys.clear()
+   keys.forEach(k=>g.keys.add(k))
+   while(n--)g.simulate(dt)
+   g.keys.clear()
+  }
+  const go=g.action
+  const original=g.p
+  go('density0')
+  original.speed=.8;go('walk')
+  assert(g.p===original,'exit while moving')
+  original.speed=0;original.damage=.17
+  go('park');go('walk')
+  const foot=g.p
+  assert(foot.kind==='foot'&&g.walk.car===original&&original.doorSide===-1&&original.door,'driver exit')
+  step(162)
+  assert(!original.door&&!original.opening,'auto close')
+  go('door');step(45)
+  assert(original.doorSide===0&&original.opening===1,'dual doors')
+  const face=foot.yaw
+  step(23,'Space','KeyW')
+  assert(!foot.landed&&foot.y>.6&&Math.abs(foot.bearing-face)<.03,'jump')
+  step(110,'KeyW','ShiftLeft')
+  assert(foot.landed&&foot.speed>6&&!g.walk.near(foot),'run')
+  go('walk');assert(g.p===foot,'re-entry from far away')
+  go('retry');go('walk')
+  assert(g.p===original&&!original.door&&original.park&&original.engine&&original.damage===.17,'recover engine, damage and brake')
+  go('park');step(80,'KeyW')
+  assert(g.p.speed>1,'driving after door closure')
+  go('home')
+  const {x,z}=g.p
+  g.world.addBox(x-2.34,z,1,4,3)
+  go('walk')
+  assert(g.p.kind==='foot'&&g.p.x>x&&g.walk.car.doorSide===1,'wall blocks left door')
+  go('walk');go('enter0')
+  go('walk')
+  assert(g.p.kind==='car'&&g.run.m!==null,'exit during challenge')
+  go('home')
+  go('residences');go('reside2');go('collection0')
+  assert(g.p.indoor&&g.collection.entries.length===8&&g.property.primary()===2,'free collection')
+  const gt=g.collection.entries[1]
+  Object.assign(g.p,{x:gt.x-3.44,z:gt.z})
+  assert(g.collection.nearest(g.p)===gt,'approach car')
+  go('door');step(48)
+  assert(gt.door&&gt.opening===1,'operate showroom doors')
+  go('walk')
+  assert(g.p.kind==='car'&&g.p.car.id==='porsche'&&!g.p.indoor,'selected near car')
+  go('atHome');go('retry');go('swap')
+  assert(g.p.car.id==='porsche'&&!g.p.indoor,'drive back out')
+  go('toggleCareer');go('changeMode')
+  const d=g.life.data
+  assert(d.active&&d.home===null&&g.property.primary()===null,'free address leaked')
+  go('collection1');assert(g.run.mode==='bid'&&!g.p.indoor,'enter locked garage')
+  go('payHome1');assert(d.cash===8000&&d.homes.length===0,'insufficient funds')
+  go('residences');go('bid0');go('payHome0');go('payHome0')
+  assert(d.cash===1500&&d.homes.length===1&&d.home===0&&d.log.length===1,'property ledger')
+  go('collection0')
+  assert(g.collection.entries.length===1&&g.collection.entries[0].spec.id==='model3','unowned cars in collection')
+  const {x:before,z:old}=g.p
+  step(260,'KeyW','ShiftLeft')
+  assert(g.p.z<old-10,'walk inside garage')
+  step(300,'KeyW','ShiftLeft')
+  assert(g.p.z>old-20&&Math.abs(g.p.x-before)<1,'garage wall')
+  go('depart');go('toggleCareer');go('changeMode')
+  assert(!d.active&&g.p.z<-2800&&g.p.car.id==='porsche','return to free driveway')
+  go('collection2');go('enter1');assert(!g.p.indoor&&g.run.m.id===1,'launch outside from garage')
+  go('free');go('toggleCareer');go('changeMode');go('close')
+  assert(g.p.x===-1344&&g.p.z===2135&&g.p.car.id==='model3','career residence persistence')
+  return 'Walking, recovery, both sides, doors, home ownership, balance, garage selection and departure verified'
+ }))
+}finally{await finish()}

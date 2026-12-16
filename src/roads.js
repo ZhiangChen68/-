@@ -2,7 +2,9 @@ import * as T from 'three'
 import {atmosphere,headlights,reflection,halos} from './lighting.js'
 export const stations=[
  {x:-310,z:360,name:'外滩西岸'},{x:310,z:360,name:'东港公园'},
- {x:310,z:-360,name:'浦东中心'},{x:-310,z:-360,name:'北岸码头'}
+ {x:310,z:-360,name:'浦东中心'},{x:-310,z:-360,name:'北岸码头'},
+ {x:-2230,z:-584,name:'虹桥机场'},{x:2250,z:-2820,name:'崇明东滩'},
+ {x:3200,z:2280,name:'东港码头'},{x:-1520,z:3000,name:'徐汇滨江'}
 ]
 export const bridges=[-960,0,960]
 export const H=(x)=>{const t=T.MathUtils.clamp((700-Math.abs(x))/460,0,1);return 35*t*t*(3-2*t)}

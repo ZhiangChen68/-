@@ -1,8 +1,9 @@
+import {inTunnel,nearbyDecks} from './region.js'
 import * as T from 'three'
 import {headlights} from './lighting.js'
 import {H,overBridge} from './roads.js'
 
-export const covered=p=>overBridge(p.x,p.z)&&p.y<H(p.x)-2.7
+export const covered=p=>inTunnel(p)||overBridge(p.x,p.z)&&p.y<H(p.x)-2.7||nearbyDecks(p.x,p.z).some(q=>p.y<q.y-1.7)
 
 // World-anchored rain. Wrapping the volume around the camera avoids a hard
 // boundary at speed. The streaks tilt with relative velocity, even in flight.
@@ -81,11 +82,11 @@ export function makeRain(scene,uniforms){
  const spray=new T.Mesh(sprayGeo,sprayMat)
  spray.name='Tyre spray';spray.frustumCulled=false;spray.renderOrder=4;scene.add(spray)
  return function update(p,env,quality,height,first){
-  streaks.visible=env.rain>.005
+  streaks.visible=env.rain>.005&&!env.sheltered
   geo.instanceCount=Math.ceil([5200,9500,count][quality]*env.rain)
   u.uMotion.value.set(p.vx,p.vy,p.vz)
   u.uPixels.value=2.36/height
-  u.uSpray.value=T.MathUtils.smoothstep(Math.abs(p.speed),5,44)*env.wet
+  u.uSpray.value=T.MathUtils.smoothstep(Math.abs(p.speed),5,44)*env.wet*(inTunnel(p)?.07:1)
   u.uBase.value.set(p.x,p.y,p.z)
   spray.visible=p.kind==='car'&&!first&&u.uSpray.value>.01
  }

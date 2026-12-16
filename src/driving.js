@@ -24,7 +24,7 @@ export function makeDriving(saved,traffic,env,audio,save,notify){
   }
   if(Math.abs(p.speed)>.38||Math.abs(p.strafe)>.5){notify('请先停稳车辆',1300);return true}
   if(k==='door'){
-   p.door=!p.door;audio.ping('door')
+   p.door=!p.door;if(p.door)p.doorSide=0;audio.ping('door')
    notify(p.door?'车门开启 · 行驶前自动关闭':'车门已关',1400)
   }else if(k==='park'){
    if(!p.engine){notify('按 I 启动车辆');return true}

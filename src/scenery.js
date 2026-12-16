@@ -24,7 +24,7 @@ export function batch(parent){
  function bake(){
   for(const {type,glow,list} of shapes.values()){
    const g=type==='box'?new T.BoxGeometry():type==='pole'?new T.CylinderGeometry(.5,.5,1,8):
-    type==='cone'?new T.ConeGeometry(.5,1,8):new T.DodecahedronGeometry(.5)
+    type==='cone'?new T.ConeGeometry(.5,1,8):type==='jet'?new T.SphereGeometry(.5,18,10):new T.DodecahedronGeometry(.5)
    const obj=new T.InstancedMesh(g,glow?bright:solid,list.length)
    list.forEach(([matrix,color],i)=>{obj.setMatrixAt(i,matrix);obj.setColorAt(i,color)})
    obj.computeBoundingSphere();obj.layers.enable(1);parent.add(obj)
@@ -128,6 +128,10 @@ export function pavement(uniforms,style=0){
      if(uReflect>.5)refl=reflectedColor(w,(film-.5)*vec2(.008,.024));
      col=mix(col,refl,uWet*(.26+.4*fres)*(.55+.45*film)*(1.-smoothstep(190.,430.,dist))*(1.-.42*paint));
     }
+    #if ROAD_STYLE == 2
+     float tunnel=1.-smoothstep(600.,630.,abs(w.x));
+     col=mix(col,vec3(.219,.253,.29)+v+vec3(.048,.052,.069)*cos(w.x*.261799)+vec3(.57)*paint+vec3(.55,.67,.79)*beam,tunnel);
+    #endif
     gl_FragColor=vec4(mix(col,uFog,fogMix(dist)),1.);
    }`
  })
