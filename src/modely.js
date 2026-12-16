@@ -5,7 +5,7 @@ import {wrapLamp,lampSurface} from './tesla-optics.js'
 
 export const modelY=(body,m,kit)=>tesla(body,m,kit,true,juniper)
 
-function juniper({shell,running,optics,lightPanels,edges,roofAt,stop,reflector,silk,seam,m,kit,line,surf,s,nose,tail}){
+function juniper({panelEdge,shoulderCut,shell,running,optics,lightPanels,edges,roofAt,stop,reflector,silk,seam,m,kit,line,surf,s,nose,tail}){
  const {vent,metal,trim,chrome}=m
  const {badge,steps,std}=kit
  const face=nose.at,back=tail.at
@@ -78,8 +78,7 @@ function juniper({shell,running,optics,lightPanels,edges,roofAt,stop,reflector,s
  surf(running,guides.map(row=>row.slice(1,3)))
  surf(running,guides.map(row=>row.slice(3,5)))
  surf(chrome,guides.map(row=>row.slice(4)))
- line(seam,[blade(1,.5,.004),nose.side(-1.865,.849,.003),nose.side(-1.836,.846,.003),
-  nose.side(-1.805,.821,.005),nose.side(-1.777,.775,.017),nose.side(-1.769,.751,.023)],.0018,23)
+ shoulderCut(blade(1,.5,.004))
  // A broad smoked opening wraps around the side, then tapers down
  // to a narrow horizontal return above the painted lower lip.
  const lower=station([
@@ -189,7 +188,7 @@ function juniper({shell,running,optics,lightPanels,edges,roofAt,stop,reflector,s
   ...steps(17,.575,0,t=>back(t,.591,.005))],.003)
  line(seam,lidOutline({s,roofAt,edges,kit,suv:true,tail}),.0021,104)
  line(seam,[tail.side(2.081,1.039,.003),tail.side(2.014,.828,.003),tail.side(1.979,.743,.003),
-  tail.side(1.944,.721,.003),tail.side(1.806,.713,.003),tail.side(1.76,.707,.003)],.0024,32)
+  tail.side(1.944,.721,.003),panelEdge(1.806,.713),...steps(17,1.797,1.69,z=>panelEdge(z,.71-.039*(1.797-z)))],.0024,32)
  if(s===1){
   const label=badge(shell,.493,.709,back(.493,.709,.015)[2],.183,.036,'M O D E L   Y','transparent','#33363c',.142)
   label.material.transparent=true;label.material.alphaTest=.25

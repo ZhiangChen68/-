@@ -801,6 +801,21 @@ export function checkModels(){
     check(full>.84&&second.material.color.r<.02,'high beam stayed on')
     body.updateWorldMatrix(true,true)
     const solid=frame.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent)
+    // Cast from outside the arch. The pressed steel face on the saloon
+    // returns to the wheel well. Only the crossover has a dark moulding.
+    const crossover=id==='modely'
+    const paint=solid.find(o=>o.geometry?.userData.seams).material
+    const radii=crossover?[.442,.478,.504]:[.395,.411,.428]
+    for(const mount of mounts){
+     const {x,y,z}=mount.position,s=Math.sign(x)
+     for(const r of radii)for(const a of [-.156,0,.156]){
+      const start=frame.position.clone().set(1.15*s,y+r*Math.cos(a),z+r*Math.sin(a))
+      const inward=frame.position.clone().set(-s,0,0).transformDirection(frame.matrixWorld)
+      g.cast.set(frame.localToWorld(start),inward)
+      const hit=g.cast.intersectObjects(solid,false)[0]
+      check(hit&&hit.distance<.29&&(hit.object.material===paint)===(!crossover||r>.46),'wheel arch finish '+[z,r,a,hit?.object.material.name])
+     }
+    }
     for(const assembly of turn){
      const lamp=assembly.getObjectByName('side indicator'),s=assembly.userData.indicator
      check(lamp&&lamp.material.color.r>.9,'missing side repeater')
@@ -1048,5 +1063,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, 20 sliding windows, 32 tint settings, 7 printed windscreens, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 12 trimmed doors, 2 sport consoles, 34 cup samples, 24 sliding cover and cup well samples, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
+ return '8 exteriors, hinges, 20 sliding windows, 32 tint settings, 7 printed windscreens, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 12 trimmed doors, 2 sport consoles, 34 cup samples, 24 sliding cover and cup well samples, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 72 fender samples, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {teslaArches} from './tesla-arches.js'
 import {screenPrint} from './screen-print.js'
 import {teslaOptics,sideRepeater} from './tesla-optics.js'
 import {rearValance} from './tesla-valance.js'
@@ -79,6 +80,15 @@ export function tesla(body,m,kit,suv,finish){
  liner.name='wheel arch liner'
  const seam=std(0x23242a,.21,.394,{side:T.DoubleSide})
  seam.name='body shut lines'
+ // From the shoulder to the rocker. Each row gives the depth station,
+ // the recess at the wheel opening and the recess through the doors.
+ const folds=suv?[
+  [.423,.014,.024],[.516,.018,.031],[.573,.02,.032],[.62,.021,.026],
+  [.648,.0214,.019],[.657,.0217,.0188],[.732,.024,.026],[.897,.027,.037],[1,.029,.041]
+ ]:[
+  [.449,.014,.027],[.551,.018,.034],[.59,.02,.031],[.635,.021,.0235],
+  [.648,.0214,.018],[.661,.0217,.0182],[.772,.024,.024],[.906,.027,.031],[1,.029,.035]
+ ]
  const profile=suv?juniper:highland,roof=suv?roofY:roof3
  const frontCut=suv?-2.096:-2.036,rearCut=suv?2.143:2.071
  const start=roof[0][0],end=roof.at(-1)[0]
@@ -120,20 +130,23 @@ export function tesla(body,m,kit,suv,finish){
    const crisp=smooth(arch,arch+.23,near)*(1-smooth(1.7,2.13,Math.abs(z)))
    const bulge=smooth(1.72,2.193,Math.abs(z))
    const shoulder=smooth(-1.76,-1.16,z)*(1-smooth(.931,1.554,z))
-   const hi=Math.max(b+((suv?.938:.799)+.058*z-b)*shoulder,lower+.021)
-   const foot=(t,tuck)=>{
-    const line=(1-smooth(.523,.925,Math.abs(z+.016)))*smooth(.24,.56,t)*(1-smooth(.669,.858,t))
-    // The opening shortens the panel but never changes its cross-section.
+   const hi=Math.max(b+((suv?.938:.799)+.066*z-b)*shoulder,lower+.021)
+   // Locate the lower character line by height. Its leading edge fades
+   // in behind the front door seam, then climbs towards the rear arch.
+   const sweep=smooth(-.936,suv?-.433:-.542,z)*(1-smooth(.477,.98,z))
+   const ridge=(suv?.445:.389)+(suv?.088:.048)*z
+   const span=smooth(-1.068,-.934,z)*(1-smooth(.875,.953,z))
+   const level=span?mix(.648,(hi-ridge)/(hi-lower),span):.648
+   const foot=(v,tuck,stamp=tuck)=>{
+    const t=v<.648?v*level/.648:level+(1-level)*(v-.648)/.352
     const depth=t*(hi-lower)/(hi-floor-.007)
-    const u=tuck*crisp+(depth*depth*.035+depth*.01)*bulge+(suv?.009:.016)*line
-    const crease=((suv?-.004:.019)+.029*(z+.396))*line
-    return pt(w-u,hi*(1-t)+lower*t+crease,z)
+    const u=mix(tuck,stamp,sweep)*crisp+(depth*depth*.035+depth*.01)*bulge
+    return pt(w-u,mix(hi,lower,t),z)
    }
    return [pt(v,l,z),pt(mix(v,w,.34),mix(l,f,.735)+.004,z),
     pt(mix(v,w,.67),f+.001-.024*shoulder,z),pt(mix(v,w,.9)-.008*shoulder,f-(f-hi)*.397,z),
-    pt(w-.002,f-(f-hi)*(.623+.294*shoulder),z),pt(w,hi,z),foot(.025,.0004),
-    foot(.128,.0015),foot(.28,.008),foot(.449,.021),foot(.551,.028),foot(.608,.032),
-    foot(.635,.032),foot(.648,.027),foot(.677,.021),foot(.772,.019),foot(.906,.021),foot(1,.029)]
+    pt(w-.002-(suv?.0032:.0047)*shoulder,f-(f-hi)*(.623+.196*shoulder),z),pt(w,hi,z),foot(.025,.0004),
+    foot(.128,.0015,.0028),foot(.28,.008,.012),...folds.map(row=>foot(...row))]
   }
   function roofAt(z){
    const [,y,glassTop,c,u]=sample(roof,z)
@@ -275,15 +288,6 @@ export function tesla(body,m,kit,suv,finish){
    const t=T.MathUtils.clamp((y-v[1])/(w[1]-v[1]),0,1)
    return [mix(v[0],w[0],t)+push*s,mix(v[1],w[1],t),z]
   }
-  for(let k=0;k<2;k++){
-   const z=layout.ends(opening[4])[k],cap=edges(z).slice(0,3)
-   const curve=steps(54,cap[2][1],opening[3],y=>flank(layout.ends(y)[k],y))
-   line(seam,[...cap.slice(0,2),...curve],.0031,75)
-  }
-  const cap=edges(quarter).slice(0,3)
-  const gap=steps(86,cap[2][1],opening[3],y=>flank(second.rearAt(y),y))
-  line(seam,[...cap.slice(0,2),...gap],.0027,94)
-  line(seam,steps(56,-.956,second.rearAt(opening[3]),z=>flank(z,opening[3]+.007)),.0027)
   for(const z of [suv?.087:.044,suv?1.134:1.087]){
    const outline=steps(34,0,1,t=>{
     const a=2*t-1,r=Math.sin(Math.PI*t)**.37
@@ -326,81 +330,17 @@ export function tesla(body,m,kit,suv,finish){
   kit.mirrorPane(shell,m,kit,s,mirror)
   line(seam,mirror.map(row=>row[5]),.0026)
   kit.collectDoor(shell,mirrorStart,s,'door mirror')
-  // The wheel arch follows the fender width and closes at both ends.
-  for(const axle of axles){
-   const contour=(d,dx)=>steps(54,0,Math.PI,t=>{
-    const z=axle-d*Math.cos(t)
-    return pt(sample(profile,z)[1]+dx,r+d*Math.sin(t),z)
-   })
-   const lip=contour(arch-.005,suv?.001:-.008),upper=contour(arch+(suv?.049:.042),suv?.006:.004)
-   for(const row of [lip,upper]){
-    const [a,,b]=row[0],[x,,t]=row.at(-1)
-    for(let i=1;i<=6;i++){
-     const f=i/6,y=mix(r,floor+.004,f)
-     row.unshift([a-s*.009*f,y,b]);row.push([x-s*.009*f,y,t])
-    }
-   }
-   const band=lip.map(([x,y,z],i)=>{
-    const [a,b,q]=upper[i]
-    return [[a,b,q],[mix(a,x,.32)+s*(suv?.006:.003),mix(b,y,.32),mix(q,z,.32)],
-     [x+s*.004,y,z],[x-s*.006,y,z],[x-.042*s,y,z]]
-   })
-   if(suv)surf(trim,band)
-   else{
-    surf(trim,band.slice(0,3));surf(trim,band.slice(-3))
-    surf(paint,band.slice(2,-2))
-   }
-   const basin=lip.map(([x,y,z])=>{
-    const dz=(axle-z)*.024
-    return [[x-.002*s,y-.002,z],[x-.01*s,y-.009,z+dz],[s*.583,y-.009,z+dz]]
-   })
-   surf(liner,basin)
-   for(const [i,d] of [[0,-1],[lip.length-1,1]]){
-    const z=lip[i][2]
-    surf(liner,steps(6,0,1,(_,j)=>{
-     const [a,b,c]=lip[i+(i===0?j:-j)]
-     return [[a-s*.023,b-.0001,c],[a-s*.023,b-.0001,c+.036*d],[s*.592,b-.0001,z+.036*d]]
-    }))
-   }
-   facet(shell,liner,basin.map(row=>row[2]))
-   for(const row of [band[0],band.at(-1)])facet(shell,vent,row)
-   line(silk,lip,suv?.0038:.0022,112)
-   if(suv){
-    line(silk,upper,.0023)
-    const edge=contour(arch+.103,0)
-    const flare=edge.map(([,y,z],i)=>{
-     const [a,b,c]=upper[i+6]
-     const [x]=flank(z,y,.0013)
-     return [[x-s*.003,y+.003,z],[x,y,z],
-      [mix(x,a,.85)+s*.009,mix(y,b,.85),mix(z,c,.85)],[a,b,c]]
-    })
-    if(axle>0){
-     // Terminate the painted arch at the top of the dark rear valance.
-     const belt=z=>mix(.615,.551,smooth(0,1,(rearCut-z)/(rearCut-axle-arch-.0003)))
-     const last=flare.findLastIndex(row=>row.every(([,y,z])=>y>belt(z)))
-     const join=flare[last].map((p,j)=>{
-      const q=flare[last+1][j],d=p[1]-belt(p[2])
-      const t=d/(d+belt(q[2])-q[1])
-      const z=mix(p[2],q[2],t)
-      return [mix(p[0],q[0],t),belt(z),z]
-     })
-     surf(paint,[...flare.slice(0,last+1),join])
-     surf(trim,[join,...flare.slice(last+2)])
-    }else surf(paint,flare)
-   }else{
-    // Run the rolled edge all the way to the sill at each side. The
-    // painted return used to stop with a square edge at axle height.
-    const rim=upper.map(([a,y,b],i)=>{
-     const angle=Math.max(0,Math.min(54,i-6))*Math.PI/54
-     const extra=.027*smooth(floor+.023,r,y)
-     const z=b-extra*Math.cos(angle),height=y+extra*Math.sin(angle)
-     const [x]=flank(z,height,.0006)
-     const bend=(u,v)=>[mix(x,a,u)+s*v,mix(height,y,u),mix(z,b,u)]
-     return [bend(0,-.004),bend(.003,0),bend(.44,.0012),bend(.857,.0005),bend(1,0)]
-    })
-    surf(paint,rim)
-   }
+  const {panelEdge,shoulderCut}=teslaArches(ctx,axles,arch,r,liner,flank)
+  const sillY=opening[3]+.002
+  for(let k=0;k<2;k++){
+   const z=layout.ends(opening[4])[k],cap=edges(z).slice(0,3)
+   const curve=steps(54,cap[2][1],sillY,y=>flank(layout.ends(y)[k],y))
+   line(seam,[...cap.slice(0,2),...curve],.0029,75)
   }
+  const cap=edges(quarter).slice(0,3)
+  const gap=steps(128,cap[2][1],sillY,y=>panelEdge(second.rearAt(y),y))
+  line(seam,[...cap.slice(0,2),...gap],.0028,156)
+  line(seam,steps(66,layout.ends(sillY)[0],second.rearAt(sillY),z=>panelEdge(z,sillY)),.00265)
   const sill=z=>{
    const [,u]=sample(profile,z)
    const dist=Math.min(...axles.map(a=>Math.abs(a-z)))
@@ -423,7 +363,7 @@ export function tesla(body,m,kit,suv,finish){
    else rearLetters(ctx,tail,.896,()=>.0015)
   }
   rearValance({...ctx,tail})
-  finish({...ctx,nose,tail})
+  finish({...ctx,nose,tail,panelEdge,shoulderCut})
   repeaters.push(sideRepeater({...ctx,flank}))
  }
  box(shell,liner,0,floor+.034,0,1.132,.072,4.369)

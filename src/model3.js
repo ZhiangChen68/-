@@ -5,7 +5,7 @@ import {lidOutline} from './tesla-luggage.js'
 import {wrapLamp,lampSurface} from './tesla-optics.js'
 
 export const model3=(body,m,kit)=>tesla(body,m,kit,false,highland)
-function highland({roofAt,edges,shell,running,optics,lightPanels,storage,stop,reflector,silk,seam,m,kit,line,surf,s,nose,tail}){
+function highland({panelEdge,shoulderCut,roofAt,edges,shell,running,optics,lightPanels,storage,stop,reflector,silk,seam,m,kit,line,surf,s,nose,tail}){
  const {paint,vent,metal,trim,white,chrome}=m
  const {steps}=kit
  const face=nose.at,back=tail.at
@@ -28,6 +28,7 @@ function highland({roofAt,edges,shell,running,optics,lightPanels,storage,stop,re
   const roll=Math.max(0,Math.sin(u*Math.PI)*Math.sin(r*Math.PI))**.586
   return optic(u,r,.0063+.021*roll)
  }))
+ shoulderCut(lens.at(-1)[0])
  const backing=steps(count,0,1,u=>steps(bands,0,1,r=>optic(u,r,.0046)))
  vent.name='intake and lamp liner'
  surf(vent,backing)
@@ -165,6 +166,5 @@ function highland({roofAt,edges,shell,running,optics,lightPanels,storage,stop,re
  line(seam,lidOutline({s,roofAt,edges,kit,suv:false,tail}),.0021,108)
  // The bumper shut line curves forward to meet the rear wheel arch.
  line(seam,[tail.side(2.052,.907,.003),tail.side(2.011,.715,.002),
-  tail.side(1.991,.633,.003),tail.side(1.956,.613,.003),tail.side(1.844,.605,.003),
-  tail.side(1.724,.597,.003)],.0025,32)
+  tail.side(1.991,.633,.003),tail.side(1.956,.613,.003),panelEdge(1.844,.605),...steps(23,1.81,1.653,z=>panelEdge(z,.6-.04*(1.81-z)))],.0025,32)
 }
