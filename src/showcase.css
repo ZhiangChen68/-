@@ -147,3 +147,14 @@
  .closeStudy .viewerIdentity strong{font-size:22px}
  .closeStudy .viewerIdentity small{padding-left:9px}
 }
+
+.viewerViews button[hidden]{display:none}
+@media (min-width:641px) and (max-width:740px){
+ .viewerViews button{padding:0 9px}
+}
+@media (max-width:410px){
+ .viewerViews button{padding:0 3px}
+}
+@media (max-width:340px){
+ .viewerViews button{padding:0 2px;font-size:10px}
+}

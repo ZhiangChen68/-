@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {shiftLevel,shiftColor} from './cars.js'
+import {teslaDisplay} from './tesla-display.js'
+import {secondRow} from './tesla-seats.js'
 import {horse,crest,teslaLetters} from './insignia.js'
 const pi=Math.PI,tau=2*pi
 const sides=[-1,1]
@@ -69,7 +71,7 @@ export function cabinDetail(body,m,kit,id){
    point(.762,height-.145,d),point(.779,floor,d),point(.642,floor,d)
   ]))
   const back=sport?.417:.201
-  inset(main,shadow,steps(14,back,sport?.699:1.333,d=>{
+  if(!tesla)inset(main,shadow,steps(14,back,sport?.699:1.333,d=>{
    const h=height+(d-back)*.017
    return [point(.711,floor,d),point(.703,h-.146,d),point(.736,h-.026,d),
     point(.766,h,d),point(.806,h-.024,d),point(.8,floor-.019,d),point(.711,floor,d)]
@@ -79,11 +81,11 @@ export function cabinDetail(body,m,kit,id){
    rail(main,m.chrome,[point(.69,base,.601),point(-.581,1.213,.632)],.022)
   }
   for(const rear of sport?[false]:[false,true]){
-   const x=.415*s,o=z+(rear?.809:0),y=base+(rear?.058:0)
+   const x=.415*s,o=z+(rear?tesla?.933:.809:0),y=base+(rear?.058:0)
    const scale=rear?.912:1
    const fulcrum=o+.118
    const leg=rear?.207:.168,baseW=rear?.276:.239
-   for(const side of sides){
+   if(!rear||!tesla)for(const side of sides){
     const r=x+leg*side
     const gap=Math.max(.026,y-floor)
     // Stamped seat runner with separate feet and a sliding track.
@@ -126,6 +128,20 @@ export function cabinDetail(body,m,kit,id){
      .map(([v,k],i)=>[x+w*v,Y,back+d*k-(i>0&&i<14?Math.max(0,1-Math.abs(Math.abs(v)-.83)*4)*wing:0)])
    }
    const cushion=profile.map(mapRow)
+   if(tesla&&!rear){
+    // A fluted hard shell wraps around each front seat, with a flexible
+    // pocket sewn to the lower edge and piping around the shoulders.
+    const back=cushion.slice(1,7).map(a=>a.slice(14).map(([x,y,z])=>[x,y,z+.005]))
+    for(const j of [0,4])rail(main,leather,back.map(a=>a[j]),.004,15)
+    rail(main,satin,back.at(-1),.004,15)
+    const pocket=steps(26,-1,1,u=>{
+     const f=1-u**4,X=x+u*.184
+     return [[X,y+.131,fulcrum+.125+.031*f],[X,y+.193,fulcrum+.148+.03*f],
+      [X,y+.257,fulcrum+.165+.042*f],[X,y+.328-.029*f,fulcrum+.164+.052*f]]
+    })
+    loft(main,shadow,pocket)
+    rail(main,leather,pocket.map(a=>a.at(-1)),.006,24)
+   }
    inset(main,leather,cushion)
    loft(main,inlay,cushion.map(row=>row.slice(5,10).map(([a,b,c])=>[a,b,c-.002])))
    loft(main,satin,cushion.map(row=>row.slice(14).map(([a,b,c])=>[a,b,c+.003])))
@@ -194,7 +210,8 @@ export function cabinDetail(body,m,kit,id){
    box(main,m.metal,x,.836,.386,.04,.009,.017)
   }
  }
- if(!sport){
+ if(tesla)secondRow(main,m,kit,id,{leather,shadow,satin,mat,stitch,base,floor,height,ellipse,inset})
+ else if(!sport){
   inset(main,leather,[.081,.396,.536,.576].map(h=>ellipse(0,base+h,.877+.229*h,.216,.112)))
   inset(main,leather,[[.595,.103],[.62,.131],[.729,.123],[.758,.086]].map(([h,w])=>ellipse(0,base+h,.991,w,.078)))
   box(main,leather,0,base+.148,.618,.392,.18,.467)
@@ -203,7 +220,7 @@ export function cabinDetail(body,m,kit,id){
  // Sculpted centre tunnel. The EV uses a covered charging tray and two
  // cup holders. The sports cars have a raised shifter and a switch bank.
  const lid=base+.266
- const tunnel=steps(18,-.696,.39,d=>{
+ const tunnel=steps(18,-.696,tesla?.346:.39,d=>{
   const lofted=Math.max(0,(-.19-d)*1.5)**2,high=lid-.054+lofted*.237,w=.141+lofted*.065
   return [[-w,floor,d],[-w,high-.055,d],[-w+.015,high-.012,d],[-w+.032,high,d],
    [w-.032,high,d],[w-.015,high-.012,d],[w,high-.055,d],[w,floor,d]]
@@ -277,7 +294,7 @@ export function cabinDetail(body,m,kit,id){
  }
  const lcd=kit.led(0x9ccfe9,ds)
  const clock=kit.led(f8?0xffbd36:0xe9e6db,ds)
- let needle
+ let needle,consoleDisplay
  if(ev||gt){
   const w=ev?.385:.312,h=ev?.222:.133
   const cy=height-(ev?.047:.109),cz=rearAt(0)+(ev?.046:.021)
@@ -285,18 +302,36 @@ export function cabinDetail(body,m,kit,id){
   center.position.set(0,cy,cz);center.rotation.x=-.193
   box(center,satin,0,0,0,w+.017,h+.017,.025)
   box(center,shadow,0,0,.014,w,h,.006)
-  // Schematic waterfront and streets on the centre screen.
-  const pt=(a,b)=>[a*w,b*h,.019]
-  const sea=steps(13,-.5,.5,t=>{
-   const u=.204+.093*Math.sin(t*7+.141)
-   return [pt(u,t),pt(u+.048,t)]
-  })
-  loft(center,lcd,sea)
-  for(let j=-2;j<=2;j++)rail(center,m.metal,[pt(-.083,.134*j),pt(.258,.146*j+.076),pt(.496,.163*j+.141)],.0018,6)
-  for(let j=0;j<5;j++)rail(center,m.metal,[pt(-.044+.103*j,-.447),pt(.091+.098*j,.466)],.0014,5)
-  for(const g of sides)rail(center,lcd,[pt(-.306+.112*g,-.293),pt(-.306+.06*g,.159)],.001,4)
-  box(center,m.metal,-.307*w,.004,.019,.024,.047,.005)
-  for(let j=0;j<8;j++)box(center,lcd,w*(j-3.5)*.117,-.435*h,.02,.008,.004,.002)
+  if(tesla){
+   const map=kit.texture(606,352,()=>{})
+   const c=map.image.getContext('2d')
+   const panel=kit.mesh(center,new T.PlaneGeometry(w,h),kit.led('#ffffff',{map,alphaTest:.2}),0,0,.018)
+   panel.name='vehicle display'
+   let previous
+   consoleDisplay=state=>{
+    if(!state.car)return
+    const paint=state.car.paint||state.car.tint||'#ffffff',mode=state.rearView?(state.studioNight?'night':'day'):'street'
+    const key=paint+mode
+    if(previous===key)return
+    previous=key
+    c.clearRect(0,0,606,352)
+    teslaDisplay(c,{car:state.car,charge:1,opening:0,gear:'P',steer:0},0,mode!=='day')
+    map.needsUpdate=true
+   }
+  }else{
+   // Schematic waterfront and streets on the centre screen.
+   const pt=(a,b)=>[a*w,b*h,.019]
+   const sea=steps(13,-.5,.5,t=>{
+    const u=.204+.093*Math.sin(t*7+.141)
+    return [pt(u,t),pt(u+.048,t)]
+   })
+   loft(center,lcd,sea)
+   for(let j=-2;j<=2;j++)rail(center,m.metal,[pt(-.083,.134*j),pt(.258,.146*j+.076),pt(.496,.163*j+.141)],.0018,6)
+   for(let j=0;j<5;j++)rail(center,m.metal,[pt(-.044+.103*j,-.447),pt(.091+.098*j,.466)],.0014,5)
+   for(const g of sides)rail(center,lcd,[pt(-.306+.112*g,-.293),pt(-.306+.06*g,.159)],.001,4)
+   box(center,m.metal,-.307*w,.004,.019,.024,.047,.005)
+   for(let j=0;j<8;j++)box(center,lcd,w*(j-3.5)*.117,-.435*h,.02,.008,.004,.002)
+  }
   main.add(center)
   for(const child of [...center.children])main.attach(child)
   main.remove(center)
@@ -419,6 +454,7 @@ export function cabinDetail(body,m,kit,id){
  main.userData.seat={x:dx,y:base+.135,z:z-.032,wheelY:dy,wheelZ:dz,scale:sport?.819:.923}
  let last
  main.userData.update=state=>{
+  consoleDisplay?.(state)
   if(revStrip)revStrip.setDrawRange(0,30*shiftLevel(state))
   if(needle)needle.rotation.z=2.18-4.45*Math.min(1,Math.max(0,state.rpm||0)/(state.car?.redline||9600))
   const tint=state.car?.mods?.trim||0

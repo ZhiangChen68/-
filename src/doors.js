@@ -41,13 +41,44 @@ export function doorLayout(id,shape){
  return {planes,inner,ends,height,width,tesla,gt,f8}
 }
 
+// Both rear doors rise over the wheel arch. The Y follows its outer
+// moulding, the sedan shuts ahead of the arch with a longer diagonal edge.
+// Heights and distances are relative to the same origin as the front door.
+const secondRow={
+ modely:[[.261,.905],[.352,.905],[.446,.915],[.554,.945],[.661,1.008],[.739,1.084],
+  [.79,1.157],[.833,1.246],[.89,1.278],[.977,1.31],[1.095,1.308],[1.147,1.283],[1.197,1.238]],
+ model3:[[.25,.66],[.304,.805],[.419,.925],[.66,1.117],[.811,1.238],[.956,1.334],
+  [1.027,1.293],[1.059,1.255]]
+}
+export function rearDoor(id,front,sample){
+ const shape=teslaOpenings[id]
+ if(!shape)return null
+ const [w,,hinge,sill,belt]=shape
+ const table=secondRow[id],count=512
+ const top=table.at(-1)[0],quarter=table.at(-1)[1]
+ const edge=Array.from({length:count+1},(_,i)=>sample(table,mix(sill,top,i/count))[1])
+ const rearAt=h=>{
+  const n=count*clamp((h-sill)/(top-sill)),i=Math.min(count-1,Math.floor(n))
+  return mix(edge[i],edge[i+1],n-i)
+ }
+ const ends=h=>[front.ends(h)[1],rearAt(h)]
+ const height=z=>front.height(z)+.031*clamp((z-.7)/.57)**2
+ const width=(z,t)=>front.width(z,t)+(id==='modely'?.015:.021)*clamp((z-.467)/.67)**2
+ const planes=s=>[
+  p=>p[0]*s-w*.624,p=>p[1]-sill,p=>height(p[2])+.009-p[1],
+  p=>p[2]-ends(p[1])[0],p=>rearAt(p[1])-p[2]
+ ]
+ return {...front,shape:[w,hinge,quarter,sill,belt],planes,ends,width,height,quarter,rearAt,rear:true}
+}
+
 export function doorTrim(s,shape,layout,panel,jamb,m,kit){
  const {box,rail,loft,hoop,cyl,steps,facet,bake}=kit
  const {ends,height,width,tesla,gt,f8}=layout
  const [,,,sill,belt]=shape,span=belt-sill
  // The two edges curve independently between the threshold and window rail.
  function point(u,t,dx=0,dy=0,dz=0){
-  const z=mix(...ends(sill+t*span),u)
+  let z=mix(...ends(sill+t*span),u)
+  if(layout.rear)for(let i=0;i<3;i++)z=mix(...ends(mix(sill,height(z),t)),u)
   const h=mix(sill,height(z),t)
   return [s*(width(z,t)-dx),h+dy,z+dz]
  }
@@ -103,7 +134,7 @@ export function doorTrim(s,shape,layout,panel,jamb,m,kit){
  rail(panel,m.rubber,[point(.28,.59,.131),point(.297,.57,.179),point(.473,.51,.191),point(.493,.492,.133)],.016,15)
  rail(panel,m.metal,[point(.255,.768,.133),point(.271,.744,.151),point(.362,.745,.158),point(.387,.774,.145)],.012,16)
  seam(panel,m.chrome,.274,.365,u=>point(u,.754,.161),.0041)
- for(let k=0;k<4;k++)box(panel,m.vent,...point(.297+.026*k,.512,.199),.028,.022,.021)
+ for(let k=0;k<(layout.rear?1:4);k++)box(panel,m.vent,...point(.297+.026*k,.512,.199),.028,.022,.021)
  // Round speaker grille with turned edge, and the pocket in the lower panel.
  const [x,y,z]=point(.159,.26,.136)
  const r=Math.min(.082,span*.134)

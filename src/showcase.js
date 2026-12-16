@@ -4,7 +4,7 @@ import {backdrop,polishedFloor} from './studio-stage.js'
 import {downloadPNG} from './download.js'
 
 const clamp=T.MathUtils.clamp,pi=Math.PI
-const views={whole:'整车',front:'车头',side:'侧面',rear:'车尾',wheels:'轮毂',bay:'俯视',seats:'内饰',dash:'驾驶席'}
+const views={whole:'整车',front:'车头',side:'侧面',rear:'车尾',wheels:'轮毂',bay:'俯视',seats:'内饰',row:'后排',dash:'驾驶席'}
 const paths={
  expand:'M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15',
  back:'M19 12H5M11 6L5 12L11 18',prev:'M15 5L8 12L15 19',next:'M9 5L16 12L9 19',
@@ -12,6 +12,7 @@ const paths={
  lid:'M3 18L4 13L13 12L16 9L21 10V18H3ZM4 12L10 5L14 11M7 18V20M18 18V20',
  door:'M3 11L10 4H20V20H3ZM4 11H20M14 14H17',
  wiper:'M6 18L2 8Q12 3 22 8L18 18Q12 16 6 18ZM11 19L17 11M7 10Q12 8 17 10',
+ turn:'M6 9V4L2 8L6 12V9H15A5 5 0 1 1 15 19H9',
  night:'M11 2A10 10 0 1 0 22 13A9 9 0 0 1 11 2Z',
  plus:'M5 12H19M12 5V19',minus:'M5 12H19',reset:'M4 10A8 8 0 1 1 5 17M4 4V10H10'
 }
@@ -26,7 +27,7 @@ const chrome='<div class="showcaseTools">'+
  '<div class="viewerCycle">'+control('prev','上一辆')+'<b></b>'+control('next','下一辆')+'</div>'+
  control('save','保存展厅照片 F2','','camera')+'<button class="viewerDrive" data-action="useCar"></button></div>'+
  '<div class="viewerStatus" role="status"></div>'+
- '<div class="viewerSwitches">'+control('door','车门 O','车门')+control('lid','机盖 H','机盖')+control('light','车灯 L','车灯')+
+ '<div class="viewerSwitches">'+control('door','车门 O','车门')+control('lid','机盖 H','机盖')+control('turn','后排视角换向 P','回看')+control('light','车灯 L','车灯')+
  control('wiper','试刮一次 T','雨刮')+control('night','切换展厅灯光','夜景')+'</div>'+
  '<div class="viewerScale">'+control('plus','放大')+'<output></output>'+control('minus','缩小')+control('reset','恢复视角')+'</div>'+
  '<div class="viewerDock"><div class="viewerViews">'+Object.entries(views).map(([k,v])=>control(k,v,v,null)).join('')+
@@ -36,6 +37,7 @@ const chrome='<div class="showcaseTools">'+
 // controls change the road camera, save data, engine or parked vehicle state.
 export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  let root,menu,tools,active=false,night=false,lamps=true,open=false,opening=0
+ let secondRow=false,lookingBack=false
  let bayName='俯视',canLift=false,raised=false,lift=0,sweep=0
  let view='whole',model,heading=-.867,pitch=.158,zoom=1,reference=3,span=3,dirty=false
  let drag=null,pinch=null,floor,timer
@@ -53,7 +55,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   if(!active)return
   menu.classList.toggle('nightStudio',night)
   menu.classList.toggle('dashStudio',view==='dash')
-  tools.classList.toggle('closeStudy',['wheels','bay','seats'].includes(view))
+  tools.classList.toggle('closeStudy',['wheels','bay','seats','row'].includes(view))
   const bg=root.querySelector('.studioBackground')
   const key=night?'night':view==='dash'?'dash':'day'
   if(bg.dataset.light!==key){
@@ -62,14 +64,22 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   }
   for(const k of Object.keys(views))button(k).setAttribute('aria-pressed',String(k===view))
   for(const [k,on] of Object.entries({door:open,lid:raised,light:lamps,wiper:sweep>0,night}))button(k).setAttribute('aria-pressed',String(on))
-  button('lid').hidden=!canLift
+  const inside=view==='row'
+  button('lid').hidden=!canLift||inside
+  button('turn').hidden=!inside
+  button('turn').lastChild.textContent=lookingBack?'向前':'回看'
+  button('door').lastChild.textContent=inside?'后门':'车门'
+  button('row').hidden=!secondRow
+  button('seats').textContent=secondRow?'前排':'内饰'
   button('door').disabled=button('wiper').disabled=button('lid').disabled=button('light').disabled=view==='dash'
-  const text=view==='dash'?'驾驶席预览　·　仪表使用演示数据':matchMedia('(pointer:coarse)').matches?'单指环绕　·　双指缩放和移动':'拖动环绕　·　滚轮缩放　·　右键平移　·　双击复位'
+  const text=view==='row'?'拖动环顾　·　P 前后换向　·　O 后门　·　滚轮变焦':view==='dash'?'驾驶席预览　·　仪表使用演示数据':matchMedia('(pointer:coarse)').matches?'单指环绕　·　双指缩放和移动':'拖动环绕　·　滚轮缩放　·　右键平移　·　双击复位'
   tools.querySelector('.viewerHint').textContent=text
   tools.querySelector('output').textContent=Math.round(zoom*100)+'%'
  }
  function select(index,car,label,count){
   model=car
+  secondRow=car.id==='modely'||car.id==='model3'
+  if(view==='row'&&!secondRow)view='seats'
   bayName=car.id==='ferrari'?'机舱':car.hasFrunk?'前备箱':'俯视'
   canLift=bayName!=='俯视';raised=false;lift=0;sweep=0
   if(!tools)return
@@ -85,6 +95,8 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  }
  function preset(k){
   const h=model.height,high=Math.max(0,h-1.42)
+  if(k==='row'&&!secondRow)return
+  if(view==='row')open=false
   view=k;zoom=1;raised=k==='bay'&&canLift;sweep=0
   heading=-.85;pitch=.148;focus.set(0,h*.474,0)
   if(k==='front'||k==='rear')focus.y=h*.388
@@ -112,7 +124,16 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    heading=-2.166;pitch=.196;open=true
    focus.set(-.522,h*.492,-.223)
   }
+  if(k==='row'){
+   open=false;opening=0
+   orient(false)
+  }
   update();dirty=true
+ }
+ function orient(reverse){
+  lookingBack=reverse
+  heading=reverse?pi:0;pitch=reverse?.257:.57
+  zoom=1
  }
  function activate(value){
   active=value;menu.classList.toggle('inspecting',active)
@@ -161,19 +182,20 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   if(k==='back'){activate(false);return}
   if(k==='save'){savePhoto();return}
   if(k==='next'||k==='prev'){pick(k==='next'?1:-1);return}
-  if(k in views)preset(k)
+  if(k==='turn'&&view==='row')orient(!lookingBack)
+  else if(k in views)preset(k)
   else if(k==='night')night=!night
   else if(k==='lid'&&view!=='dash'&&canLift)raised=!raised
   else if(k==='door'&&view!=='dash')open=!open
   else if(k==='light'&&view!=='dash')lamps=!lamps
   else if(k==='wiper'&&view!=='dash'&&!sweep)sweep=.0001
-  else if(k==='reset')preset('whole')
+  else if(k==='reset')preset(view==='row'?'row':'whole')
   else if(k==='plus'||k==='minus')magnify(k==='plus'?1.25:.8)
   dirty=true;update()
  }
  function key(k){
   if(!active)return false
-  const a={F2:'save',KeyO:'door',KeyH:'lid',KeyL:'light',KeyT:'wiper',KeyN:'night',KeyC:view==='dash'?'whole':'dash',Escape:'back',
+  const a={F2:'save',KeyP:view==='row'?'turn':'row',KeyO:'door',KeyH:'lid',KeyL:'light',KeyT:'wiper',KeyN:'night',KeyC:view==='dash'?'whole':'dash',Escape:'back',
    NumpadAdd:'plus',Equal:'plus',NumpadSubtract:'minus',Minus:'minus',Digit0:'reset',Home:'reset'}[k]
   if(!a)return false
   alter(a);return true
@@ -225,6 +247,15 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    camera.lookAt(focus.x,focus.y+shift,focus.z)
   }else camera.lookAt(focus)
   // A very narrow portrait viewport needs more than 50 m of camera range.
+  const fov=camera.fov,near=camera.near
+  if(view==='row'){
+   const base=model.id==='modely'?.495:.371
+   camera.position.set(0,base+.628,lookingBack?-.012:.744)
+   camera.rotation.set(-pitch,heading,0,'YXZ')
+   const lens=(lookingBack?72:83)*Math.max(1,1.14/aspect)
+   camera.fov=clamp(lens/zoom,23,101)
+   camera.near=.018
+  }
   camera.far=distance+12
   camera.aspect=aspect;camera.updateProjectionMatrix()
   const prev=studio.environmentIntensity,mode=renderer.toneMapping,exposure=renderer.toneMappingExposure
@@ -237,12 +268,14 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    floor??=polishedFloor(renderer,studio)
    floor(body,camera,night)
   }finally{
+   camera.near=near;camera.fov=fov;camera.updateProjectionMatrix()
    lights.forEach(([o,strength])=>{o.intensity=strength})
    renderer.toneMapping=mode;renderer.toneMappingExposure=exposure
    studio.environmentIntensity=prev;platform.visible=true
   }
  }
  function pan(x,y){
+  if(view==='row')return
   const sin=Math.sin(heading),cos=Math.cos(heading)
   focus.x=clamp(focus.x-x*cos-y*sin*Math.sin(pitch),-1.372,1.372)
   focus.z=clamp(focus.z-x*sin+y*cos*Math.sin(pitch),-2.309,2.309)
@@ -252,7 +285,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function magnify(k,x,y){
   if(view==='dash')return
   const prev=reference/zoom
-  zoom=clamp(zoom*k,.722,Math.min(6.25,reference/.808))
+  zoom=view==='row'?clamp(zoom*k,.78,3):clamp(zoom*k,.722,Math.min(6.25,reference/.808))
   if(x!=null){
    const rect=canvas.getBoundingClientRect(),scale=(prev-reference/zoom)/rect.height
    pan((x-rect.x-rect.width/2)*scale,(rect.y+rect.height/2-y)*scale)
@@ -275,7 +308,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   if(!active||view==='dash')return
   const x=e.clientX,y=e.clientY
   canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[x,y])
-  if(pointers.size===1)drag={id:e.pointerId,x,y,pan:e.button!==0||e.shiftKey}
+  if(pointers.size===1)drag={id:e.pointerId,x,y,pan:view!=='row'&&(e.button!==0||e.shiftKey)}
   else{drag=null;pinch=fingers()}
  })
  canvas.addEventListener('pointermove',e=>{
@@ -288,7 +321,10 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    pan((pinch.x-next.x)*scale,(next.y-pinch.y)*scale);pinch=next
   }else if(drag?.id===e.pointerId){
    const x=e.clientX-drag.x,y=e.clientY-drag.y
-   if(drag.pan)pan(-x*span/canvas.clientHeight,y*span/canvas.clientHeight)
+   if(view==='row'){
+    heading+=x*3.5/(canvas.clientWidth*zoom)
+    pitch=clamp(pitch-y*2.27/(canvas.clientHeight*zoom),-.644,1.172)
+   }else if(drag.pan)pan(-x*span/canvas.clientHeight,y*span/canvas.clientHeight)
    else{
     heading-=x*2*pi/canvas.clientWidth
     pitch=clamp(pitch+y*2.48/canvas.clientHeight,-.038,1.39)
@@ -308,6 +344,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  return {mount,close,select,draw,alter,key,tick,
   get active(){return active},
   get inside(){return active&&view==='dash'},
+  get rearView(){return active&&view==='row'},
   get night(){return night},
   get wipe(){return active?(.5-.5*Math.cos(2*pi*sweep)):0},
   get opening(){return active?opening:0},

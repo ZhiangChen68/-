@@ -90,7 +90,25 @@ export function checkModels(){
    const moved=hinge.position.clone().set(x,0,z).add(pane.position).applyQuaternion(hinge.quaternion).add(hinge.position)
    check(Math.abs(moved.x)>1.57,'side glass did not move with door')
   }
+  const rearHinges=frame.children.filter(o=>o.name==='rear door hinge')
+  const fourDoor=id==='modely'||id==='model3'
+  if(fourDoor){
+   const panel=frame.getObjectByName('rear display')
+   check(panel?.material.map?.image.width===512,'missing rear climate display')
+   check(rearHinges.length===2,'missing second row')
+   for(const o of rearHinges){
+    check(Math.sign(o.position.x)*o.rotation.y>1,'rear door stayed shut')
+    const glass=o.getObjectByName('rear side glass')
+    check(glass?.children.some(b=>b.material.name==='glazing'&&b.position.y<-.01),'window did not clear seal')
+    check(!o.getObjectByName('door mirror'),'mirror moved to the rear door')
+   }
+   vehicle.animate({...stroke,opening:0,rearOpening:1,rearView:true})
+   check(hinges.every(o=>o.rotation.y===0)&&rearHinges.every(o=>Math.abs(o.rotation.y)>1),'rear doors not independent')
+   vehicle.animate({...stroke,opening:0,rearOpening:0,rearView:true})
+   check(rearHinges.every(o=>o.children[0].visible&&o.rotation.y===0),'missing closed trim in the cabin')
+  }
   vehicle.animate({...stroke,doorSide:-1,opening:1})
+  check(rearHinges.every(o=>o.rotation.y===0),'rear door opened on driver exit')
   check(hinges.every(h=>h.position.x<0?h.rotation.y<-1:h.rotation.y===0),'single door')
   for(const group of hinges)group.traverse(o=>{
    const a=o.geometry?.attributes.position
@@ -98,7 +116,10 @@ export function checkModels(){
   })
   vehicle.animate({...stroke,speed:0,steer:0,opening:0})
   check(!driver.visible,'driver remains in parked car')
-  check(glass.visible&&hinges.every(h=>h.rotation.y===0),'door did not latch')
+  check(glass.visible&&[...hinges,...rearHinges].every(h=>h.rotation.y===0&&!h.children[0].visible),'door did not latch')
+  for(const h of rearHinges){
+   check(h.getObjectByName('rear side glass').children.every(o=>o.position.y===0),'rear glass did not seal')
+  }
   const turn=frame.children.filter(o=>o.userData.indicator)
   const reverse=frame.getObjectByName('reverse lamps')
   const display=state=>vehicle.animate({...stroke,...state,opening:0})

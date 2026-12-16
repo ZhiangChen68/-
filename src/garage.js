@@ -39,7 +39,9 @@ export function makeGarage(getCar,effective,env,access){
   const tuned=draft||effective(car),tone=tuned.mods.color||car.tint
   const expanded=!thumb&&viewer.active
   source.animate({dt:0,speed:0,steer:0,time:0,brake:false,boost:false,car:tuned,
-   opening:expanded?viewer.opening:0,wipe:expanded?viewer.wipe:0,lift:expanded?viewer.lift:0,doorSide:expanded?viewer.doorSide:0,light:expanded?viewer.light:'low'})
+   opening:expanded&&!viewer.rearView?viewer.opening:0,rearView:expanded&&viewer.rearView,
+   rearOpening:expanded&&viewer.rearView?viewer.opening:undefined,studioNight:viewer.night,
+   wipe:expanded?viewer.wipe:0,lift:expanded?viewer.lift:0,doorSide:expanded?viewer.doorSide:0,light:expanded?viewer.light:'low'})
   if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
   if(interior||viewer.inside){
    cabin??=makeGT()

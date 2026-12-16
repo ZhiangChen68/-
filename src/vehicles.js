@@ -208,9 +208,9 @@ function finishes(air) {
 
 // Preserve the authored contours of the frameless door glass and mirrors.
 // The pivot is installed lazily, when the player first opens the doors.
-function collectDoor(frame,from,side,name){
+function collectDoor(frame,from,side,name,rear=false){
   const part=new THREE.Group()
-  part.userData.swing=side;part.name=name
+  part.userData.swing=side;part.userData.rearDoor=rear;part.name=name
   part.add(...frame.children.slice(from))
   bake(part);frame.add(part)
 }

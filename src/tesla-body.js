@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {frontStorage} from './frunk.js'
 import {fascia} from './tesla-fascia.js'
-import {doorLayout,teslaOpenings} from './doors.js'
+import {doorLayout,rearDoor,teslaOpenings} from './doors.js'
 import {cabinDetail,roadWheels,rollArches,panelNormals} from './automotive.js'
 
 // Body stations in metres, +Z toward the rear. The vertical values specify
@@ -72,6 +72,7 @@ export function tesla(body,m,kit,suv,finish){
  const roofGlass=std(0x12212f,.36,.124,{side:T.DoubleSide,envMapIntensity:1.23})
  roofGlass.name='glazing'
  const silk=std(0x121418,.25,.22,{side:T.DoubleSide})
+ const headliner=std(0x454449,.051,.873,{side:T.DoubleSide})
  const liner=led(0x080a0e,{side:T.DoubleSide})
  const mirrorGlass=std(0x8d9cac,.74,.073,{side:T.DoubleSide,envMapIntensity:.785})
  const seam=std(0x23242a,.21,.394,{side:T.DoubleSide})
@@ -82,7 +83,8 @@ export function tesla(body,m,kit,suv,finish){
  const axles=suv?[-1.5025,1.3875]:[-1.492,1.383],windowEnd=suv?1.584:1.526
  const floor=suv?.167:.138
  const opening=teslaOpenings[id],layout=doorLayout(id,opening)
- const post=opening[2],upperPost=post+.119,quarter=suv?1.238:1.255
+ const second=rearDoor(id,layout,sample)
+ const post=opening[2],upperPost=post+.119,quarter=second.quarter
  // Sample each arch by angle, independently of the longitudinal panels.
  // Keep the two windshield joins on exact stations without near-coincident knots.
  const xs=steps(14,frontCut,axles[0]-arch-.0003,z=>z)
@@ -191,26 +193,28 @@ export function tesla(body,m,kit,suv,finish){
   }
   run(paint,start,-1.013,11,z=>roofAt(z).slice(9))
   run(paint,windowEnd,end,24,z=>roofAt(z).slice(9))
-  // Both panes share the slanted edge of the B pillar.
-  for(const mat of [shade,privacy]){
+  // Keep the fixed quarter light on the body when the rear door swings.
+  const middle=[upperPost,post+.072,post+.036,post]
+  const rearPost=[quarter-.039,quarter-.026,quarter-.013,quarter]
+  for(const [a,b,mat,part] of [[Array(4).fill(-1.013),middle,shade,'side glass'],
+   [middle,rearPost,privacy,'rear side glass'],[rearPost,Array(4).fill(windowEnd),privacy,null]]){
    const from=shell.children.length
-   const pane=steps(40,0,1,t=>[upperPost,post+.072,post+.036,post].map((edge,j)=>{
-    const z=mat===shade?mix(-1.013,edge,t):mix(edge,windowEnd,t)
-    return roofAt(z)[j+9]
-   }))
+   const pane=steps(40,0,1,t=>a.map((edge,j)=>roofAt(mix(edge,b[j],t))[j+9]))
    surf(mat,pane)
-   if(mat===shade){
-    line(silk,trace(12,-1.014,post,.004,.003),.014)
-    line(metal,trace(12,-.94,post,.006,-.005),.0035)
-    kit.collectDoor(shell,from,s,'side glass')
-   }
+   line(silk,trace(12,a[3],b[3],.004,.003),.014)
+   line(metal,trace(12,Math.max(-.94,a[3]),Math.min(b[3],windowEnd-.024),.006,-.005),.0035)
+   if(part)kit.collectDoor(shell,from,s,part,mat===privacy)
   }
   run(paint,start,end,88,z=>roofAt(z).slice(5,10))
+  // A padded rail follows the underside of the roof, with a separate
+  // return along the glass seal, so body paint stops at the opening.
+  run(headliner,start+.06,end-.04,69,z=>{
+   const strip=roofAt(z).slice(5,10)
+   return strip.map(([x,y,z],k)=>[x-s*(.008+.006*k),y-.01-.009*Math.sin(k*.82),z])
+  })
   line(seam,trace(5,start,end,.002,.001),.005)
   for(const z of [start,cross,header,end])line(silk,roofAt(z).slice(0,6),z===header?.005:.01)
   line(silk,trace(9,-1.03,windowEnd,.005),.013)
-  line(silk,trace(12,post,windowEnd,.004,.003),.014)
-  line(metal,trace(12,post,windowEnd-.024,.006,-.005),.0035)
   for(const [top,bottom,width] of [[upperPost,post,.063],[quarter-.039,quarter,.026]]){
    const pillar=steps(16,0,1,t=>{
     const z=mix(top,bottom,t)
@@ -238,14 +242,9 @@ export function tesla(body,m,kit,suv,finish){
    line(seam,[...cap.slice(0,2),...curve],.0031,75)
   }
   const cap=edges(quarter).slice(0,3)
-  const rearGap=suv?[[0,quarter,cap[2][1]],[.104,1.283,1.147],[.224,1.308,1.095],[.49,1.31,.977],[1,1.225,.762]]:
-   [[0,quarter,cap[2][1]],[.078,1.293,1.027],[.161,1.334,.956],[.46,1.119,.663],[.711,.925,.419],[.881,.805,.304],[1,.66,.26]]
-  const gap=steps(54,0,1,u=>{
-   const [,z,y]=sample(rearGap,u)
-   return flank(z,y)
-  })
-  line(seam,[[...cap[0]],[cap[1][0],cap[1][1],quarter+.013],...gap.map(([x,y,z],i)=>[x,y,z+.029*(1-smooth(0,14,i))])],.0027,72)
-  line(seam,steps(56,-.956,suv?.923:.66,z=>flank(z,opening[3]+.007)),.0027)
+  const gap=steps(86,cap[2][1],opening[3],y=>flank(second.rearAt(y),y))
+  line(seam,[...cap.slice(0,2),...gap],.0027,94)
+  line(seam,steps(56,-.956,second.rearAt(opening[3]),z=>flank(z,opening[3]+.007)),.0027)
   for(const z of [suv?.087:.044,suv?1.134:1.087]){
    const outline=steps(34,0,1,t=>{
     const a=2*t-1,r=Math.sin(Math.PI*t)**.37

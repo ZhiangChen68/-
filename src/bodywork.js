@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {doorLayout,doorTrim,teslaOpenings} from './doors.js'
+import {doorLayout,doorTrim,rearDoor,teslaOpenings} from './doors.js'
 
 // Hinge X, front and rear door edges, sill, belt.
 const outline={
@@ -95,19 +95,22 @@ function cutMesh(mesh,planes,innerEdge){
  return [part(inner),part(outer)]
 }
 function makeDoors(frame,shape,m,kit,originals,id,deform){
- const [w,z1]=shape
  const doors=[],hidden=[],openShell=new T.Group()
  frame.add(openShell)
  const parts=frame.children.filter(o=>o.userData.swing)
- const layout=doorLayout(id,shape)
- for(const s of [-1,1]){
-  const joint=new T.Group(),panel=new T.Group()
-  joint.name='front door hinge'
+ const front=doorLayout(id,shape),aft=rearDoor(id,front,kit.sample)
+ for(const layout of aft?[front,aft]:[front])for(const s of [-1,1]){
+  const rear=!!layout.rear,[w,z1]=layout.shape||shape
+  const joint=new T.Group(),panel=new T.Group(),windows=[]
+  joint.name=rear?'rear door hinge':'front door hinge'
   joint.position.set(s*w,0,z1);panel.position.set(-s*w,0,-z1)
-  joint.add(panel);frame.add(joint);doors.push({joint,panel,s})
+  joint.add(panel);frame.add(joint);doors.push({joint,panel,s,rear,windows})
   for(const item of parts){
-   if(item.userData.swing!==s)continue
+   if(item.userData.swing!==s||!!item.userData.rearDoor!==rear)continue
    joint.add(item);item.position.copy(panel.position)
+   if(layout.tesla)for(const mesh of item.children){
+    if(mesh.material?.name==='glazing')windows.push(mesh)
+   }
   }
   const planes=layout.planes(s)
   for(const mesh of [...originals,...openShell.children.filter(o=>o.isMesh)]){
@@ -123,15 +126,19 @@ function makeDoors(frame,shape,m,kit,originals,id,deform){
   }
   const trim=new T.Group(),jamb=new T.Group()
   panel.add(trim);openShell.add(jamb)
-  doorTrim(s,shape,layout,trim,jamb,m,kit)
+  doorTrim(s,layout.shape||shape,layout,trim,jamb,m,kit)
  }
  for(const mesh of openShell.children)if(mesh.isMesh)deform.push(mesh)
- return (k,side)=>{
-  openShell.visible=k>0
+ return (front,side,aft,interior)=>{
+  openShell.visible=front>0||aft>0||interior
   for(const mesh of hidden)mesh.visible=!openShell.visible
-  for(const {joint,panel,s} of doors){
+  for(const {joint,panel,s,rear,windows} of doors){
    panel.visible=openShell.visible
-   joint.rotation.y=side&&side!==s?0:s*k*k*(3-2*k)*1.035
+   const k=side&&side!==s?0:rear?aft:front
+   const angle=rear?1.121:1.035
+   joint.rotation.y=s*k*k*(3-2*k)*angle
+   // Clear the upper seal before the frameless window swings away.
+   for(const mesh of windows)mesh.position.y=-.014*T.MathUtils.smoothstep(k,0,.217)
   }
  }
 }
@@ -158,7 +165,7 @@ export function bodywork(body,id,m,kit){
  const indicators=frame.children.filter(o=>o.userData.indicator).map(lights=>({side:lights.userData.indicator,lights}))
  const back=frame.getObjectByName('reverse lamps')
  back.visible=false
- let open,wasOpen=0,wasSide=0,prev=0,atBack=false
+ let open,wasOpen=0,wasSide=0,wasRear=0,wasInside=false,prev=0,atBack=false
  const original=new Map(),deform=[...originals]
  // Keep the open shell and the lenses on the same deformation curve as the
  // closed body. The undeformed geometry remains available after a repair.
@@ -189,12 +196,14 @@ export function bodywork(body,id,m,kit){
   for(const {side,lights} of indicators)lights.visible=(state.turn===side||state.turn===2)&&state.blink<.4
   back.visible=state.speed<-.4
   const k=state.opening||0
-  if(k!==wasOpen||k&&wasSide!==(state.doorSide||0)){
+  const rear=teslaOpenings[id]?state.rearOpening??(state.doorSide?0:k):0
+  const interior=!!state.rearView
+  if(interior!==wasInside||k!==wasOpen||rear!==wasRear||(k||rear)&&wasSide!==(state.doorSide||0)){
    if(!open){
     dent(0,false)
     open=makeDoors(frame,shape,m,kit,originals,id,deform)
    }
-   wasSide=state.doorSide||0;open(k,wasSide);wasOpen=k
+   wasSide=state.doorSide||0;open(k,wasSide,rear,interior);wasOpen=k;wasRear=rear;wasInside=interior
   }
   dent(state.damage||0,!!state.hitRear)
  }
