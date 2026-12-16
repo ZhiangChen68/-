@@ -42,6 +42,7 @@ export function makeGarage(getCar,effective,env,access){
   const expanded=!thumb&&viewer.active,seatView=interior==='seats'
   source.animate({dt:0,speed:0,steer:0,time:0,brake:false,boost:false,car:tuned,
    ...(expanded?viewer.demo:null),
+   panes:expanded?viewer.panes:undefined,
    opening:expanded&&!viewer.rearView?viewer.opening:0,rearView:seatView||expanded&&viewer.showTrim,
    rearOpening:expanded&&viewer.rearView?viewer.opening:undefined,studioNight:viewer.night,
    displayGear:expanded?viewer.displayGear:undefined,consoleClosed:expanded?viewer.consoleClosed:0,

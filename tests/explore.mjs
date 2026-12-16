@@ -44,7 +44,10 @@ try{
    g.traffic.update(0,1,original)
   }
   go('density0')
-  original.speed=.8;go('walk')
+  const tap=code=>document.body.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}))
+  original.speed=.8;tap('BracketLeft')
+  assert(original.stops.join()==='0.5,0,0','driver glass control at speed')
+  go('walk')
   assert(g.p===original,'exit while moving')
   original.speed=0;original.damage=.17;original.dents={rear:.05,frontX:-.39,rearX:.242}
   go('park');go('walk')
@@ -52,6 +55,7 @@ try{
   assert(foot.kind==='foot'&&g.walk.car===original&&original.doorSide===-1&&original.door,'driver exit')
   step(162)
   assert(!original.door&&!original.opening,'auto close')
+  assert(original.panes.join()==='0.5,0,0','unfinished window motor on foot')
   go('door');step(45)
   assert(original.doorSide===0&&original.opening===1,'dual doors')
   const face=foot.yaw
@@ -62,7 +66,12 @@ try{
   go('walk');assert(g.p===foot,'re-entry from far away')
   go('retry');go('walk')
   assert(g.p===original&&!original.door&&original.park&&original.engine&&original.damage===.17&&original.dents.rear===.05,'recover engine, damage and brake')
+  assert(g.p.panes.join()==='0.5,0,0','window lost on reentry')
+  tap('Slash')
   go('park');step(80,'KeyW')
+  assert(g.p.panes.every(k=>!k),'mixed windows must close first')
+  tap('BracketRight');step(10,'KeyW')
+  assert(g.p.panes[1]>0&&g.p.panes[1]<.5&&!g.p.panes[0],'moving passenger glass')
   assert(g.p.speed>1,'driving after door closure')
   go('home')
   const {x,z}=g.p

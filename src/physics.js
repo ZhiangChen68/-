@@ -1,3 +1,4 @@
+import {glassState} from './windows.js'
 import {raceway,locate,asphalt,barrier,entry,openPit,entryX} from './circuit.js'
 import {extent,deckBlock,nearbyDecks,outsideRoad,travelOnGrade,water} from './region.js'
 import {cars,acceleration} from './cars.js'
@@ -32,7 +33,7 @@ export function solids(){
  return {addBox,near,blocks,inside,cameraSafe}
 }
 export function spawn(kind,x,z,yaw=0,y=.055){
- return {kind,car:kind==='car'?cars[0]:null,x,z,yaw,y,speed:0,steer:0,brake:false,throttle:0,boost:false,
+ return {kind,...(kind==='car'?glassState():null),car:kind==='car'?cars[0]:null,x,z,yaw,y,speed:0,steer:0,brake:false,throttle:0,boost:false,
   engine:true,park:false,door:false,opening:0,turn:0,blink:0,damage:0,
   gear:'N',rpm:900,charge:1,roll:0,pitch:0,bank:0,slope:0,squat:0,squatSpeed:0,strafe:0,vy:0,vx:0,vz:0,landed:kind==='car'||y<=.23,
   deck:overBridge(x,z)&&H(x)<1,hitDelay:0}
@@ -76,6 +77,7 @@ function transmission(p){
 // Switching keeps position, motion, steering, charge and mission progress.
 export function fitCar(p,car){
  if(p.kind!=='car')return
+ if(p.car?.id!==car.id)Object.assign(p,glassState())
  p.car=car
  if(p.speed>car.max){
   const ratio=car.max/p.speed

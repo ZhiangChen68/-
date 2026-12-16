@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {windowLifts} from './window-lift.js'
 import {lean} from './ride.js'
 import {coupe} from './gt07.js'
 import {mirrorPane,prepareMirrors} from './door-mirror.js'
@@ -221,6 +222,7 @@ function collectDoor(frame,from,side,name,rear=false){
   part.userData.swing=side;part.userData.rearDoor=rear;part.name=name
   part.add(...frame.children.slice(from))
   bake(part);frame.add(part)
+  return part
 }
 // Signal optics are sampled directly from each car's lens contours. They
 // are separate from the brake lamps and respond to the same state as the HUD.
@@ -449,6 +451,7 @@ export function makeVehicle(kind,id='gt') {
   const sweep=air?null:makeWiperRig(body.children[0],id,kit)
   const customize=air?null:makeCosmetics(body,id,m,kit)
   const parts=air?null:bodywork(body,id,m,kit)
+  const windows=air?null:windowLifts(body.children[0],kit,m)
   const reflections=air?null:reflectiveCoat(body,m)
   if(!air)reflections.mirrors=prepareMirrors(body,reflections)
   const cabin=body.getObjectByName('passenger compartment'),wheel=cabin?.getObjectByName('steering wheel')
@@ -470,6 +473,7 @@ export function makeVehicle(kind,id='gt') {
       for(const [mat,opacity] of panes)mat.opacity=seated?Math.min(.33,opacity*opacity*.36+.024):opacity
     }
     parts?.(state)
+    windows?.(state)
     sweep?.(state.wipe)
     body.children[0].userData.lift?.(state.lift)
     if(cabin){

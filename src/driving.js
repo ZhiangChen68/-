@@ -1,10 +1,11 @@
+import {glassKeys,hasRearWindows,switchGlass,moveGlass} from './windows.js'
 import {btn,heading,el,key} from './hud.js'
 import {clamp} from './physics.js'
 import {applyImpact} from './impact.js'
 const directions={left:-1,right:1,hazards:2}
 const densities=['无车','稀疏','日常','繁忙','早晚高峰']
 const actions=['left','right','hazards','door','ignition','park']
-export const carKeys={KeyZ:'left',KeyX:'right',KeyF:'hazards',KeyI:'ignition',KeyO:'door',KeyP:'park'}
+export const carKeys={...glassKeys,KeyZ:'left',KeyX:'right',KeyF:'hazards',KeyI:'ignition',KeyO:'door',KeyP:'park'}
 const count=v=>Number.isSafeInteger(v)&&v>=0?v:0
 export function makeDriving(saved,traffic,env,audio,save,notify){
  const data={density:densities[saved?.density]?Number(saved.density):2,law:!!saved?.law,
@@ -20,7 +21,10 @@ export function makeDriving(saved,traffic,env,audio,save,notify){
   }
  }
  function control(k,p){
-  if(!actions.includes(k)||p.kind!=='car')return false
+  if(p.kind!=='car')return false
+  const glass=switchGlass(p,k,hasRearWindows(p.car.id))
+  if(glass){notify(glass,1300);audio.ping('relay');return true}
+  if(!actions.includes(k))return false
   if(k in directions){
    const code=directions[k]
    p.turn=p.turn===code?0:code;p.blink=0;p.turned=false
@@ -62,6 +66,7 @@ export function makeDriving(saved,traffic,env,audio,save,notify){
  function before(p,down,dt){
   tip=Math.max(0,tip-dt)
   if(p.kind!=='car')return
+  moveGlass(p,dt)
   if(p.turn){
    const phase=p.blink
    p.blink=(p.blink+dt)%.8

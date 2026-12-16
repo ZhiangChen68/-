@@ -25,9 +25,9 @@ export function greenhouse(frame,kit,s,windows,m,row,lo,hi,split,left,right,fram
   // A polished band of exposed glass is visible looking down on an open door.
   const rim=pane.map(r=>r[0]).map(([x,y,z])=>[x,y-.003,z])
   rail(frame,m.metal,rim,.0024,37)
-  rail(frame,m.trim,column(right,-.006).slice(0,-1),.006,14)
+  rail(frame,m.metal,column(right,-.006).slice(0,-1),.0038,14)
  }
- collectDoor(frame,start,s,'side glass')
+ collectDoor(frame,start,s,'side glass').userData.guide={columns:pane[0].length,sill:pane[0].length-2,bead:!framed}
 }
 
 // Taper the shell into a swept neck and wrap its edge around the curved glass.

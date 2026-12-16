@@ -17,6 +17,9 @@ export function packet(p,seq,light,horn,paused,wipe=0){
  const look=mods?[mods.color,mods.plate,mods.finish,mods.wrap,mods.rim,mods.wing,mods.ride,mods.neon,
   mods.cabin,mods.wheel,mods.trim,fixed(v.bank),fixed(v.squat),v.engine!==false,fixed(wipe)]:null
  if(look&&v.damage&&v.dents)look.push(fixed(v.dents.rear),fixed(v.dents.frontX),fixed(v.dents.rearX))
+ if(look&&v.panes?.some(a=>a>0)){
+  for(let i=0;i<3;i++)look[i+18]=fixed(v.panes[i])
+ }
  return JSON.stringify([seq,kinds.indexOf(p.kind),fixed(p.x),fixed(p.y),fixed(p.z),angle(p.yaw),fixed(p.speed),
   fixed(p.kind==='car'?p.slope??p.pitch:p.pitch),fixed(p.roll),fixed(p.steer),!!p.brake,!!p.boost,!!p.landed,angle(p.bearing),
   v.car?.id,look,lamps.indexOf(light),!!horn,fixed(v.opening),v.doorSide||0,v.turn||0,fixed(v.blink),
@@ -40,6 +43,7 @@ export function receive(text,previous){
  const v={seq:a[0],kind,x:a[2],y:a[3],z:a[4],yaw:limit(a[5],-3.142,3.142),speed:limit(a[6],-120,120),
   pitch:limit(a[7],-1,1),roll:limit(a[8],-1,1),steer:limit(a[9],-1,1),brake:a[10]===true,boost:a[11]===true,
   bank:limit(look[11],-.22,.22),squat:limit(look[12],-.05,.05),engine:look[13]!==false,wipe:limit(look[14],0,1),
+  panes:[18,19,20].map(i=>limit(look[i],0,1)),
   landed:a[12]===true,bearing:limit(a[13],-3.142,3.142),car,stamp,light:Number.isInteger(a[16])?lamps[a[16]]||'off':'off',
   horn:kind==='car'&&a[17]===true,opening:limit(a[18],0,1),doorSide:limit(a[19],-1,1),
   turn:limit(a[20],-1,2),blink:limit(a[21],0,.81),damage:limit(a[22],0,1),
@@ -55,6 +59,13 @@ export function interpolate(prev,target,t){
  if(!prev||prev.kind!==target.kind||Math.hypot(prev.x-target.x,prev.y-target.y,prev.z-target.z)>21)return {...target}
  const v={...target}
  for(const key of ['x','y','z','speed','steer','pitch','roll','opening','bank','squat','wipe'])v[key]=prev[key]+(target[key]-prev[key])*t
+ if(prev.car?.id===target.car?.id&&prev.panes&&target.panes){
+  v.panes=target.panes.map((stop,i)=>{
+   const d=stop-prev.panes[i]
+   return Math.abs(d)<.001?stop:prev.panes[i]+d*t
+  })
+  if(v.parked)v.parked={...v.parked,panes:v.panes}
+ }
  for(const key of ['yaw','bearing']){
   const d=target[key]-prev[key]
   v[key]=prev[key]+atan2(sin(d),cos(d))*t

@@ -219,7 +219,7 @@ export function porsche(body,m,kit){
   const sideGlass=frame.children.length
   loft(frame,windowGlass,panes.map(a=>a.slice(6)),s<0)
   rail(trim,panes.map(a=>a[9]),.009,56)
-  kit.collectDoor(frame,sideGlass,s,'side glass')
+  kit.collectDoor(frame,sideGlass,s,'side glass').userData.guide={columns:5,sill:3}
   loft(frame,paint,steps(25,-.214,.613,z=>canopy(z).slice(0,6).map(([x,y,t])=>[x,y+.01,t])),s<0)
   const head=steps(52,-.887,post,z=>z).concat(cuts.slice(1))
   const jamb=[...steps(8,-1.034,-.887,z=>z).slice(0,-1),...head,...steps(19,tip,glassEnd,z=>z).slice(1)].map(z=>{

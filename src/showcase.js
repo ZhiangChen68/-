@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {glassKeys,glassState,hasRearWindows,switchGlass,moveGlass} from './windows.js'
 import {cardCamera,consoleCamera} from './detail-camera.js'
 import {lampTravel} from './pop-up.js'
 import {driverPreview,pedalsPanel} from './driver-preview.js'
@@ -10,6 +11,7 @@ import {downloadPNG} from './download.js'
 const clamp=T.MathUtils.clamp,pi=Math.PI
 const views={whole:'整车',front:'车头',side:'侧面',rear:'车尾',wheels:'轮毂',bay:'俯视',trunk:'后备箱',seats:'内饰',row:'后排',bucket:'桶椅',console:'中控',dash:'驾驶席'}
 const paths={
+ glass:'M3 18V12L9 5H21V18H3ZM14 8V15M11 12L14 15L17 12',
  driver:'M3 14A9 9 0 0 1 21 14V18C18 20 10 21 4 19L3 14ZM4 10H14L13 14H3M14 17H17',
  expand:'M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15',
  back:'M19 12H5M11 6L5 12L11 18',prev:'M15 5L8 12L15 19',next:'M9 5L16 12L9 19',
@@ -33,7 +35,7 @@ const chrome='<div class="showcaseTools">'+
  '<div class="viewerHeader">'+control('back','返回车库 Esc','车库')+
  '<div class="viewerIdentity" aria-live="polite"><strong></strong><small></small></div>'+
  '<div class="viewerCycle">'+control('prev','上一辆')+'<b></b>'+control('next','下一辆')+'</div>'+
- control('driver','展示车手 Q','车手')+control('save','保存展厅照片 F2','','camera')+'<button class="viewerDrive" data-action="useCar"></button></div>'+
+ control('glass','升降车窗 /','车窗')+control('driver','展示车手 Q','车手')+control('save','保存展厅照片 F2','','camera')+'<button class="viewerDrive" data-action="useCar"></button></div>'+
  '<div class="viewerStatus" role="status"></div>'+
  '<div class="viewerSwitches">'+control('door','车门 O','车门')+control('lid','机盖 H','机盖')+
  control('hatch','开关尾门 U','尾门')+control('floor','掀起或放下行李厢地板 F','地板')+control('turn','后排视角换向 P','回看')+control('light','车灯 L','车灯')+
@@ -51,6 +53,9 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  let secondRow=false,buckets=false,lookingBack=false
  const frontSeat=()=>view==='bucket'||secondRow&&view==='seats'
  const cabinView=()=>view==='row'||frontSeat()||view==='console'
+ let glazing=glassState()
+ const paneIndex=()=>view==='row'?2:frontSeat()?(lookingBack?0:1):3
+ const glassAction=()=>['windowLeft','windowRight','windowRear','windowAll'][paneIndex()]
  let panel=false,covered=false,cover=0,selector=0
  const options=()=>model.id==='ferrari'?'DR':'PRND'
  const displayGear=()=>view==='console'&&buckets?options()[selector]:undefined
@@ -84,7 +89,14 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   for(const k of Object.keys(views))button(k).setAttribute('aria-pressed',String(!driver.angle&&k===view))
   for(const [k,on] of Object.entries({driver:driver.enabled,door:open,panel,lid:raised,hatch:luggage.open,floor:luggage.raised,light:lamps,wiper:sweep>0,night}))button(k).setAttribute('aria-pressed',String(on))
   const inside=cabinView()
-  button('driver').hidden=view==='dash'
+  const glass=button('glass'),index=paneIndex(),stops=glazing.stops
+  const mixed=index===3&&stops.slice(1,secondRow?3:2).some(t=>t!==stops[0])
+  const stop=index===3?stops[0]:stops[index]
+  glass.lastChild.textContent=mixed?'分控':['车窗','半开','降下'][2*stop]
+  glass.title=['主驾','副驾','后排','全部'][index]+'车窗 · '+(mixed?'全部升起':['半开','降下','升起'][2*stop])+' /'
+  glass.setAttribute('aria-label',glass.title)
+  glass.setAttribute('aria-pressed',mixed?'mixed':String(stop>0))
+  glass.hidden=button('driver').hidden=view==='dash'
   const cargo=view==='trunk'
   button('lid').hidden=!canLift||inside||cargo
   button('hatch').hidden=!secondRow||inside||view==='dash'
@@ -135,7 +147,8 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  }
  function select(index,car,label,count){
   model=car;popup=+lamps
-  secondRow=car.id==='modely'||car.id==='model3'
+  secondRow=hasRearWindows(car.id)
+  glazing=glassState()
   buckets=car.id==='porsche'||car.id==='ferrari'
   if((view==='row'&&!secondRow)||(view==='bucket'&&!buckets))view='seats'
   if(view==='trunk'&&!secondRow)view='rear'
@@ -213,6 +226,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   zoom=1
  }
  function activate(value){
+  glazing=glassState()
   active=value;menu.classList.toggle('inspecting',active)
   menu.scrollTop=0;drag=pinch=null;pointers.clear()
   panel=covered=false;cover=0
@@ -264,7 +278,10 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   if(k==='back'){activate(false);return}
   if(k==='save'){savePhoto();return}
   if(k==='next'||k==='prev'){pick(k==='next'?1:-1);return}
-  if(k==='panel'&&frontSeat()){
+  if((k==='glass'||k.startsWith('window'))&&view!=='dash'){
+   switchGlass(glazing,k==='glass'?glassAction():k,secondRow)
+  }
+  else if(k==='panel'&&frontSeat()){
    panel=!panel
    if(panel)driver.set(false)
    open=panel
@@ -312,7 +329,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function key(k){
   if(!active)return false
   if(driver.key(k))return true
-  const a={KeyQ:'driver',KeyG:driver.enabled?'angle':null,F2:'save',KeyP:cabinView()?'turn':buckets?'bucket':'row',KeyO:'door',KeyV:'console',KeyH:frontSeat()?'panel':'lid',KeyU:'hatch',KeyF:'floor',KeyL:'light',KeyT:'wiper',KeyN:'night',KeyC:view==='dash'?'whole':'dash',Escape:'back',
+  const a={...glassKeys,Slash:'glass',KeyQ:'driver',KeyG:driver.enabled?'angle':null,F2:'save',KeyP:cabinView()?'turn':buckets?'bucket':'row',KeyO:'door',KeyV:'console',KeyH:frontSeat()?'panel':'lid',KeyU:'hatch',KeyF:'floor',KeyL:'light',KeyT:'wiper',KeyN:'night',KeyC:view==='dash'?'whole':'dash',Escape:'back',
    NumpadAdd:'plus',Equal:'plus',NumpadSubtract:'minus',Minus:'minus',Digit0:'reset',Home:'reset'}[k]
   if(!a)return false
   alter(a);return true
@@ -320,6 +337,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function tick(dt){
   if(!active)return
   if(driver.tick(dt))dirty=true
+  if(moveGlass(glazing,dt))dirty=true
   if(model.id==='drift'&&popup!==+lamps){
    popup=lampTravel(popup,lamps,dt)
    dirty=true
@@ -505,6 +523,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   get demo(){return active?driver.state:null},
   get inside(){return active&&view==='dash'},
   get rearView(){return active&&view==='row'},
+  get panes(){return glazing.panes},
   get consoleClosed(){return active&&view==='console'?cover:0},
   get displayGear(){return displayGear()},
   get showTrim(){return active&&cabinView()},

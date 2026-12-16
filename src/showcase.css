@@ -179,10 +179,10 @@
 }
 
 /* The demonstration keys remain separate from the camera presets. */
-.viewerHeader [data-studio=driver],.viewerInputs{
+.viewerHeader :is([data-studio=driver],[data-studio=glass]),.viewerInputs{
  border:1px solid var(--rule);background:var(--pad);backdrop-filter:blur(18px);border-radius:13px
 }
-.viewerHeader [data-studio=driver]{height:44px;padding:0 15px;gap:7px}
+.viewerHeader :is([data-studio=driver],[data-studio=glass]){height:44px;padding:0 15px;gap:7px}
 .viewerHeader button[hidden],.viewerInputs[hidden],.demonstrating .viewerHint{display:none}
 .demonstrating .viewerDock{gap:6px;bottom:2.2vh}
 .viewerInputs{display:flex;align-items:center;gap:3px;padding:4px}
@@ -191,16 +191,18 @@
 .viewerInputs [data-studio=angle]{background:#568ba725}
 @media (min-width:641px) and (max-width:1050px){
  .viewerHeader{gap:9px}
- .viewerHeader [data-studio=driver]{padding:0 9px}
+ .viewerHeader :is([data-studio=driver],[data-studio=glass]){padding:0 9px}
 }
 @media (min-width:641px) and (max-width:710px){
- .viewerHeader [data-studio=driver] svg{display:none}
+ .viewerHeader :is([data-studio=driver],[data-studio=glass]) svg{display:none}
+ .viewerHeader{gap:5px}
  .viewerIdentity{padding:0;font-size:18px}
  .viewerIdentity strong{font-size:20px}
 }
 @media (max-width:640px){
- .viewerHeader [data-studio=driver]{position:absolute;right:46px;top:55px;height:39px;padding:0 10px;font-size:13px;gap:4px}
+ .viewerHeader :is([data-studio=driver],[data-studio=glass]){position:absolute;right:46px;top:55px;height:39px;padding:0 10px;font-size:13px;gap:4px}
  .viewerIdentity small{display:none}
+ .viewerHeader [data-studio=glass]{right:122px}
  .viewerInputs{gap:1px;padding:3px;max-width:96vw}
  .viewerInputs button{font-size:12px;padding:0 6px;gap:4px;min-width:0}
  .viewerInputs kbd{min-width:16px;font-size:10px}
@@ -208,11 +210,12 @@
 }
 @media (max-width:360px){
  .viewerInputs button{padding:0 5px;font-size:11px;gap:3px}
- .viewerHeader [data-studio=driver] svg{display:none}
+ .viewerHeader :is([data-studio=driver],[data-studio=glass]) svg{display:none}
+ .viewerHeader [data-studio=glass]{right:98px}
  .viewerIdentity strong{font-size:22px}
 }
 @media (max-height:570px) and (min-width:641px){
- .viewerHeader [data-studio=driver]{height:37px}
+ .viewerHeader :is([data-studio=driver],[data-studio=glass]){height:37px}
  .demonstrating .viewerDock{bottom:5px;gap:3px}
  .demonstrating .viewerSwitches,.demonstrating .viewerScale{top:44%;padding:3px;gap:2px}
  .demonstrating .viewerSwitches button{height:clamp(19px,calc(16dvh - 27px),55px)}

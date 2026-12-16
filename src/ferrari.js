@@ -307,7 +307,7 @@ export function ferrari(body,m,kit){
   const sideGlass=shell.children.length
   surface(windows,panes)
   line(trim,panes.map(a=>a[3]),.0095)
-  kit.collectDoor(shell,sideGlass,s,'side glass')
+  kit.collectDoor(shell,sideGlass,s,'side glass').userData.guide={columns:4,sill:3}
   const fixed=steps(29,post,tip,glass)
   surface(windows,fixed)
   surface(paint,steps(35,-.313,.481,z=>cabin(z).slice(0,4).map(([x,y,u])=>[x,y+.009,u])))

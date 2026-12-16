@@ -262,6 +262,39 @@ export function checkModels(){
   for(const h of rearHinges){
    check(h.getObjectByName('rear side glass').children.every(o=>o.position.y===0),'rear glass did not seal')
   }
+  // Sample the glass at the top, at the seal and in both travel directions.
+  const winding=[...hinges,...rearHinges].map(hinge=>{
+   const pane=hinge.children.find(o=>o.userData.guide)
+   const {columns,sill}=pane.userData.guide
+   const index=pane.userData.rearDoor?2:pane.userData.swing>0?1:0
+   const mesh=pane.children.find(o=>o.material.name==='glazing')
+   const {position:a,normal:n}=mesh.geometry.attributes
+   const v=a.array.slice(),u=n.array.slice()
+   const rows=Array.from({length:a.count/columns},(_,i)=>i*columns)
+   const travel=Math.max(...rows.map(i=>a.getY(i)-a.getY(i+sill)))
+   check(rows.length>=40&&rows.length*columns===a.count&&travel>.2,'misidentified glass rails')
+   return {index,verify:k=>{
+    const rim=mesh.getObjectByName('exposed pane edge')
+    check(mesh.visible===(k<1)&&!!rim?.visible===(k>0&&k<1),'glass edge state '+k)
+    if(k===1)return
+    if(!k){
+     check(v.every((p,i)=>a.array[i]===p)&&u.every((p,i)=>n.array[i]===p),'failed to reseal glass')
+     return
+    }
+    check(mesh.position.y===0&&a.array.every(Number.isFinite)&&n.array.every(Number.isFinite),'invalid pane')
+    check(rim.geometry.attributes.normal.array.every(Number.isFinite),'invalid edge normals')
+    for(const i of rows){
+     const h=Math.max(v[3*i+1]-k*travel,v[3*(i+sill)+1])
+     check(Math.abs(a.getY(i)-h)<.00001,'incorrect pane travel '+[i,k])
+     check(a.getY(i+sill)===v[3*(i+sill)+1],'moving sill')
+    }
+   }}
+  })
+  for(const panes of [[.5,0,0],[.25,.75,.5],[1,.5,1],[1,1,1],[.87,.91,.61],[0,0,0]]){
+   vehicle.animate({...stroke,speed:0,steer:0,opening:panes[0]===.25?1:0,panes})
+   for(const w of winding)w.verify(panes[w.index])
+   check(glass.visible&&hinges.every(h=>h.getObjectByName('door mirror').visible),'lifting fixed glazing or mirror')
+  }
   if(id==='porsche'){
    const edges=hinges.map(hinge=>{
     const mirror=hinge.getObjectByName('door mirror')
@@ -990,5 +1023,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 12 trimmed doors, 2 sport consoles, 34 cup samples, 24 sliding cover and cup well samples, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
+ return '8 exteriors, hinges, 20 sliding windows, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 12 trimmed doors, 2 sport consoles, 34 cup samples, 24 sliding cover and cup well samples, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
 }

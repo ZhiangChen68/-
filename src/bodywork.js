@@ -139,7 +139,7 @@ function makeDoors(frame,shape,m,kit,originals,id,deform){
    const angle=rear?1.121:1.035
    joint.rotation.y=s*k*k*(3-2*k)*angle
    // Clear the upper seal before the frameless window swings away.
-   for(const mesh of windows)mesh.position.y=-.014*T.MathUtils.smoothstep(k,0,.217)
+   for(const mesh of windows)mesh.userData.dip=.014*T.MathUtils.smoothstep(k,0,.217)
   }
  }
  return {pose,openShell}
@@ -182,7 +182,7 @@ export function bodywork(body,id,m,kit){
   const rear=teslaOpenings[id]?state.rearOpening??(state.doorSide?0:k):0
   const hatch=teslaOpenings[id]?state.hatch||0:0
   if(!hatch&&cargo)cargo(0,0)
-  const interior=!!state.rearView||hatch>0
+  const interior=!!state.rearView||hatch>0||!!state.panes?.some(v=>v>0)
   if(interior!==wasInside||k!==wasOpen||rear!==wasRear||(k||rear)&&wasSide!==(state.doorSide||0)){
    if(!open){
     dent()

@@ -211,7 +211,7 @@ export function tesla(body,m,kit,suv,finish){
    surf(mat,pane)
    if(part)line(silk,trace(12,a[3],b[3],.004,.003),.012)
    line(metal,trace(12,Math.max(-.94,a[3]),Math.min(b[3],turn+.009),.006,-.005),.0035)
-   if(part)kit.collectDoor(shell,from,s,part,mat===privacy)
+   if(part)kit.collectDoor(shell,from,s,part,mat===privacy).userData.guide={columns:4,sill:3}
   }
   const railZ=[...steps(82,start,rearPost[0],z=>z),
    ...steps(40,rearPost[0],windowEnd,z=>z).slice(1),...pillarZ.slice(1)]

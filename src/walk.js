@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {moveGlass} from './windows.js'
 import {spawn,dist,move,clamp} from './physics.js'
 import {canStep} from './region.js'
 import {makeAvatar} from './avatar.js'
@@ -44,6 +45,7 @@ export function walking(scene,world,traffic){
   const actors=parked?[parked,...traffic.cars]:traffic.cars
   move(p,down,dt,world,actors,()=>{})
   if(!parked)return
+  moveGlass(parked,dt)
   if(timer>0){
    timer=Math.max(0,timer-dt)
    if(!timer)parked.door=false
