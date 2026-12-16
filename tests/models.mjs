@@ -449,12 +449,12 @@ export function checkModels(){
      g.cast.set(origin,target.sub(origin).normalize())
      check(g.cast.intersectObjects(solid,false)[0]?.object===o,'blocked '+o.material.name+' '+s)
     }
-    if(id==='model3'){
+    {
      const shell=solid.find(o=>o.geometry?.userData.seams)
      const mask=solid.find(o=>o.material.name==='intake and lamp liner')
      const lens=covers[0].geometry
      const vertices=lens.attributes.position
-     const p=frame.position.clone(),angle=p.clone(),covered=[0,0]
+     const p=frame.position.clone(),angle=p.clone(),covered=[0,0],below=[0,0]
      for(let i=51;i<lens.index.count;i+=99){
       // Test inside a triangle. Both ends of each long strip taper to
       // one point and rays through the very edge are ambiguous.
@@ -464,13 +464,15 @@ export function checkModels(){
       if(p.z> -1.76)continue
       const side=Math.sign(p.x)
       angle.set(side,.56,-1).transformDirection(frame.matrixWorld)
-      const start=frame.localToWorld(p).addScaledVector(angle,.05)
+      const start=frame.localToWorld(p.clone()).addScaledVector(angle,.05)
       g.cast.set(start,angle.negate())
       const hits=g.cast.intersectObjects([shell,mask],false)
       check(hits[0]?.object===mask&&hits[0].distance>.05,'paint crossed lamp liner '+[i,hits[0]?.object===mask,hits[0]?.distance])
       covered[side<0?0:1]++
+      if(id==='modely'&&p.y<.692)below[side<0?0:1]++
      }
-     check(covered.every(n=>n>90),'missing long lamp covers')
+     check(covered.every((n,i)=>n-below[i]>90),'missing long lamp covers')
+     if(id==='modely')check(below.every(n=>n>40),'missing separate lower lenses')
     }
     for(const rear of [false,true]){
      const tag=frame.getObjectByName(rear?'license':'frontLicense'),sign=rear?1:-1

@@ -52,9 +52,9 @@ export function fascia(ctx,rear){
  const edge=y=>boundary(rim,p=>-p[1],-y)
  const adjacent=edges(limit-sign*.012).slice(3)
  const slope=y=>Math.min(.395,Math.max(.003,(Math.abs(boundary(adjacent,p=>-p[1],-y)[0])-Math.abs(edge(y)[0]))/.012))
- const base=rear?(suv?1.222:1.033):suv?.769:.568
+ const base=rear?(suv?1.222:1.033):suv?.765:.568
  function top(t){
-  const v=rear?t**2*(.326+.674*t*t):suv?t*t*(.337+.663*t*t):t*t*(.243+.757*t**3)
+  const v=rear?t**2*(.326+.674*t*t):suv?t**4*(.123+.877*t*t):t*t*(.243+.757*t**3)
   const crest=rear?.008*bump((t-.77)/.165):.007*bump((t-.78)/.171)
   return mix(base,high,v)+crest*(1-t**12)
  }
@@ -87,12 +87,17 @@ export function fascia(ctx,rear){
    const inside=(1-smooth((t-.461)/.138))*smooth((y-.171)/.056)*(1-smooth((y-.246)/.045))
    return .015+taper+turn+fold-shut+.029*inside-lip
   }
-  const plate=.47
-  const crease=.018*bump((y-(plate+.017))/.067)*(1-t**4)
-  const lip=.021*bump((y-.39)/.065)
-  const lower=.062*(1-smooth((y-floor)/.199))
-  const upper=Math.max(0,y-.616)
-  return .032+.32*upper*upper+lower+crease-lip
+  // A straight crease separates the tall upper fascia and the return
+  // over the air dam. Keep this in the skin all the way to the corner.
+  const ridge=.433+.032*t**5,v=y-ridge
+  const lower=.049*(1-smooth((y-floor)/.128))
+  const a=clamp(Math.abs(v)/(v>0?.104:.059))
+  const lip=.032*(1-a)**1.32*(1-.309*t*t)
+  const upright=.011*bump((v-.079)/.101)
+  const sill=.035*bump((y-.231)/.032)
+  const under=.035*(1-smooth((t-.474)/.198))*smooth((y-.235)/.041)*(1-smooth((y-.341)/.057))
+  const upper=Math.max(0,y-.605)
+  return .032+.34*upper*upper+lower+upright+under-lip-sill
  }
  function at(t,y,d=0){
   const u=clamp((t-.6)/.4)
@@ -217,7 +222,7 @@ export function fascia(ctx,rear){
   corner.userData.columns=distances.length
   shareEdge(back,wing[0].map((_,i)=>i),corner,wing[0].map((_,i)=>i+(flanks.length-1)*distances.length))
   ctx.storage.skin(cap,s)
-  if(!suv)ctx.lightPanels=[bumper,corner,back,sideskin]
+  ctx.lightPanels=[bumper,corner,back,sideskin]
  }
  // The base returns underneath the body and terminates at the rocker.
  surf(m.trim,ts.map(t=>{

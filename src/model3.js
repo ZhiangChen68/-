@@ -2,41 +2,9 @@ import {ExtrudeGeometry} from 'three'
 import {teslaBadge} from './insignia.js'
 import {tesla} from './tesla-body.js'
 import {lidOutline} from './tesla-luggage.js'
+import {wrapLamp,lampSurface} from './tesla-optics.js'
 
 export const model3=(body,m,kit)=>tesla(body,m,kit,false,highland)
-// Project the long lens across the shut line between the bumper and
-// front quarter. Keeping a short list of triangles per column lets us use
-// the exact bevelled surface even where it bends around the wheel opening.
-function wrapLamp(panels,side){
- const strips=Array.from({length:83},()=>[])
- const column=a=>Math.floor((a+1.853)*80)
- for(const {geometry} of panels){
-  const pos=geometry.attributes.position,indices=geometry.index.array
-  const point=i=>{
-   const x=pos.getX(i)*side,y=pos.getY(i),z=pos.getZ(i)
-   return [x+z,y+.28*(z-x),x]
-  }
-  for(let j=0;j<indices.length;j+=3){
-   const [a,b,c]=point(indices[j]),[d,e,f]=point(indices[j+1]),[g,h,i]=point(indices[j+2])
-   if(Math.max(b,e,h)<-.264||Math.min(b,e,h)>.037)continue
-   const lo=Math.max(0,column(Math.min(a,d,g))),hi=Math.min(strips.length-1,column(Math.max(a,d,g)))
-   const det=(d-a)*(h-b)-(g-a)*(e-b)
-   if(lo>hi||Math.abs(det)<1e-11)continue
-   const triangle=[a,b,c,(h-b)/det,(a-g)/det,(b-e)/det,(d-a)/det,f-c,i-c]
-   for(let k=lo;k<=hi;k++)strips[k].push(triangle)
-  }
- }
- return (u,v)=>{
-  let depth=-Infinity
-  for(const [a,b,c,k,l,m,n,r,t] of strips[column(u)]){
-   const y=k*(u-a)+l*(v-b),z=m*(u-a)+n*(v-b)
-   if(y>=-.004&&z>=-.004&&y+z<=1.004)depth=Math.max(depth,c+r*y+t*z)
-  }
-  if(!Number.isFinite(depth))throw Error('Headlamp outside fender at '+u+', '+v)
-  return depth
- }
-}
-
 function highland({roofAt,edges,shell,running,optics,lightPanels,storage,stop,reflector,silk,seam,m,kit,line,surf,s,nose,tail}){
  const {paint,vent,metal,trim,white,chrome}=m
  const {steps}=kit
@@ -54,26 +22,8 @@ function highland({roofAt,edges,shell,running,optics,lightPanels,storage,stop,re
   const [,low,high]=kit.sample(section,u)
   return [-1.778+u*.893,low+(high-low)*r]
  }
- // Fair the reflector across the sharp ridge of the bumper. Curvature
- // changes gradually across the lens, which must stay outside the paint.
  const count=78,bands=22
- const base=steps(count,0,1,u=>steps(bands,0,1,r=>project(...station(u,r))))
- let outer=base
- for(let k=0;k<16;k++){
-  const next=outer.map((row,i)=>row.map((x,j)=>{
-   if(!i||i===count)return x
-   const avg=(outer[i-1][j]+outer[i+1][j]+row[Math.max(j-1,0)]+row[Math.min(j+1,bands)])*.25
-   return Math.max(avg,base[i][j])
-  }))
-  outer=next
- }
- const optic=(u,r,off)=>{
-  const [a,b]=station(u,r)
-  const i=Math.min(count-1,Math.floor(u*count)),j=Math.min(bands-1,Math.floor(r*bands))
-  const at=row=>row[j]+(row[j+1]-row[j])*(r*bands-j)
-  const t=u*count-i,x=at(outer[i])*(1-t)+at(outer[i+1])*t+.66*off,z=a-x
-  return [s*x,b+.28*(x-z),z]
- }
+ const optic=lampSurface(project,station,s,steps,count,bands)
  const lens=steps(count,0,1,u=>steps(bands,0,1,r=>{
   const roll=Math.max(0,Math.sin(u*Math.PI)*Math.sin(r*Math.PI))**.586
   return optic(u,r,.0063+.021*roll)
