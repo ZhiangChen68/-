@@ -2,32 +2,8 @@ import * as T from 'three'
 import {makeGTWheel} from './gt-wheel.js'
 import {canvasLayer,gradient,fill,stroke,panel,disc,radial,label} from './cabin-tools.js'
 
-// Small enamel insert and switch legends, drawn locally at double resolution.
-function horse(c){
- fill(c,'M-7 -34L-4 -29Q6 -30 13 -17Q10 -18 9 -16Q16 -8 12 0Q17 5 22 -5Q26 -13 21 -18Q32 -13 26 -3Q32 -4 31 -10Q35 1 19 6L13 6Q17 14 9 18L13 24L19 27L16 30L8 26L4 21L1 29L-5 32L-8 30L-2 26L-3 18L2 12Q-3 9 -8 -2L-15 -4L-21 1L-24 -1L-19 -7L-8 -7L-13 -11L-21 -11L-24 -6L-26 -10L-23 -15L-12 -15L-7 -12L-5 -19L-9 -22L-15 -20L-17 -23L-11 -28L-12 -34L-8 -30Z','#171517')
-}
-function crest(c){
- const gold=gradient(c,-34,-44,24,44,'#77532e','#ffe7a4','#ac7640','#ffe1a0','#9c632f')
- const outline='M-39 -38Q0 -48 39 -38L36 4Q35 31 0 46Q-35 31 -36 4Z'
- fill(c,outline,gold);stroke(c,outline,'#503628',2)
- stroke(c,'M-35 -25Q-2 -31 35 -25L32 4Q30 28 0 42Q-30 28 -32 4Z M-34 5L34 5 M0 42V-28','#503827',1.3)
- label(c,'P O R S C H E',0,-34,8.8,'#30231b','900')
- for(const s of [-1,1]){
-  c.save();c.rotate(s===1?0:Math.PI)
-  for(let i=0;i<4;i++){
-   const x=s===1?32:29-i*3
-   panel(c,1,-24+i*7,x,5,.8,i%2?'#191519':'#a01415')
-  }
-  for(let i=0;i<3;i++){
-   c.save();c.translate(s===1?-23:-22,-6-i*7)
-   stroke(c,'M-8 3Q-5 -3 8 0 M-4 1L-6 -3 M0 0L1 -4 M5 0L7 -3','#271b15',1.9);c.restore()
-  }
-  c.restore()
- }
- fill(c,'M-16 -14L16 -14L15 11Q8 20 0 22Q-12 18 -15 10Z',gold)
- label(c,'STUTTGART',0,-10,4,'#34211b','900')
- c.save();c.translate(0,5);c.scale(.41,.39);horse(c);c.restore()
-}
+import {horse,crest} from './insignia.js'
+
 function switchFaces(root,f8){
  const face=canvasLayer(root,648,288,-324,-124,102,2)
  face.mesh.material.transparent=true;face.mesh.material.alphaTest=.02

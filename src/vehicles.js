@@ -92,6 +92,20 @@ function sample(table,z) {
 function steps(n,lo,hi,fn) {
   return Array.from({length:n+1},(_,i)=>fn(lo+(hi-lo)*i/n,i));
 }
+// Paired body sections share their centreline. Match their surface normals
+// so a single reflection can travel across the bonnet with no central seam.
+// Retain real vertical edges, such as the walls of the intake openings.
+function smoothCentre(frame,paint){
+  for(const mesh of frame.children){
+    if(mesh.material!==paint)continue
+    const {position:p,normal:n}=mesh.geometry.attributes
+    for(let i=0;i<p.count;i++){
+      if(Math.abs(p.getX(i))>.00005||Math.abs(n.getX(i))>.53)continue
+      const y=n.getY(i),z=n.getZ(i),r=Math.hypot(y,z)
+      if(r>.0001)n.setXYZ(i,0,y/r,z/r)
+    }
+  }
+}
 // Bake static parts into one indexed buffer per finish. Moving pieces stay separate.
 function bake(group) {
   const byFinish=new Map();
@@ -564,6 +578,7 @@ export function makeVehicle(kind,id='gt') {
   const exterior=air?tiltRotor(body,m):builders[id](body,m,kit),inside=air?flightDeck(cockpit,m):()=>{};
   const wing=body.getObjectByName('stockWing')
   if(wing)bake(wing)
+  if(!air)smoothCentre(body.children[0],m.paint)
   const parts=air?null:bodywork(body,id,m,kit)
   const customize=air?null:makeCosmetics(body,id,m,kit)
   const reflections=air?null:reflectiveCoat(body,m)

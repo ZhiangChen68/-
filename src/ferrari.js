@@ -1,33 +1,38 @@
 import * as T from 'three'
-import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,grille,rollArches} from './automotive.js'
+import {horse} from './insignia.js'
+import {f8Nose} from './f8-front.js'
+import {f8Rear} from './f8-rear.js'
+import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,rollArches} from './automotive.js'
 
 // F8 Tributo. A single transverse surface runs from the nose to the ducktail.
 // Its curved fenders, side ducts and canopy share section heights at their seams.
 export function ferrari(body,m,kit){
- const {mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,badge,contact,bloom,std,led}=kit
- const {paint,glass,trim,chrome,vent,metal,white,red}=m
+ const {mesh,box,pod,strut,rail,loft,facet,sample,steps,bake,badge,contact,std,led}=kit
+ const {paint,glass,trim,chrome,metal,white,red}=m
  const shell=new T.Group()
  body.add(shell)
- const pi=Math.PI,half=pi/2,front=-1.348,rear=1.302
+ const pi=Math.PI,front=-1.348,rear=1.302
  paint.color.set('#ffc106');paint.emissive.set('#321500')
  paint.metalness=.36;paint.roughness=.234
- const windows=glazing(),smoke=glazing();smoke.opacity=.78
+ const windows=glazing(),smoke=glazing();smoke.opacity=.735;windows.opacity=.622
+ const liner=std(0x0f1014,.063,.804,{side:T.DoubleSide,envMapIntensity:.138})
  const carbon=std('#191921',.44,.32,{side:T.DoubleSide})
  const lamp=led('#ff2c21'),lens=std('#8d0909',.37,.25,{emissive:0x380002})
  const flare=led('#64dfff',{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
  const ink=std('#0e1016',.13,.51,{side:T.DoubleSide})
  const enamel=std('#eea90b',.35,.25,{side:T.DoubleSide})
  const glows=[]
- const arch=.3795,hub=.349,nose=-2.329,tail=2.305
+ const rearPanel=f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows})
+ const arch=.3795,hub=.349,nose=-2.329,tail=2.212
  // Centre spine, crest over each wheel and shoulder. The side window sill
  // climbs towards the engine intake while the roof falls behind the seats.
  const hull=[
-  [nose,.861,.532,.526],[-2.236,.907,.557,.597],[-2.086,.956,.592,.687],
-  [-1.884,.984,.638,.765],[-1.542,.995,.707,.825],[-1.349,.996,.765,.842],
+  [nose,.861,.532,.526],[-2.236,.907,.554,.597],[-2.086,.956,.62,.687],
+  [-1.884,.984,.682,.765],[-1.542,.995,.734,.825],[-1.349,.996,.765,.842],
   [-1.126,.991,.806,.844],[-.906,.983,.816,.825],[-.582,.953,.833,.818],
   [-.304,.939,.847,.832],[.034,.928,.868,.851],[.315,.926,.879,.868],
   [.528,.944,.894,.887],[.747,.987,.915,.918],[.948,1.018,.917,.944],
-  [1.245,1.024,.929,.953],[1.53,1.017,.892,.942],[1.798,1.005,.864,.924],
+  [1.245,1.04,.929,.953],[1.53,1.026,.892,.942],[1.798,1.005,.864,.924],
   [2.012,.987,.861,.903],[2.205,.962,.86,.871],[tail,.909,.832,.821]
  ]
  const roof=[
@@ -57,8 +62,8 @@ export function ferrari(body,m,kit){
      c.fillStyle=k;c.fillRect(-28+18*i,-36,18,4)
     }
    }
-   c.fillStyle=shield?'#161310':'#e5e4e1'
-   c.fill(new Path2D('M-10 -34L-6 -30Q3 -34 12 -22L10 -21Q13 -12 7 -5Q19 13 23 -2Q26 -8 20 -11Q31 -9 28 -2Q30 -6 31 -8Q33 9 13 8L9 19L16 27L21 28L21 31L14 30L4 22Q0 35 -11 34L-11 31L-4 30L-1 18L5 11Q-2 8 -7 1L-17 -4L-25 -1L-27 -4L-19 -9L-9 -6L-13 -14L-21 -16L-24 -10L-26 -13L-22 -20L-12 -18L-7 -12L-5 -22L-10 -25L-16 -23L-16 -26L-12 -29L-13 -34L-10 -31Z'))
+   if(shield){c.translate(-1,0);c.scale(.789,.882)}
+   horse(c,shield||angle===pi?'#151412':'#ecebea')
   })
   mesh(shell,new T.PlaneGeometry(w,h),led('#ffffff',{map,transparent:true,alphaTest:.15}),x,y,z,0,angle)
  }
@@ -75,14 +80,21 @@ export function ferrari(body,m,kit){
    const taper=.037*(1-mid)
    const dip=1-sat(z,-1.84,-1.096)
    const valley=(f-h)*.12+.011*dip
-   const duct=.057*sat(z,-2.249,-2.138)*(1-sat(z,-2.102,-1.642))
-   const belt=Math.max(low+.024,f-.106)
-   return [P(0,h-duct,z),P(.184*w,h+.002-duct,z),P(.273*w,h+.003-duct*.5,z),P(.364*w,h+.006,z),
+   const duct=.066*sat(z,-2.18,-2.086)*(1-sat(z,-2.079,-1.686))
+   const waist=sat(z,-1.16,-.824)*(1-sat(z,.481,1.15))
+   const belt=Math.max(low+.024,mix(f-.106,.634-.009*z,waist))
+   const pts=[P(0,h-duct,z),P(.201*w,h+.002-duct,z),P(.273*w,h+.003-duct*.818,z),P(.354*w,h+.006,z),
     P(w*.553,h-valley,z),P(.677*w,mix(h,f,.674)-.012,z),P(w*.78,f-.006,z),P(w*.851,f,z),
-    P(w*.902,f-.008,z),P(w*.95,f-.023,z),P(w*.981,mix(f,belt,.49),z),
-    P(w,belt,z),P(w-.001,mix(belt,low,.19),z),P(w-taper*.441-belly*.33,mix(belt,low,.43),z),
+    P(w*(.902-.033*waist),f-.008,z),P(w*(.95-.047*waist),f-.023-.024*waist,z),P(w*(.981-.012*waist),mix(f,belt,.49+.242*waist),z),
+    P(w,belt,z),P(w-.001,mix(belt,low,.19-.142*waist),z),P(w-taper*.441-belly*.33,mix(belt,low,.43),z),
     P(w-taper*.683-belly*.67,mix(belt,low,.704),z),P(w-taper*.481-belly*.7,mix(belt,low,.833),z),
     P(w-taper*.224-belly*.441,mix(belt,low,.949),z),P(w-.016-belly*.34,low,z),P(.689*w,low,z)]
+   const recess=.165*sat(z,.392,.587)*(1-sat(z,.889,1.11))
+   if(recess)for(let j=8;j<pts.length;j++){
+    const v=pts[j]
+    v[0]-=s*recess*sat(v[1],.591,.766)*sat(Math.abs(v[0]),.815,.896)
+   }
+   return pts
   }
   const rows=stations.map(section)
   surface(paint,steps(16,nose,hook,z=>section(z).slice(0,10)))
@@ -103,11 +115,6 @@ export function ferrari(body,m,kit){
    const a=row[k],b=row[k+1],t=Math.min(1,Math.max(0,(a[1]-y)/Math.max(.0001,a[1]-b[1])))
    return [mix(a[0],b[0],t)+s*add,y,z]
   }
-  for(const z of [nose,tail]){
-   const profile=section(z)
-   const end=profile.slice(0,z===nose?10:12).map(([x,y])=>steps(12,0,1,u=>[x*(1-.018*u*u-(z<0?.092:0)*sat(u,0,.25)),mix(y,.147,u),z]))
-   loft(shell,paint,end,s*z<0)
-  }
   for(const axle of arches){
    const arc=steps(56,0,pi,t=>{
     const z=axle-arch*Math.cos(t)
@@ -123,30 +130,47 @@ export function ferrari(body,m,kit){
     return [point(.047,-.015),point(.026,-.004),point(.012,.003),point(.002,.004),point(-.003,-.002),point(-.003,-.023)]
    })
    surface(paint,lip)
-   surface(vent,lip.map(row=>[row.at(-1),[s*.611,row.at(-1)[1],row.at(-1)[2]]]))
-   facet(shell,vent,arc.map(([,y,z])=>P(.617,y,z)))
+   surface(liner,lip.map(row=>[row[4],row.at(-1),[s*.593,row.at(-1)[1]-.006,row.at(-1)[2]]]))
+   for(const side of [-1,1]){
+    surface(liner,steps(8,.182,.497,y=>{
+     const z=axle+side*(arch-.013)
+     return [P(.65,y,z),P(.835,y,z),P(.927,y,z)]
+    }))
+   }
+   facet(shell,liner,arc.map(([,y,z])=>P(.59,y,z)))
   }
 
   // Recess above the door handle, split by the painted side blade.
-  const scoop=steps(40,0,1,t=>{
-   const z=.526+.59*t,w=shape(z)[1]
-   const high=.819+.117*sat(t,0,.8),low=.81-.109*Math.sin(pi*t)+.128*t**1.79
-   const inset=.004*Math.sin(pi*t)
-   return [P(w-.076,high+.013,z),P(w-.023,high+.01,z),P(w+.014,high-.007,z),
-    P(w+.016-inset,(high+low)*.5,z),P(w+.009,low,z),P(w+.003,low-.009,z),P(w-.012,low-.039,z)]
+  const scoop=steps(52,0,1,t=>{
+   const z=.483+.58*t,w=shape(z)[1],lift=Math.sin(pi*t)**.5
+   const high=.842+.082*sat(t,.139,.824)+.008*lift
+   const low=.829-.16*sat(t,0,.302)+.242*sat(t,.116,1.043)
+   const upper=w-.03*(1-sat(t,0,.528))
+   const bottom=w+.006-.052*(1-t)**1.62
+   const depth=.079*lift
+   const root=flank(z,Math.max(low-.135,.621),-.029)
+   const edge=mix(bottom,Math.abs(root[0]),.291)
+   return [P(w-.152,high-.013,z),P(upper-.064,high+.016,z),P(upper-.019,high+.014,z),
+    P(upper-.009,high+.002,z),P(upper-.021,high-.012*lift,z),
+    P(upper-depth,high-.026*lift,z),P(bottom-depth,low+.024*lift,z),
+    P(bottom-.029,low+.005*lift,z),P(bottom-.009,low,z),P(bottom,low-.012,z),
+    P(edge,mix(low,root[1],.584),z),root]
   })
-  surface(vent,scoop.map(row=>row.slice(2,5)))
-  surface(paint,scoop.map(row=>row.slice(0,3)))
-  surface(paint,scoop.map(row=>row.slice(4)))
-  line(ink,scoop.map(row=>row[2]),.006)
-  line(paint,scoop.map(row=>row[4]),.006)
-  const vane=steps(21,0,1,t=>{
-   const z=.521+.439*t,w=shape(z)[1]
-   const y=.814+.041*t+.01*Math.sin(pi*t)
-   return [P(w+.022,y,z),P(w+.028,y+.01,z),P(w+.015,y+.015,z),P(w-.038,y+.024,z)]
+  surface(liner,scoop.map(row=>row.slice(3,9)))
+  surface(paint,scoop.map(row=>row.slice(0,5)))
+  surface(paint,scoop.map(row=>row.slice(7)))
+  for(const row of [scoop[0],scoop.at(-1)])facet(shell,liner,row.slice(3,9))
+  line(ink,scoop.map(row=>row[4]),.003)
+  const vane=steps(34,0,1,t=>{
+   const z=.474+.497*t,w=shape(z)[1]
+   const h=.821+.049*t+.014*Math.sin(pi*t)
+   const x=w-.084+.072*sat(t,0,.46)-.104*sat(t,.66,1)
+   return [P(x-.079,h-.023,z),P(x-.019,h-.014,z),P(x+.005,h-.009,z),
+    P(x+.012,h,z),P(x+.009,h+.008,z),P(x-.026,h+.012,z),P(x-.103,h+.01,z)]
   })
-  surface(paint,vane)
-  line(carbon,vane.map(row=>row[0]),.004)
+  surface(carbon,vane.map(row=>row.slice(0,3)))
+  surface(paint,vane.map(row=>row.slice(2)))
+  facet(shell,paint,vane[0]);facet(shell,ink,vane.at(-1))
   // Sculpted rocker, contrasting inset and the rising crease below the door.
   const skirt=steps(64,front+arch,rear-arch,z=>{
    const v=sat(z,-.207,.894)
@@ -165,7 +189,7 @@ export function ferrari(body,m,kit){
   const rearCut=t=>.269+.123*Math.sin(pi*t)+.102*t
   line(ink,steps(32,0,1,t=>flank(-.873-.024*Math.sin(pi*t),.178+.637*t)),.0036)
   line(ink,steps(40,0,1,t=>flank(rearCut(t),.197+.693*t)),.0034)
-  line(ink,steps(16,0,1,t=>flank(.43+.478*t,.409+.012*t,.002)),.0018)
+  line(ink,steps(16,0,1,t=>flank(.429+.493*t,.421+.012*t,.002)),.0017)
   const grip=steps(15,.129,.281,(z,i)=>{
    const h=.646-.008*Math.cos(i/15*pi),v=Math.sin(pi*i/15)**.35
    return [flank(z,h-.009*v,.003),flank(z,h-.007*v,.025*v+.004),flank(z,h+.018*v,.022*v+.002),flank(z,h+.021*v)]
@@ -174,11 +198,11 @@ export function ferrari(body,m,kit){
   line(ink,grip.map(row=>row[0]),.003)
   if(s>0)line(ink,steps(41,0,2*pi,t=>{
    const z=1.213+.071*Math.cos(t),y=.847+.058*Math.sin(t)
-   return flank(z,y,.006)
-  }),.0027)
+   return flank(z,y,.0018)
+  }),.0021)
   // Shield over the side repeater, on both front wings.
-  const [fx]=flank(-.984,.741,.008)
-  emblem(fx,.75,-.987,.081,.092,s*pi*.5,true)
+  const [fx]=flank(-.98,.723,.018)
+  emblem(fx,.746,-.975,.079,.09,s*pi*.5,true)
   pod(shell,metal,...flank(-.97,.627,.006),.009,.019,.019)
   pod(shell,chrome,...flank(-.97,.627,.012),.006,.012,.012)
 
@@ -246,10 +270,10 @@ export function ferrari(body,m,kit){
   // Low swept LED units in the outer corners. The dark brake cooling
   // channel continues over the lamp, its edges tracking the bonnet surface.
   const eye=steps(32,0,1,t=>{
-   const z=-2.32+.324*t
+   const z=-2.321+.316*t
    const inner=.589+.232*t-.04*Math.sin(t*pi)
    const outer=.679+.207*Math.pow(t,.536)
-   const bump=.007+.004*Math.sin(pi*t)
+   const bump=.002+.004*Math.sin(pi*t)
    return [hood(inner,z,bump),hood(mix(inner,outer,.33),z,bump+.005),hood(mix(inner,outer,.67),z,bump+.004),hood(outer,z,bump)]
   })
   surface(ink,eye);line(trim,eye.map(r=>r[0]),.006)
@@ -259,183 +283,52 @@ export function ferrari(body,m,kit){
    return [hood(x,z,.019),hood(x+.028,z,.018)]
   })
   surface(metal,optics)
-  const drl=steps(24,0,1,t=>hood(.602+.219*t,-2.313+.16*t**1.84,.02))
-  line(chrome,drl,.011)
-  line(white,drl.map(([x,y,z])=>[x,y+.002,z-.006]),.008)
+  const drl=steps(28,0,1,t=>hood(.603+.217*t,-2.313+.116*t**1.967,.014))
+  line(ink,drl.map(([x,y,z])=>[x,y-.007,z+.006]),.017)
+  line(chrome,drl,.012)
+  line(white,drl.map(([x,y,z])=>[x,y+.003,z-.011]),.009)
   for(let i=0;i<3;i++){
    const [x,y,z]=eye[9+i*5][2]
    pod(shell,chrome,x,y+.003,z,.028,.013,.031)
    pod(shell,glass,x,y+.006,z-.004,.023,.012,.029)
    pod(shell,white,x,y+.006,z-.022,.011,.007,.009)
   }
-  const cover=std(0x839ebe,.36,.115,{side:T.DoubleSide,transparent:true,opacity:.267,depthWrite:false})
-  surface(cover,eye.map(r=>r.map(([x,y,z],i)=>[x,y+((i===1||i===2)?.033:.009),z-.01])))
+  const cover=std(0x6583a2,.36,.084,{side:T.DoubleSide,transparent:true,opacity:.371,depthWrite:false})
+  const canopy=eye.map((r,j)=>r.map(([x,y,z],i)=>{
+   const d=Math.sin(pi*j/(eye.length-1))**.392
+   return [x,y+.002+(i===1||i===2?.029:.004)*d,z-.009*d]
+  }))
+  surface(cover,canopy)
+  for(const edge of [0,3])surface(ink,eye.map((row,j)=>{
+   const [x,y,z]=row[edge]
+   return [[x,y-.012,z],row[edge],canopy[j][edge]]
+  }))
   const slot=steps(21,0,1,t=>{
    const z=-2.092+.292*t
-   return [hood(.769+.048*t,z,.018),hood(.877+.021*t,z,.016)]
+   return [hood(.778+.058*t,z,.004),hood(.884+.014*t,z,.004)]
   })
-  surface(vent,slot);line(trim,slot.map(r=>r[1]),.004)
+  surface(ink,slot);line(trim,slot.map(r=>r[1]),.004)
+  const channel=steps(25,0,1,t=>{
+   const z=-2.123+.307*t,x=.786+.05*t,w=.894+.001*t
+   return [hood(x,z,.007),hood(.5*(x+w),z,.008),hood(w,z,.007)]
+  })
+  surface(ink,channel)
   line(carbon,steps(31,0,1,t=>hood(.549+.17*t,-2.235+1.104*t,.003)),.003)
-  line(ink,steps(31,0,1,t=>hood(.55*t,-2.266+.031*t*t,.003)),.0028)
-  // Vented central intake and the air blade below each headlamp.
-  const mouth=(u,v,offset=0)=>{
-   const x=.838*u-.02*v*u+.019*Math.sin(pi*v)*u**6
-   const edge=.174+.052*u**3+.043*u**16
-   const high=.438+.018*u**4-.055*u**19
-   return P(x,mix(edge,high,v),-2.345-.009*Math.sin(pi*v)-offset+.005*u**8)
-  }
-  const intake=steps(55,0,1,u=>steps(10,0,1,v=>mouth(u,v)))
-  surface(vent,intake)
-  grille(shell,trim,(u,v)=>mouth(.297+.538*u,.071+.823*v,.005),28,12)
-  const brow=steps(39,0,1,u=>{
-   const [x,y,z]=mouth(u,1)
-   const hoodPt=hood(Math.abs(x),nose,.001)
-   return [hoodPt,[x,.513+.011*u*u,z-.008],[x,.469+.01*u*u,z-.013],[x,y+.008,z-.014],[x,y-.004,z-.004]]
-  })
-  surface(paint,brow)
-  const skirtFront=steps(47,0,1,u=>{
-   const [x,y,z]=mouth(u,0)
-   return [[x,y+.017,z-.006],[x,y,z-.022],[x,.163+.011*u,z-.018],[x,.142,z-.007],
-    [x,.127,z+.162]]
-  })
-  surface(paint,skirtFront)
-  // Wrap the lip and upper fascia into one continuous corner around the
-  // radiator opening, including the upswept outer edge of the air duct.
-  const left=skirtFront.at(-1),right=brow.at(-1)
-  const contour=[...left.slice(1,4).reverse(),...intake.at(-1).slice(1,10),...right.slice(0,4).reverse()]
-  const join=section(hook)
-  const shoulder=contour.map(([x,y,z],idx)=>{
-   // Upper edge shares every knot of the bonnet. The rear edge shares
-   // the full shoulder section, so there are no exposed cut faces.
-   const q=idx/(contour.length-1)
-   const k=17-8*q,j=Math.min(16,Math.floor(k))
-   const end=join[j].map((v,h)=>mix(v,join[j+1][h],k-j))
-   return steps(16,0,1,t=>{
-    if(q===1)return section(mix(nose,hook,t))[9]
-    const z1=mix(z,hook,t)
-    const w=shape(z1)[1]
-    const px=mix(Math.abs(x),w,1-(1-t)**2)
-    const py=mix(y,end[1],t*(.25+t*.75))
-    const f=t*t*(3-2*t)
-    return P(mix(px,Math.abs(end[0]),f)+Math.sin(pi*q)*.005*Math.sin(pi*t),py,z1)
-   })
-  })
-  surface(paint,shoulder)
-  surface(carbon,shoulder[0].map(([x,y,z])=>[[x,y,z],[x+.011*s,.12,z-.011],[x-.122*s,.117,z+.002]]))
-  const blades=steps(24,0,1,t=>{
-   const x=.775-.107*t,y=.246+.184*t,z=-2.367+.015*t
-   return [P(x-.077,y,z+.011),P(x-.038,y,z),P(x,y,z-.004),P(x+.029,y,z+.014),P(x+.058,y,z+.032)]
-  })
-  surface(paint,blades);line(carbon,blades.map(row=>row[0]),.005)
-  surface(carbon,steps(12,0,1,t=>[P(.139+.051*t,.193+.103*t,-2.371),P(.242+.041*t,.174+.112*t,-2.368)]))
-  surface(paint,steps(16,0,.284,x=>[P(x,.294,-2.352),P(x,.282,-2.371),P(x,.267,-2.377),P(x,.254,-2.348)]))
-  const splitter=steps(40,0,1,t=>{
-   const x=.938*t,z=-2.382+.261*t**8
-   return [P(x,.146,z+.2),P(x,.14,z),P(x,.117,z-.002),P(x,.105,z+.09),P(x,.114,z+.264)]
-  })
-  surface(carbon,splitter)
-  facet(shell,carbon,splitter.at(-1))
-  surface(carbon,steps(22,hook,front-arch,z=>{
-   const w=shape(z)[1]
-   return [P(w-.007,.175,z),P(w+.005,.139,z),P(w+.008,.121,z),P(w-.19,.112,z)]
-  }))
+  line(ink,steps(51,0,1,t=>hood(.55*t,-2.266+.031*t**6,.0023)),.0023)
+  f8Nose({shell,kit,m,carbon,ink,surface,line,P,s,mix,sat,section,shape,hook,hood,nose,front,arch})
 
-  // Integrated ducktail, recessed tail panel and the paired dark lamp buckets.
-  const lip=steps(42,0,1,t=>{
-   const x=.965*t,z=2.383-.232*t**7
-   const y=.867-.044*t**4+.016*Math.sin(pi*t)
-   return [hood(x*.983,2.108),P(x,.861-.021*t**3,z-.175),P(x,y-.009,z-.062),
-    P(x,y,z-.008),P(x,y-.014,z),P(x,y-.052,z-.01),P(x,y-.075,z-.048),P(x,y-.089,z-.101)]
-  })
-  surface(paint,lip)
-  const fascia=steps(42,0,1,t=>{
-   const x=.915*t,up=.053*t**3,b=2.341-.027*t*t
-   const cut=sat(t,.303,.409),u=sat(t,.73,.98)
-   return [P(x,.798,b-.021),P(x,.752,b-.016),P(x,.65+up,b-.009),P(x,.593+up,b+.009),
-    P(x,.562+up,b+.014),P(x,.541+up,b+(cut-.7)*.034),P(x,.418,b+(cut-.7)*.028),P(x,.374,b-.003),
-    P(x,.332-.085*u,b),P(x,.23-.066*u,b-.011),P(x,.153,b-.024)]
-  })
-  surface(paint,fascia)
-  const inlet=(u,v)=>{
-   const w=.392+.502*u-.07*v*(1-u)-.021*(1-v)*u**14
-   const floor=.439+.079*u**1.48+.049*u**19
-   const ceiling=.429+.172*sat(u,-.12,.617)+.168*u**10
-   return P(w,mix(floor,Math.max(floor+.008,ceiling),v),2.359-.022*u*u)
-  }
-  const grid=steps(38,0,1,u=>steps(10,0,1,v=>inlet(u,v)))
-  surface(ink,grid)
-  grille(shell,trim,(u,v)=>{
-   const p=inlet(.054+.909*u,.05+.9*v)
-   p[2]+=.002;return p
-  },27,8)
-  line(paint,grid.map(row=>row[0]),.006)
-  line(paint,grid.map(row=>row.at(-1)),.005)
-  // A thin illuminated ring around a smoked reflector and inner lens.
-  const ledRing=x=>steps(27,0,2*pi,t=>P(x+.038*Math.cos(t),.703+(x-.594)*.044+.038*Math.sin(t),2.393-.009*x))
-  kit.signals(shell,s,drl.map(([x,y,z])=>[x,y+.005,z-.011]),ledRing(.77),ledRing(.594),.01)
-  for(const x of [.594,.77]){
-   const y=.703+(x-.594)*.044,z=2.336-.009*x
-   cyl(shell,vent,s*x,y,z,.088,.088,.064,half)
-   hoop(shell,carbon,s*x,y,z+.031,.081,.006)
-   cyl(shell,lens,s*x,y,z+.032,.074,.074,.01,half)
-   hoop(shell,lamp,s*x,y,z+.042,.067,.0058)
-   hoop(shell,red,s*x,y,z+.038,.073,.0015)
-   cyl(shell,ink,s*x,y,z+.041,.057,.057,.01,half)
-   hoop(shell,metal,s*x,y,z+.046,.033,.0027)
-   pod(shell,glass,s*x,y,z+.048,.025,.025,.01)
-   glows.push(bloom(shell,'#fc2b1f',s*x,y,z+.061,.335,.319))
-  }
-  surface(vent,steps(16,0,.197,x=>[P(x,.786,2.353),P(x,.744+.019*x,2.348)]))
-  line(metal,[P(.027,.756,2.358),P(.172,.755,2.353)],.004)
-  // Low-mounted exhausts flank the licence plate. A pair of horizontal
-  // bridges span the diffuser, ending in curved outer corners.
-  const diffuser=steps(42,0,1,t=>{
-   const x=t*.927,v=sat(t,.242,.354),down=sat(t,.782,.994)
-   const y=.342+.034*v-.164*down,z=2.354-.032*t**8
-   return [P(x,y,z-.013),P(x,y-.014,z+.008),P(x,.21-.047*down,z+.009),
-    P(x,.183-.02*down,z+.016),P(x,.128,z-.038),P(x,.118,z-.238)]
-  })
-  surface(carbon,diffuser)
-  line(trim,diffuser.map(row=>row[3]),.009)
-  facet(shell,carbon,diffuser.at(-1))
-  surface(ink,steps(24,0,1,t=>{
-   const x=.449+.402*t
-   return [P(x,.298-.035*t**4,2.371-.075*t**5),P(x,.208,2.371-.075*t**5)]
-  }))
-  grille(shell,trim,(u,v)=>P(.46+.343*u,.22+.057*v,2.374-.04*u**4),24,4)
-  const marker=steps(24,.48,.728,x=>P(x,.34+.003*x,2.361-.018*x**5))
-  line(trim,marker,.013);line(lens,marker.map(([x,y,z])=>[x,y,z+.006]),.01)
-  line(lamp,marker.map(([x,y,z])=>[x,y,z+.015]),.004)
-  const pipe=.379
-  cyl(shell,ink,s*pipe,.261,2.339,.089,.089,.087,half)
-  cyl(shell,metal,s*pipe,.261,2.361,.073,.073,.061,half)
-  hoop(shell,chrome,s*pipe,.261,2.39,.061,.0057)
-  cyl(shell,vent,s*pipe,.261,2.389,.056,.056,.009,half)
-  hoop(shell,carbon,s*pipe,.261,2.397,.043,.0025)
-  cyl(shell,flare,s*pipe,.261,2.531,.014,.057,.305,half)
-  for(const x of [.271,.586,.754]){
-   const fin=steps(8,0,1,t=>{
-    const z=2.366-.413*t-.034*x,y=.072+.07*t+.03*x
-    const x1=x-.031*t
-    return [P(x1-.014,.191,z),P(x1-.007,y,z),P(x1+.006,y,z),P(x1+.014,.191,z)]
-   })
-   surface(carbon,fin);facet(shell,carbon,fin[0])
-  }
-  for(const y of [.163,.231])line(trim,[P(0,y,2.381),P(.263,y,2.389)],.009)
+  rearPanel({P,s,surface,line,mix,sat,hood,section,drl,tail})
   surface(carbon,steps(27,rear+arch,tail,z=>{
    const w=shape(z)[1],a=sat(z,1.677,2.21)
    return [P(w-.011,.152+.055*a,z),P(w,.135,z),P(w-.026,.12,z),P(w-.187,.133,z)]
   }))
-  // Bridge projected surfaces into the painted rear shoulders.
-  surface(paint,steps(18,.222,.779,y=>[
-   P(.901,y,2.337),P(.917,y,2.318),P(.929,y,2.284),flank(2.243,y,.003)
-  ]))
  }
  // A narrow S-duct opens into the sculpted bonnet valley.
- loft(shell,ink,steps(36,-.212,.212,x=>{
-  const u=x/.212,z=-2.177+.031*u*u,h=shape(z)[2]-.021
-  return [[x,h,z],[x*.962,h-.015,z+.017],[x*.946,h-.011,z+.022]]
+ loft(shell,liner,steps(48,-.253,.253,x=>{
+  const u=x/.253,z=-2.108+.021*u*u,h=.574+.013*u**4
+  return [[x,h,z],[x*.972,h-.011,z+.027],[x*.851,h-.015,z+.046]]
  }))
+ for(const s of [-1,1])box(shell,liner,s*.148,.313,-2.284,.03,.116,.182)
  box(shell,trim,0,.307,-2.379,.447,.143,.025)
  badge(shell,0,.307,-2.395,.431,.13,'P J  •  F 8','#101f34','#ebf4ff',pi).name='frontLicense'
  for(const s of [-1,1]){
@@ -443,8 +336,8 @@ export function ferrari(body,m,kit){
   box(shell,red,s*.183,.899,1.164,.282,.105,.561)
   for(let k=0;k<7;k++)box(shell,carbon,s*.186,.958,1.012+.05*k,.192,.016,.017)
  }
- box(shell,enamel,0,.498,-2.363,.041,.044,.009,.06)
- emblem(0,.498,-2.371,.026,.034,pi)
+ box(shell,enamel,0,.498,-2.351,.041,.044,.009,.13)
+ emblem(0,.498,-2.359,.026,.034,pi)
  for(let j=0;j<3;j++){
   const z=.984+.243*j,y=sample(roof,z)[2]
   const bar=steps(26,-1,1,t=>{
@@ -456,9 +349,9 @@ export function ferrari(body,m,kit){
  }
  box(shell,lens,0,.844,2.381,.424,.021,.018)
  box(shell,lamp,0,.844,2.393,.41,.008,.006)
- box(shell,trim,0,.449,2.332,.453,.142,.014)
+ box(shell,trim,0,.449,2.333,.453,.142,.014)
  badge(shell,0,.449,2.344,.43,.126,'PJ   •   F8','#181d2c','#f9fcff')
- emblem(0,.664,2.347,.064,.065)
+ emblem(0,.664,2.344,.064,.065)
  bake(shell)
  rollArches(shell,arches,arch,.36,.038)
  shapeSport(shell,'ferrari')

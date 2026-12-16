@@ -22,6 +22,21 @@ export function checkModels(){
    const g=tire?.geometry
    check(g&&g.attributes.uv.count===g.attributes.position.count,'tread UVs')
   }
+  if(id==='porsche'||id==='ferrari'){
+   for(const joint of mounts){
+    const [hub,brake]=joint.children
+    check(hub.getObjectByName('wheel centre')?.material.map,'missing wheel emblem')
+    check(brake?.getObjectByName('caliper lettering')?.material.map,'missing fixed caliper')
+    check(!hub.getObjectByName('caliper lettering'),'caliper attached to spinning wheel')
+   }
+   if(id==='porsche')check(frame.getObjectByName('bonnet badge')?.material.map,'missing bonnet badge')
+   const screens=frame.children.filter(mesh=>mesh.name==='perforated screen')
+   check(screens.length>=4,'missing perforated panels')
+   for(const mesh of screens){
+    const {position,uv}=mesh.geometry.attributes
+    check(uv.count===position.count&&uv.array.every(Number.isFinite),'invalid vent coordinates')
+   }
+  }
   const axle=z=>mounts.filter(o=>Math.sign(o.position.z)===z).sort((a,b)=>a.position.x-b.position.x)
   const front=axle(-1),rear=axle(1)
   const stroke={speed:8,steer:.2,dt:.05,opening:.91,car:g.p.car,time:0}
@@ -35,6 +50,7 @@ export function checkModels(){
   check(top<roof+.006,'helmet clips roof '+top+' vs '+roof)
   check(front.every(a=>a.rotation.y<0)&&rear.every(a=>!a.rotation.y),'steering pivot')
   check(mounts.every(a=>a.children[0].rotation.x<0),'wheel spin')
+  if(id==='porsche'||id==='ferrari')check(mounts.every(a=>!a.children[1].rotation.x),'caliper spun with wheel')
   const hinges=frame.children.filter(o=>o.name==='front door hinge')
   check(hinges.length===2&&hinges.every(h=>Math.sign(h.position.x)*h.rotation.y>.96),'door did not open')
   if(spec[id]){

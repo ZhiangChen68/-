@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {horse,crest} from './insignia.js'
 const pi=Math.PI,tau=pi*2
 const sides=[-1,1]
 const tireMaps=new Map()
@@ -68,13 +69,23 @@ export function roadWheels(body,m,kit,axles,style){
  const {loft,bake,cyl,hoop,box,facet,steps,std}=kit
  const ds={side:T.DoubleSide},parts=[]
  const cap=style==='y'||style==='3'
+ const f8=style==='f8',forged=f8||style==='gt3'
+ const insignia=forged?std(0xffffff,.16,.4,{alphaTest:.2,map:kit.texture(192,192,c=>{
+  c.translate(96,96);c.scale(2,2)
+  if(f8){c.scale(.905,1.13);horse(c)}else crest(c)
+ })}):null
+ const brand=forged?kit.led('#ffffff',{alphaTest:.21,map:kit.texture(384,96,c=>{
+  c.font=f8?'bold 80px Georgia':'bold italic 68px Arial';c.fillStyle='#201b19'
+  c.textAlign='center';c.textBaseline='middle'
+  c.fillText(f8?'Ferrari':'PORSCHE',192,53,374)
+ })}):null
  const alloy=std(cap?0x44464b:style==='gt3'?0xb29465:style==='f8'?0xc9ccd2:0xa0a6af,.62,.244,ds)
  const dark=std(cap?0x181a20:0x292c31,.46,.27,ds),machined=std(cap?0x74777f:0xd2d4d6,.72,.213,ds)
  const aero=cap?std(style==='y'?0x29282b:0x434347,.278,.367,ds):null
- const rotor=std(0x6e7074,.61,.366,ds),black=std(0x18191c,.07,.82,ds)
+ const rotor=std(forged?0x444647:0x6e7074,.61,.366,ds),black=std(0x18191c,.07,.82,ds)
  const tread=new T.MeshStandardMaterial({...ds,roughness:.834,map:treadTexture(kit.texture)})
  const caliper=std(['gt3','f8'].includes(style)?0xffbc00:['drift','gt'].includes(style)?0xd31318:0x55575d,.29,.31,ds)
- const gold=std(0xfed53f,.21,.39,ds)
+ const gold=std(0xffd12a,.14,.34,ds)
  const cache=new Map()
  for(const [z,track,radius,width,rimSize,mark] of axles)for(const s of sides){
   const joint=new T.Group();body.add(joint)
@@ -107,9 +118,17 @@ export function roadWheels(body,m,kit,axles,style){
     ring(alloy,h+.003,edge-.009,.009)
     ring(machined,h+.004,edge-.014,.004)
     loft(hub,alloy,steps(64,0,tau,t=>[[h+.002,edge-.009],[h-.023,edge-.021],[h-.065,edge-.022]].map(([x,r])=>polar(x,r,t))))
+   }else if(style==='gt3'){
+    ring(alloy,h+.001,edge-.01,.006)
+    loft(hub,alloy,steps(60,0,tau,t=>[[h+.002,edge-.012],[h-.016,edge-.015],[h-.055,edge-.018]].map(([x,r])=>polar(x,r,t))))
    }else ring(dark,h+.003,edge-.015,.009)
    disk(rotor,h-.061,edge*.76,.024)
-   for(const scale of [.55,.602,.73,.748])ring(m.metal,h-.048,edge*scale,.00135)
+   for(const scale of forged?[.453,.49,.741]:[.55,.602,.73,.748])ring(forged?dark:m.metal,h-.048,edge*scale,.00135)
+   if(forged){
+    disk(black,h-.052,edge*.411,.023)
+    ring(dark,h-.038,edge*.39,.007)
+    for(let j=0;j<12;j++)cyl(hub,m.metal,...polar(h-.037,edge*.385,j*tau/12),.0055,.0055,.008,0,pi/2,6)
+   }
    if(!['3','y','electric'].includes(style)){
     for(let j=0;j<32;j++)for(const k of [.52,.63,.705]){
      const t=j*tau/32+k*.55
@@ -117,13 +136,13 @@ export function roadWheels(body,m,kit,axles,style){
      cyl(hub,m.vent,...p,.004,.004,.001,0,pi/2,5)
     }
    }
-   const count=style==='gt3'||style==='3'?7:style==='drift'?8:['gt','electric'].includes(style)?6:5
+   const count=style==='3'?7:style==='drift'?8:['gt','electric'].includes(style)?6:5
    function rib(mat,t,pts){
     const row=pts.map(([len,a,b,x,d])=>[polar(x,len*edge,t+a),polar(x+d,len*edge,t+b)])
     loft(hub,mat,row,s>0)
    }
    for(let j=0;j<count;j++){
-    const a=j*tau/count
+    const a=j*tau/count+(f8?.46:0)
     if(style==='electric'){
      const blade=[[.17,-.48,.37,h,.008],[.42,-.28,.52,h+.009,.007],[.81,.02,.69,h+.012,.004],[.969,.134,.594,h+.011,.003]]
      rib(m.paint,a,blade)
@@ -133,25 +152,37 @@ export function roadWheels(body,m,kit,axles,style){
      rib(machined,a,[[.162,-.214,.215,h-.017,0],[.386,-.16,.162,h-.002,.002],[.936,-.086,.09,h+.006,.002],[.98,-.148,.15,h+.007,.002]])
      rib(dark,a,[[.16,.19,.225,h-.018,-.046],[.981,.089,.133,h+.007,-.041]])
     }else if(style==='f8'){
-     // The inverse split at the rim forms five hollow star points.
-     const leg=[[.187,0,.629,h-.019],[.266,.029,.56,h-.015],[.336,.164,.469,h-.013],
-      [.438,.161,.344,h-.004],[.622,.113,.234,h+.009],[.83,.059,.154,h+.014],[.929,.054,.133,h+.009]]
+     // Five hollow stars. Paired tapered branches converge on a narrow,
+     // radiused saddle where the spokes merge into the rim.
+     // Straight rails in the wheel plane, with a curved inner web and
+     // rounded seat. Keeping the rails straight avoids a bowed silhouette.
+     const leg=[[.159,0,.629,h+.001],[.22,0,.629,h+.001],[.275,0,.629,h+.001],
+      [.315,.039,.627,h+.003],[.332,.164,.601,h+.004],[.356,.266,.509,h+.003],
+      [.391,.292,.449,h+.003],[.468,.218,.354,h+.004],[.615,.141,.244,h+.006],
+      [.796,.081,.166,h+.011],[.915,.052,.129,h+.01],[.947,.049,.116,h+.008],
+      [.96,.034,.105,h+.008],[.989,0,.097,h+.005]]
      for(const g of sides){
-      rib(alloy,a,leg.map(([v,l,k,x])=>[v,l*g,k*g,x,.004]))
-      rib(machined,a,leg.map(([v,l,k,x])=>[v,k*g,(k+.015)*g,x+.004,-.003]))
-      rib(alloy,a,leg.map(([v,l,k,x])=>[v,(k+.015)*g,(k+.024)*g,x+.001,-.014]))
-      rib(m.metal,a,leg.map(([v,l,k,x])=>[v,l*g,(l-.025)*g,x,-.02]))
+      const web=leg.map(([v,l,k,x])=>steps(5,0,1,t=>{
+       const roll=.0008*Math.sin(t*pi)+.005*t
+       return polar(x+roll,v*edge,a+g*(l+(k-l)*t))
+      }))
+      loft(hub,alloy,web,g===s)
+      rib(machined,a,leg.map(([v,l,k,x])=>[v,(k-.009)*g,(k+.005)*g,x+.005,-.002]))
+      rib(alloy,a,leg.map(([v,l,k,x])=>[v,(k+.005)*g,(k+.019)*g,x+.003,-.029]))
+      rib(alloy,a,leg.map(([v,l,k,x])=>[v,l*g,(l-.009)*g,x,-.007]))
+      rib(dark,a,leg.map(([v,l,k,x])=>[v,(l-.009)*g,(l-.006)*g,x-.007,-.015]))
      }
-     rib(alloy,a,[[.913,-.134,.134,h+.005,.003],[.983,-.115,.115,h+.007,0]])
     }else if(style==='gt3'){
-     // Seven forged Y spokes. Each has a concave web, a stiffening rib
+     // Five forged Y spokes. Each has a concave web, a stiffening rib
      // on both sides and a milled bevel just below the outer barrel.
      for(const g of sides){
-      const shape=[[.198,0,.326,h-.024,.005],[.323,0,.176,h-.006,.002],[.503,.006,.102,h+.005,.001],
-       [.583,.012,.092,h+.006,.002],[.646,.048,.133,h+.009,.002],[.833,.129,.208,h+.009,.002],
-       [.932,.166,.244,h+.006,0],[.969,.16,.262,h+.004,0]]
+      const shape=[[.154,0,.629,h-.016,.003],[.201,0,.591,h-.012,.004],[.242,0,.455,h-.007,.003],
+       [.297,0,.266,h-.002,.003],[.348,.003,.195,h+.001,.002],[.402,.009,.184,h+.003,.001],
+       [.434,.037,.199,h+.004,.001],[.504,.111,.219,h+.006,.002],[.689,.221,.303,h+.009,.002],
+       [.833,.259,.339,h+.009,.001],[.942,.279,.348,h+.006,0],[.998,.264,.368,h+.003,0]]
       const curve=(fn)=>shape.map(([v,low,hi,x,d])=>fn(v,g*low,g*hi,x,d))
-      rib(alloy,a,curve((v,l,k,x,d)=>[v,l,k,x,d]))
+      loft(hub,alloy,shape.map(([v,lo,hi,x,d])=>steps(5,0,1,t=>polar(
+       x+d*t+.0024*Math.sin(t*pi),v*edge,a+g*(lo+(hi-lo)*t)))),s===g)
       rib(machined,a,curve((v,l,k,x,d)=>[v,k-g*.012,k+g*.009,x+d+.0006,-.002]))
       rib(alloy,a,curve((v,l,k,x,d)=>[v,k+g*.009,k+g*.023,x+d-.0014,-.024]))
       rib(dark,a,curve((v,l,k,x,d)=>[v,l,l-g*.006,x,-.023]))
@@ -221,14 +252,19 @@ export function roadWheels(body,m,kit,axles,style){
     const tip=polar(h+.009,edge*.868,a)
     cyl(hub,dark,...tip,.005,.007,.007,0,pi/2,12)
    }
-   disk(style==='f8'?alloy:dark,h-.01,style==='f8'?.079:.071,.027)
+   disk(f8?alloy:dark,h-.01,f8?.058:forged?.045:.071,.027)
    if(!cap&&style!=='gt3')for(let j=0;j<5;j++){
-    const b=j*tau/5,r=style==='f8'?.056:.049
-    if(style==='f8')cyl(hub,black,s*(h+.004),r*Math.cos(b),r*Math.sin(b),.017,.017,.008,0,pi/2,20)
-    cyl(hub,alloy,s*(h+.006),r*Math.cos(b),r*Math.sin(b),.01,.01,.011,0,pi/2,6)
+    const b=j*tau/5+(f8?.46+pi/5:0),r=f8?.0545:.049
+    const [x,y,z]=polar(h+.004,r,b)
+    if(f8){
+     cyl(hub,alloy,x,y,z,.019,.025,.008,0,pi/2,22)
+     hoop(hub,machined,s*(h+.009),y,z,.017,.0025,0,pi/2,23)
+     cyl(hub,black,s*(h+.008),y,z,.0154,.015,.005,0,pi/2,24)
+    }
+    cyl(hub,f8?m.metal:alloy,s*(h+.009),y,z,.01,.011,.011,0,pi/2,6)
    }
-   disk(cap?alloy:dark,h+.004,cap?.035:.034,.017,36)
-   ring(cap?black:alloy,h+.014,cap?.035:.034,cap?.0024:.0035)
+   disk(cap?alloy:dark,h+.004,cap?.035:f8?.027:.034,.017,36)
+   ring(cap?black:alloy,h+.014,cap?.035:f8?.029:.034,f8?.002:cap?.0024:.0035)
    if(style==='electric')ring(m.blue,h+.019,.031,.006)
    else if(cap){
     const point=(y,z)=>[s*(h+.016),y,s*z]
@@ -237,7 +273,7 @@ export function roadWheels(body,m,kit,axles,style){
      facet(hub,dark,[point(.016,0),point(.014,.023*d),point(.011,.022*d),point(.013,0)])
     }
    }else if(style==='gt3'){
-    disk(alloy,h-.003,.07,.006,64);ring(dark,h,.051,.0034)
+    disk(alloy,h-.009,.06,.006,64);ring(dark,h,.051,.0034)
     disk(black,h+.004,.049,.019,44)
     for(let j=0;j<16;j++){
      const t=j*tau/16
@@ -246,13 +282,14 @@ export function roadWheels(body,m,kit,axles,style){
     disk(dark,h+.015,.039,.015,15)
     ring(alloy,h+.022,.033,.002)
     disk(black,h+.024,.026,.005,46)
-    facet(hub,gold,[[s*(h+.027),.015,-.013],[s*(h+.027),.015,.013],[s*(h+.027),-.008,.011],[s*(h+.027),-.016,0],[s*(h+.027),-.008,-.011]])
-    for(const t of [-.005,.004])box(hub,dark,s*(h+.0275),t,0,.002,.002,.018)
-   }else disk(style==='f8'?gold:alloy,h+.016,.023,.009,20)
+   }else disk(f8?gold:alloy,h+.016,f8?.026:.023,.009,36)
+   if(forged){
+    const width=f8?.044:.047
+    kit.mesh(hub,new T.PlaneGeometry(width,width),insignia,s*(h+(f8?.0211:.0276)),0,0,0,s*pi/2).name='wheel centre'
+   }
    bake(hub)
   }
   joint.add(hub)
-  const forged=style==='gt3'||style==='f8'
   if(forged){
    const brake=new T.Group()
    // Fixed calipers follow the steering knuckle, independently of wheel spin.
@@ -271,7 +308,8 @@ export function roadWheels(body,m,kit,axles,style){
     cyl(brake,dark,s*(h-.019),y,z0,.007,.007,.006,0,pi/2,8)
     cyl(brake,alloy,s*(h-.015),y,z0,.0034,.0034,.003,0,pi/2,6)
    }
-   for(let i=0;i<7;i++)box(brake,black,s*(h-.0165),(i-3)*.0111,outer*edge*.631,.0018,.0055,.017)
+   const script=kit.mesh(brake,new T.PlaneGeometry(.088,.023),brand,s*(h-.015),0,outer*edge*.632,0,s*pi/2,-s*outer*pi/2)
+   script.name='caliper lettering'
    bake(brake);joint.add(brake)
   }else box(joint,caliper,s*(h-.033),.023,edge*.595,.024,edge*.675,.067,.14)
   parts.push({joint,hub,radius,front:z<0})
