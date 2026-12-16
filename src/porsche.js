@@ -1,61 +1,10 @@
 import * as T from 'three'
+import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,grille} from './automotive.js'
 
-const sides=[-1,1], axles=[-1.246,1.224], radius=.357, arch=.403
+const sides=[-1,1], axles=[-1.267,1.19], radius=.357, arch=.402
 const {abs,sin,cos,PI,sqrt,max,min}=Math
 const sat=t=>max(0,min(1,t))
 const blend=(a,b,t)=>a+(b-a)*t
-
-// Ten forged spokes turn around the stationary yellow ceramic brake caliper.
-function forged(body,{rubber,trim,metal,chrome,vent},{cyl,hoop,facet,loft,steps,led,bake}){
- const hubs=[],ceramic=led('#ffcb19',{side:T.DoubleSide})
- for(const s of sides){
-  const rim=new T.Group()
-  const disk=(m,x,r,d,n=40)=>cyl(rim,m,s*x,0,0,r,r,d,0,PI/2,n)
-  const ring=(m,x,r,d)=>hoop(rim,m,s*x,0,0,r,d,0,PI/2,36)
-  disk(rubber,0,radius,.233)
-  disk(rubber,0,.322,.293)
-  for(const t of sides)ring(rubber,.113*t,.322,.035)
-  disk(vent,.147,.282,.006)
-  ring(metal,.152,.274,.01)
-  ring(trim,.158,.255,.015)
-  disk(metal,.151,.215,.006)
-  disk(vent,.156,.092,.006)
-  for(let j=0;j<10;j++){
-   const a=j*PI/5
-   const q=(r,t,x=.178)=>[s*x,r*cos(t+a),r*sin(t+a)]
-   for(const b of [0,.22,.44]) {
-    const [x,y,z]=q(.189,b,.156)
-    cyl(rim,vent,x,y,z,.007,.007,.002,0,PI/2,7)
-   }
-   for(const side of sides){
-    const p=side*.097
-    facet(rim,trim,[q(.043,-.29,.17),q(.09,-.19,.18),q(.255,p-.043,.171),q(.254,p+.044,.171),q(.09,.19,.18),q(.043,.29,.17)])
-    facet(rim,metal,[q(.092,.147,.18),q(.248,p+.021,.174),q(.253,p+.044,.174),q(.09,.19,.18)])
-   }
-  }
-  disk(trim,.173,.062,.019,20)
-  disk(chrome,.183,.037,.006,12)
-  disk(vent,.19,.031,.011,12)
-  disk(ceramic,.196,.015,.002,9)
-  bake(rim)
-  for(const z of axles){
-   const pivot=new T.Group(),spin=z<0?rim:rim.clone()
-   body.add(pivot);pivot.add(spin)
-   pivot.position.set(s*(z<0?.807:.85),radius,z)
-   loft(pivot,ceramic,steps(12,-.57,.57,t=>{
-    const pt=r=>[s*.162,r*sin(t),(z<0?1:-1)*r*cos(t)]
-    return [pt(.142+.058*t*t),pt(.223-.043*t*t)]
-   }))
-   hubs.push({pivot,spin,front:z<0})
-  }
- }
- return (dt,speed,steer)=>{
-  for (const {pivot,spin,front} of hubs){
-   if(front)pivot.rotation.y=-steer*.44
-   spin.rotation.x=(spin.rotation.x-dt*speed/radius)%(2*PI)
-  }
- }
-}
 
 export function porsche(body,m,kit){
  const {paint,glass,trim,chrome,metal,vent,red,white}=m
@@ -63,9 +12,10 @@ export function porsche(body,m,kit){
  const frame=new T.Group()
  body.add(frame)
  const rail=(mat,pts,r,n=max(8,pts.length))=>kit.rail(frame,mat,pts,r,n)
- paint.color.set('#2799ed');paint.emissive.set('#001d38')
+ paint.color.set('#2285cb');paint.emissive.set('#000d1d')
  paint.metalness=.35;paint.roughness=.224
  glass.color.set('#102035')
+ const windowGlass=glazing()
  const stop=led('#ff2733',{side:T.DoubleSide})
  const flame=led('#48e5ff',{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
  const gold=led('#f1ae3f',{side:T.DoubleSide})
@@ -110,6 +60,7 @@ export function porsche(body,m,kit){
   stations.push(...steps(19,axles[1]+arch+.0002,2.259,z=>z))
   for(const axle of axles)stations.push(...steps(36,0,PI,t=>axle-(arch-.00001)*cos(t)))
   const rows=stations.sort((a,b)=>a-b).map(bodyRow)
+  sinkCabin(rows,-.734,.822,.695)
   loft(frame,paint,rows,s<0)
   for(const row of [rows[0],rows.at(-1)]){
    loft(frame,paint,row.slice(0,12).map(q=>[q,[q[0],.146,q[2]]]),s*(row[0][2])<0)
@@ -140,15 +91,21 @@ export function porsche(body,m,kit){
   loft(frame,paint,[base,eye(1.067,.003),eye(1.012,.012)])
   loft(frame,vent,[eye(1.03,.012),eye(.94,.019),eye(.62,.028),eye(.25,.029),eye(0,.029)])
   rail(metal,eye(.936,.021),.006,48)
-  rail(white,eye(.85,.025),.006,52)
+  rail(metal,eye(.86,.025),.005,52)
   rail(glass,eye(.53,.031),.013,38)
   rail(chrome,eye(.33,.033),.006,32)
   rail(glass,eye(.25,.037),.008,32)
-  pod(frame,white,...light(0,0,.037),.025,.023,.022)
+  pod(frame,chrome,...light(0,0,.037),.035,.031,.029)
+  pod(frame,glass,...light(0,0,.048),.027,.022,.025)
+  pod(frame,white,...light(0,0,.059),.011,.012,.015)
   for(const tx of sides)for(const tz of sides){
    const k=tz*.407
-   strut(frame,white,light(.284*tx,k,.038),light(.525*tx,k+.002*tz,.038),.011)
+   strut(frame,chrome,light(.269*tx,k,.034),light(.552*tx,k+.015*tz,.034),.018)
+   strut(frame,white,light(.24*tx,k,.049),light(.574*tx,k+.018*tz,.049),.01)
   }
+  // Clear outer headlamp lens curved over four individual light elements.
+  const cover=kit.std(0x94cbea,.35,.1,{side:T.DoubleSide,transparent:true,opacity:.165,depthWrite:false})
+  loft(frame,cover,[eye(1.03,.014),eye(.87,.046),eye(.6,.065),eye(.25,.078),eye(0,.081)])
   rail(metal,steps(35,-2.246,-.854,z=>top(.385+.021*(z+2.25),z,.002)),.0048)
   loft(frame,vent,steps(9,-1.903,-1.738,z=>{
    const t=(z+1.903)/.165
@@ -166,7 +123,7 @@ export function porsche(body,m,kit){
    return [up(0,0),up(.37,.014),up(.603,.048),up(.717,.083),up(.775,.122),up(.817,.178),
     up(.848,.253),up(.925,.59),up(.98,.858),up(1,1),pt(w,b-.08,z+sweep)]
   }
-  loft(frame,glass,steps(59,-1.034,1.595,canopy),s<0)
+  loft(frame,windowGlass,steps(78,-1.034,1.595,canopy),s<0)
   loft(frame,paint,steps(25,-.214,.613,z=>canopy(z).slice(0,6).map(([x,y,t])=>[x,y+.01,t])),s<0)
   const jamb=steps(61,-1.032,1.56,z=>{
    const path=canopy(z),u=sat((z-.559)/.687)**1.5
@@ -178,8 +135,21 @@ export function porsche(body,m,kit){
   rail(trim,jamb.map(a=>a[0]),.007,58)
   rail(trim,jamb.slice(3,54).map(a=>a[4]),.014,56)
   rail(trim,steps(45,-.902,1.224,z=>canopy(z)[9]),.016,45)
-  rail(trim,canopy(.478).slice(6,10),.023,12)
-  for(const z of [-.706,.483]){
+  rail(trim,canopy(.478).slice(6,10),.026,12)
+  rail(trim,canopy(-.887).slice(0,7),.011)
+  rail(vent,canopy(.583).slice(0,6),.009)
+  for(let j=0;j<9;j++)rail(metal,canopy(.725+.067*j).slice(0,4),.0018)
+  // Subtle die line rising over the rear quarter and the slanted door seam.
+  const cut=steps(29,.154,.73,t=>{
+   const z=.355+.173*Math.sqrt((t-.154)/.576)
+   const row=bodyRow(z)
+   const pair=row.slice(11)
+   let i=0;while(i<pair.length-2&&pair[i+1][1]>t)i++
+   const a=pair[i],b=pair[i+1]
+   return [blend(a[0],b[0],sat((a[1]-t)/Math.max(.001,a[1]-b[1])))+.002*s,t,z]
+  })
+  rail(vent,cut,.0041)
+  for(const z of [-.706]){
    const x=sample(hull,z)[1]
    rail(trim,[[.841*s,.792,z],[x*s,.726,z+.005],...bodyRow(z+.005).slice(12)],.004,19)
   }
@@ -200,6 +170,7 @@ export function porsche(body,m,kit){
   const nose=(x,y,h=0)=>[s*x,y,bow(x,-2.278)-h]
   // Twin outboard intakes, inboard radiator and a broad carbon splitter.
   loft(frame,vent,steps(20,0,.481,x=>[nose(x,.391-.103*x*x,.015),nose(x,.165,.026)]),s>0)
+  grille(frame,trim,(u,v)=>nose(.469*u,.189+.168*v,.027),21,7)
   for(let i=0;i<3;i++){
    const y=.226+i*.049
    rail(trim,steps(9,0,.472,x=>nose(x,y,.028)),.008)
@@ -209,7 +180,11 @@ export function porsche(body,m,kit){
   facet(frame,vent,inlet)
   rail(trim,inlet,.013,21)
   for(let j=0;j<3;j++)rail(trim,steps(10,.544,.831,x=>nose(x,.223+j*.049,.044)),.011)
-  rail(white,steps(14,.563,.806,x=>nose(x,.396+.019*(x-.563),.028)),.013)
+  grille(frame,trim,(u,v)=>nose(.54+.284*u,.214+.144*v,.043),12,6)
+  rail(metal,steps(14,.563,.806,x=>nose(x,.396+.019*(x-.563),.028)),.008)
+  // Wheel-air outlets and black blades alongside the lower bumper.
+  facet(frame,trim,[pt(.891,.324,-2.175),pt(.936,.305,-2.012),pt(.929,.192,-1.792),pt(.892,.193,-2.175)])
+  rail(vent,[pt(.91,.33,-2.16),pt(.947,.32,-2.005),pt(.961,.268,-1.805)],.007)
   rail(trim,[nose(.457,.391,.032),nose(.51,.243,.045),nose(.528,.185,.041)],.028)
   loft(frame,trim,steps(27,0,.868,x=>[nose(x,.194,.04),nose(x,.149,.075),nose(x,.122,.071),nose(x,.118,-.28)]),s>0)
   loft(frame,trim,steps(8,0,1,t=>[
@@ -259,10 +234,17 @@ export function porsche(body,m,kit){
    const z=bow(x,2.259)
    box(frame,vent,s*x,.222,z,.029,.166,.191,-.202,0,s*.133)
   }
+  loft(frame,trim,steps(18,0,1,t=>{
+   const z=2.111+.148*t,x=sample(hull,z)[1]
+   return [pt(x+.005,.457+.132*t,z),pt(x+.012,.427+.132*t,z),pt(x+.01,.144,z),pt(x-.083,.138,z)]
+  }))
+  facet(frame,trim,[tail(.846,.447,.036),tail(.898,.582,.039),pt(.976,.414,2.116),pt(.988,.149,2.059),tail(.866,.15,.051)])
+  grille(frame,vent,(u,v)=>tail(.49+u*.319,.24+(.083+.135*u)*v,.049),14,5)
   rail(red,steps(11,.551,.809,x=>tail(x,.382+.27*(x-.551),.034)),.009)
-  cyl(frame,metal,.103*s,.265,2.328,.094,.094,.148,PI/2)
-  cyl(frame,chrome,.103*s,.265,2.405,.091,.091,.021,PI/2)
-  cyl(frame,vent,.103*s,.265,2.363,.082,.082,.125,PI/2)
+  cyl(frame,metal,.103*s,.265,2.317,.085,.085,.144,PI/2)
+  kit.hoop(frame,chrome,.103*s,.265,2.396,.084,.006)
+  cyl(frame,vent,.103*s,.265,2.389,.077,.077,.008,PI/2)
+  kit.hoop(frame,metal,.103*s,.265,2.397,.062,.0035)
   cyl(frame,flame,.103*s,.265,2.577,.017,.069,.31,PI/2)
   const startWing=frame.children.length
   // Swan neck: mount climbs ahead of the wing, hooking back onto its upper skin.
@@ -293,6 +275,8 @@ export function porsche(body,m,kit){
   strut(frame,red,[.024*s,.527,-2.216],[.01*s,.527,-2.216],.004)
  }
  strut(frame,vent,[0,.54,-2.188],[0,.511,-2.248],.008)
+ box(frame,trim,0,.343,-2.323,.498,.161,.042)
+ badge(frame,0,.343,-2.347,.457,.137,'P J  •  9 1 1','#1b2a40','#f7fafe',PI).name='frontLicense'
  box(frame,trim,0,.501,2.266,.507,.146,.038)
  badge(frame,0,.501,2.286,.461,.119,'PJ • 911','#142136','#edf3ff')
  const script=badge(frame,0,.634,2.269,.355,.082,'GT3','transparent','#080f18')
@@ -300,9 +284,11 @@ export function porsche(body,m,kit){
  const name=badge(frame,0,.737,2.289,.662,.073,'P O R S C H E','transparent','#eef2ff')
  name.material.transparent=true
  bake(frame)
+ shapeSport(frame,'porsche')
+ cabinDetail(body,m,kit,'porsche')
  contact(body,false)
- const glow=bloom(frame,'#ff162b',0,.787,2.323,2.732,.318)
- const drive=forged(body,m,kit)
+ const glow=bloom(frame,'#ff162b',0,.751,2.216,2.732,.318)
+ const drive=roadWheels(body,m,kit,[[axles[0],.8005,.34325,.255,20,'255 / 35 ZR20'],[axles[1],.7765,.3612,.315,21,'315 / 30 ZR21']],'gt3')
  return ({speed=0,steer=0,brake=false,boost=false,dt=0})=>{
   drive(dt,speed,steer)
   stop.color.set(brake?'#ff9c89':'#ff2741')

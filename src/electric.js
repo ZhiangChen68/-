@@ -1,46 +1,8 @@
+import {glazing,cabinDetail,roadWheels,sinkCabin} from './automotive.js'
 import * as THREE from 'three'
 
 const sides=[-1,1], axles=[-1.505,1.445], radius=.363, arch=.414
 const halfPi=Math.PI/2
-
-// Six swept, two-tone aero blades, with a separate steering pivot per wheel.
-function turbines(body,m,{cyl,hoop,facet,bake}){
- const parts=[]
- for(const s of sides){
-  const rim=new THREE.Group()
-  const disk=(material,x,r,h)=>cyl(rim,material,x*s,0,0,r,r,h,0,halfPi,40)
-  const ring=(material,x,r,d)=>hoop(rim,material,x*s,0,0,r,d,0,halfPi,r>.22?36:24)
-  disk(m.rubber,0,radius,.222)
-  for(const t of sides)ring(m.rubber,.108*t,.331,.032)
-  disk(m.rubber,0,.331,.282)
-  disk(m.vent,.14,.281,.011)
-  ring(m.chrome,.144,.277,.008)
-  ring(m.metal,.144,.246,.016)
-  for(let i=0;i<6;i++){
-   const pt=(r,t,x=.151)=>[s*x,r*Math.cos(i*Math.PI/3+t),r*Math.sin(i*Math.PI/3+t)]
-   facet(rim,m.paint,[pt(.067,-.36),pt(.25,.112),pt(.25,.56),pt(.217,.64),pt(.067,.43)])
-   facet(rim,m.metal,[pt(.067,-.36),pt(.25,.112),pt(.25,.18,.153),pt(.127,-.09,.154)])
-   facet(rim,m.chrome,[pt(.087,.47),pt(.225,.625),pt(.226,.719),pt(.1,.716)])
-  }
-  disk(m.trim,.155,.082,.02)
-  ring(m.chrome,.164,.08,.004)
-  ring(m.blue,.167,.038,.007)
-  bake(rim)
-  for(const z of axles){
-   const pivot=new THREE.Group()
-   const wheel=z<0?rim:rim.clone()
-   body.add(pivot);pivot.add(wheel)
-   pivot.position.set(s*(z<0?.846:.855),radius,z)
-   parts.push({pivot,wheel,front:z<0})
-  }
- }
- return (dt,speed,steer)=>{
-  for(const {pivot,wheel,front} of parts){
-   if(front)pivot.rotation.y=-.44*steer
-   wheel.rotation.x=(wheel.rotation.x-speed*dt/radius)%(2*Math.PI)
-  }
- }
-}
 
 export function electric(body,m,kit){
  const {paint,glass,trim,vent,metal,chrome,blue,white,red}=m
@@ -50,7 +12,7 @@ export function electric(body,m,kit){
  paint.metalness=.31;paint.roughness=.22
  glass.color.set('#0b1a25');glass.roughness=.085
  blue.color.set('#57f6ff')
- const frame=new THREE.Group()
+ const windows=glazing(),frame=new THREE.Group()
  body.add(frame)
  const tail=led('#ff334f',{side:THREE.DoubleSide})
  const energy=led('#acffff',{transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})
@@ -92,6 +54,7 @@ export function electric(body,m,kit){
    for(const t of sides)stations.push(a+t*(arch+.0001))
   }
   const rows=stations.sort((a,b)=>a-b).map(section)
+  sinkCabin(rows,-1.08,1.512,.827)
   loft(frame,paint,rows,s<0)
   for(const end of [rows[0],rows[rows.length-1]]){
    const cap=end.slice(0,8).map(([x,y,z])=>[[x,y,z],[x,.17,z]])
@@ -117,7 +80,7 @@ export function electric(body,m,kit){
     pt(.755*w,h-.094*d,z),pt(.804*w,h-.141*d,z),pt(.855*w,h-.217*d,z),
     pt(.957*w,b+.315*d,z),pt(w,b,z),pt(w,b-.04,z)]
   }
-  loft(frame,glass,steps(64,-1.274,2.13,roof),s<0)
+  loft(frame,windows,steps(64,-1.274,2.13,roof),s<0)
   const belt=steps(34,-1.063,1.802,z=>roof(z)[7])
   rail(frame,trim,belt,.029)
   rail(frame,chrome,belt.map(([x,y,z])=>[x+.022*s,y-.004,z]),.008)
@@ -237,7 +200,8 @@ export function electric(body,m,kit){
  })
  const aura=led('white',{map,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})
  const wash=mesh(body,new THREE.PlaneGeometry(3.6,5.7),aura,0,.051,1.09,-halfPi)
- const roll=turbines(body,m,kit)
+ cabinDetail(body,m,kit,'electric')
+ const roll=roadWheels(body,m,kit,axles.map(z=>[z,z<0?.846:.855,radius,.278,21,'275 / 35 R21']),'electric')
  return ({dt=0,time=0,speed=0,steer=0,brake=false,boost=false})=>{
   roll(dt,speed,steer)
   tail.color.set(brake?'#ffac99':'#ff2c42')

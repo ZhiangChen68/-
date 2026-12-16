@@ -1,3 +1,4 @@
+import {glazing,cabinDetail,roadWheels,sinkCabin} from './automotive.js'
 import * as T from 'three'
 
 // The graphics follow each flared side panel in body coordinates, including
@@ -35,14 +36,14 @@ function sidePaint(paint,texture,s){
 }
 
 export function drift(body,m,kit){
- const {box,cyl,pod,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,wheels,std,led}=kit
+ const {box,cyl,pod,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,std,led}=kit
  const {paint,vent,metal,trim,glass,chrome,white,red}=m
  paint.color.set(blue);paint.emissive.set('#00164c')
  paint.roughness=.30;paint.metalness=.34
  glass.roughness=.24;glass.envMapIntensity=1.23
  const pearl=std(ice,.19,.32,{side:T.DoubleSide})
  const amber=led('#ffac35'),lens=led('#a20e1e'),stop=led('#ff253b')
- const frame=new T.Group();body.add(frame)
+ const windows=glazing(),frame=new T.Group();body.add(frame)
  const pack=[
   // z, half-width, deck height, shoulder height
   [nose,.855,.636,.56],[-2.22,.903,.677,.576],[-2.02,.952,.716,.633],
@@ -86,6 +87,7 @@ export function drift(body,m,kit){
  for(const s of [-1,1]){
   const p=(x,y,z)=>[s*x,y,z]
   const plate=steps(176,nose,tail,z=>shell(z,s))
+  sinkCabin(plate,-.734,1.16,.798)
   const flank=loft(frame,sidePaint(paint,texture,s),plate,s<0)
   const uv=[]
   for(const row of plate)for(const [,y,z] of row)uv.push((z-nose)/(tail-nose),y)
@@ -132,7 +134,7 @@ export function drift(body,m,kit){
   pod(frame,trim,s*1.056,.916,-.474,.12,.055,.049)
   pod(frame,chrome,s*1.061,.918,-.435,.096,.042,.018)
   // A continuous glass shell with actual pillars and a separate painted roof.
-  loft(frame,glass,steps(54,-.81,1.618,z=>roof(z,s)),s<0)
+  loft(frame,windows,steps(54,-.81,1.618,z=>roof(z,s)),s<0)
   loft(frame,paint,steps(20,-.055,.926,z=>roof(z,s).slice(0,5).map(([x,y])=>[x,y+.009,z])),s<0)
   stripe(s,-.055,.926,z=>yRoof(z)+.009)
   rail(frame,trim,steps(26,-.784,1.575,z=>roof(z,s)[7]),.024)
@@ -232,7 +234,8 @@ export function drift(body,m,kit){
  const halos=[-.649,.649].map(x=>bloom(body,'#ff1122',x,.719,2.36,.814,.394))
  const flame=led('#55dfff',{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
  const jet=cyl(body,flame,-.69,.223,2.55,.013,.098,.317,half)
- const drive=wheels(body,{...m,chrome:pearl,paint:red},{front,rear,track:.866,backTrack:.883,radius:.344})
+ cabinDetail(body,m,kit,'drift')
+ const drive=roadWheels(body,m,kit,[[front,.866,.344,.254,19,'255 / 40 R19'],[rear,.883,.344,.284,19,'285 / 35 R19']],'drift')
  contact(body,false)
  return ({dt,speed,steer,brake,boost,time=0})=>{
   drive(dt,speed,steer)

@@ -11,6 +11,7 @@ import {makeDriving,carKeys} from './driving.js'
 import {makeReverse} from './reverse.js'
 import {makeTraffic} from './traffic.js'
 import {missions,gates,medals,colors} from './routes.js'
+import {makePaintProbe} from './clearcoat.js'
 import {makeGT} from './gt.js'
 import {makeVehicle} from './vehicles.js'
 import {cars} from './cars.js'
@@ -47,7 +48,7 @@ function init(){
  const sky=mood(scene),world=solids(),city=buildCity(scene,world.addBox,sky.u),street=roads(scene,world.addBox,world.blocks,sky.u)
  makePlan(world.blocks)
  const traffic=makeTraffic(scene),showGates=gates(scene),audio=makeAudio()
- const marks=tireMarks(scene)
+ const marks=tireMarks(scene),paintProbe=makePaintProbe()
  const rain=makeRain(scene,sky.u)
  const fleet=new Map()
  function getCar(spec){
@@ -182,7 +183,7 @@ function init(){
    return
   }
   if(mode==='garage'||mode==='workshop'){
-   garage??=makeGarage(sky.day,getCar,effective,env,access)
+   garage??=makeGarage(getCar,effective,env,access)
    const choice=garage.choice
    if(mode==='workshop'){
     workshop??=makeWorkshop(garage,effective,access)
@@ -405,6 +406,7 @@ function init(){
   }
   sky.update(cam,p,first,env);street(p.x,p.z,quality,time,env);city.update(p.x,p.z,quality)
   rain(p,env,quality,canvas.height,first)
+  if(!first&&!air)paintProbe(renderer,scene,p,veh,quality,env)
   sky.reflect(renderer,scene,cam,p,quality,env)
   renderer.render(scene,cam)
   if(gt){

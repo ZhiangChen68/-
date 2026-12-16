@@ -99,11 +99,12 @@ function wing(frame,m,id,kit){
  }
 }
 function plate(frame,id){
- const badge=frame.children.find(a=>a.name==='license')
+ const badge=frame.children.find(a=>a.name==='license'),front=frame.children.find(a=>a.name==='frontLicense')
  if(!badge)return ()=>{}
  const map=badge.material.map,ctx=map.image.getContext('2d'),stock=ctx.getImageData(0,0,512,128)
  const ev=['electric','model3','modely'].includes(id)
  return tag=>{
+  tag=tag||({modely:'AD25907',model3:'AD38013',porsche:'APGT93',ferrari:'AFRF88'})[id]
   if(!tag)ctx.putImageData(stock,0,0)
   else{
    const gradient=ctx.createLinearGradient(0,0,0,128)
@@ -114,6 +115,7 @@ function plate(frame,id){
    ctx.fillText('沪'+tag[0]+'·'+tag.slice(1),256,68,467)
   }
   map.needsUpdate=true
+  if(front)front.material.map=map
  }
 }
 function glow(body,kit){
@@ -141,6 +143,7 @@ export function makeCosmetics(body,id,m,kit){
   if(!v||last===v)return
   const [metal,rough]=presets[v.finish]
   mat.metalness=metal;mat.roughness=rough
+  mat.clearcoat=v.finish===2?.13:.91;mat.clearcoatRoughness=v.finish===2?.64:.123
   if(v.color){mat.color.set(v.color);mat.emissive.copy(mat.color).multiplyScalar(.047)}
   else{mat.color.copy(stock.color);mat.emissive.copy(stock.emissive)}
   last=v;uniforms.wrapMode.value=v.wrap

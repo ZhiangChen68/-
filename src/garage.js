@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {cars,sprint} from './cars.js'
+import {showroom} from './clearcoat.js'
 import {makeGT} from './gt.js'
 import {spawn} from './physics.js'
 import {key,icon} from './hud.js'
@@ -7,22 +8,22 @@ import {key,icon} from './hud.js'
 // The garage has a single reusable drawing surface. Render on changes only.
 // Borrow the parked model so added wheels, wings and material changes are
 // always identical to what the driver will see on the street.
-export function makeGarage(environment,getCar,effective,env,access){
+export function makeGarage(getCar,effective,env,access){
  const studio=new T.Scene()
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
  const canvas=renderer.domElement
  canvas.setAttribute('aria-label','车辆三维预览，可左右拖动旋转')
  const camera=new T.PerspectiveCamera(16.4,2,.1,50)
- studio.environment=environment
- studio.environmentIntensity=.98
- studio.add(new T.HemisphereLight(0xf0f8ff,0xa9b2d3,1.75))
+ studio.environment=showroom()
+ studio.environmentIntensity=.82
+ studio.add(new T.HemisphereLight(0xf0f8ff,0x604f46,.924))
  function lamp(x,y,z,color,power){
   const light=new T.DirectionalLight(color,power)
   light.position.set(x,y,z);studio.add(light)
  }
- lamp(-4,7,-2,0xffefd7,2.04)
- lamp(4,3,5,0x80d8ff,3.1)
- lamp(-1,2,6,0xffc08e,1.35)
+ lamp(-4,7,-2,0xfff0df,1.76)
+ lamp(4,3,5,0x8ccfff,1.75)
+ lamp(-1,2,6,0xffe2ca,.98)
  const pictures=new Map()
  const platform=new T.Group()
  studio.add(platform)
@@ -41,6 +42,7 @@ export function makeGarage(environment,getCar,effective,env,access){
   if(!width||!height)return
   const car=cars[i],rise=Math.max(0,car.height-1.5)
   const source=getCar(car)
+  source.reflections.strength.value=0
   const tuned=draft||effective(car),tone=tuned.mods.color||car.tint
   source.animate({dt:0,speed:0,steer:0,time:0,brake:false,boost:false,car:tuned})
   if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)

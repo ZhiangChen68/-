@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {glazing,cabinDetail,roadWheels,sinkCabin,grille} from './automotive.js'
+import {reflectiveCoat} from './clearcoat.js'
 import {makeCosmetics} from './cosmetics.js'
 import {bodywork} from './bodywork.js'
 import {drift} from './drift.js'
@@ -153,7 +155,7 @@ function finishes(air) {
   const ds={side:THREE.DoubleSide};
   return {
     paint:air ? std('#eef8ff',.34,.27,{...ds,emissive:0x222a32}) :
-      std('#f51924',.42,.23,{...ds,emissive:0x390002,envMapIntensity:.8}),
+      new THREE.MeshPhysicalMaterial({color:0xf51924,metalness:.42,roughness:.23,...ds,emissive:0x390002,envMapIntensity:.91,clearcoat:.94,clearcoatRoughness:.13}),
     trim:std('#171c2a',.28,.4,ds),
     glass:std('#172a40',.58,.115,{...ds,envMapIntensity:1.08}),
     chrome:std('#b7c5ce',.75,.24,ds),
@@ -164,49 +166,6 @@ function finishes(air) {
   };
 }
 
-function wheels(body,m,{front=-1.407,rear=1.442,track=.90,backTrack=.93,radius=.36,spokes=6,caliper=m.paint}={}) {
-  const assembly=[];
-  // Reuse the turning wheel assembly per axle.
-  for(const s of sides) {
-    const hub=new THREE.Group();
-    const disk=(mat,x,r,h,n=36)=>cyl(hub,mat,s*x,0,0,r,r,h,0,halfPi,n);
-    disk(m.rubber,0,.32,.308);
-    hoop(hub,m.rubber,0,0,0,.327,.034,0,halfPi);
-    for(const f of [-1,1])hoop(hub,m.rubber,.118*f,0,0,.321,.037,0,halfPi);
-    disk(m.vent,0,.354,.20);
-    for(const x of [-.067,.067])disk(m.rubber,x,.36,.057);
-    disk(m.vent,.152,.278,.011);
-    disk(m.metal,.159,.221,.008);
-    hoop(hub,m.chrome,.162*s,0,0,.27,.009,0,halfPi);
-    hoop(hub,m.trim,.169*s,0,0,.246,.021,0,halfPi);
-    for(let j=0;j<spokes;j++) {
-      const a=j*tau/spokes;
-      for(const t of [-1,1]){
-        const pt=(r,b,d)=>[s*d,r*Math.cos(b),r*Math.sin(b)];
-        const b=a+.19*t+.06;
-        facet(hub,m.chrome,[pt(.045,a-.2,.187),pt(.05,a+.22,.187),pt(.26,b+.031,.181),pt(.26,b-.05,.181)]);
-      }
-      disk(m.chrome,.183,.012,.009,8).position.set(s*.194,.044*Math.cos(a),.044*Math.sin(a));
-    }
-    disk(m.trim,.182,.064,.022);disk(m.paint,.193,.026,.011);
-    bake(hub);
-    for(const z of [front,rear]) {
-      const joint=new THREE.Group();body.add(joint);
-      joint.position.set(s*(z<0?track:backTrack),radius,z);
-      joint.scale.setScalar(radius/.36);
-      const wheel=z<0?hub:hub.clone();joint.add(wheel);
-      box(joint,caliper,s*.168,0,.161,.014,.157,.065,.07);
-      assembly.push({joint,wheel,front:z<0});
-    }
-  }
-  return (dt,speed,steer)=>{
-    for(const {joint,wheel,front} of assembly) {
-      if(front) joint.rotation.y=-steer*.44;
-      wheel.rotation.x=(wheel.rotation.x-speed*dt/radius)%tau;
-    }
-  };
-}
-
 function collectWing(frame,from){
   let wing=frame.children.find(o=>o.name==='stockWing')
   const pieces=frame.children.slice(from)
@@ -214,7 +173,8 @@ function collectWing(frame,from){
   wing.add(...pieces)
 }
 function coupe(body,m) {
-  const {paint,trim,glass,chrome,rubber,vent,metal,red,white}=m;
+  const windows=glazing()
+  const {paint,trim,chrome,vent,metal,red,white}=m;
   const lamps=led('#ff3739'),boost=led('#45e5ff',{transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
   const frame=new THREE.Group();body.add(frame);
   // z, half width, hood/deck height, outer fender height, belt
@@ -237,6 +197,7 @@ function coupe(body,m) {
         [s*w,edge,z],[s*w*.997,edge*.91+base*.09,z],[s*w*.955,edge*.42+base*.58,z],[s*w*.974,base,z],
         [s*w*.899,base-.007,z]];
     });
+    sinkCabin(hull,-.882,1.043,.836)
     loft(frame,paint,hull,s<0);
     for(const axle of [-1.407,1.442]) {
       const flange=steps(30,0,Math.PI,t=>{
@@ -282,6 +243,7 @@ function coupe(body,m) {
     facet(frame,trim,[ext(0,.378,-2.364),ext(.491,.386,-2.364),ext(.61,.192,-2.375),ext(0,.189,-2.375)]);
     facet(frame,trim,[ext(.002,.168,-2.43),ext(.858,.168,-2.417),ext(1.023,.168,-2.123),ext(0,.168,-2.132)],.042);
   }
+  grille(frame,metal,(u,v)=>[(u-.5)*(1.12-.18*v),.195+.169*v,-2.38+.011*v],48,9)
   box(frame,vent,0,.185,0,1.706,.123,4.465);
   // Canopy cross sections.
   const canopy=[
@@ -296,7 +258,7 @@ function coupe(body,m) {
   };
   for(const s of sides) {
     const pts=steps(37,-1.021,1.923,z=>cabin(z,s));
-    loft(frame,glass,pts,s<0);
+    loft(frame,windows,pts,s<0);
     const belt=steps(23,-.951,1.557,z=>cabin(z,s)[6]);
     rail(frame,trim,belt,.029,33);
     rail(frame,paint,steps(29,-.896,1.768,z=>cabin(z,s)[3]),.037,36);
@@ -343,7 +305,8 @@ function coupe(body,m) {
   box(frame,lamps,0,.841,2.364,.54,.024,.018);
   bake(frame);
   const glow=bloom(frame,'#ff1323',0,.694,2.439,2.731,.483);
-  const drive=wheels(body,m);
+  cabinDetail(body,m,kit,'gt')
+  const drive=roadWheels(body,m,kit,[[-1.407,.9,.36,.285,20,'285 / 35 ZR20'],[1.442,.93,.36,.315,21,'315 / 30 ZR21']],'gt')
   contact(body,false);
   return ({speed,steer,brake,boost:on,dt})=>{
     drive(dt,speed,steer);
@@ -542,7 +505,7 @@ function flightDeck(cockpit,m) {
 }
 
 const builders={gt:coupe,drift,trail,electric,model3,modely:modelY,porsche,ferrari}
-const kit={collectWing,mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,wheels,std,led}
+const kit={collectWing,mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,std,led}
 
 export function makeVehicle(kind,id='gt') {
   const air=kind==='air',m=finishes(air);
@@ -553,7 +516,8 @@ export function makeVehicle(kind,id='gt') {
   if(wing)bake(wing)
   const parts=air?null:bodywork(body,id,m,kit)
   const customize=air?null:makeCosmetics(body,id,m,kit)
-  return {body,cockpit,customize,animate(state) {
+  const reflections=air?null:reflectiveCoat(body,m)
+  return {body,cockpit,customize,reflections,animate(state) {
     if(!air)customize(state.car?.mods)
     parts?.(state)
     if(!air)m.white.color.set(state.light==='off'?0x718398:state.light==='high'?0xffffff:0xe7fbff);

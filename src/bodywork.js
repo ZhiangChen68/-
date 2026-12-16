@@ -6,18 +6,19 @@ export const outline={
  drift:[.954,-.898,.42,.211,.798,1.257,.734,2.337,-2.30],
  trail:[1.014,-.92,.19,.455,1.192,1.845,1.032,2.242,-2.35],
  electric:[.975,-.923,.27,.267,.88,1.354,.87,2.469,-2.43],
- model3:[.932,-.904,.22,.245,.886,1.337,.813,2.376,-2.363],
- modely:[.964,-.92,.19,.32,.985,1.509,.866,2.392,-2.382],
+ model3:[.895,-.948,.205,.204,.94,1.321,.822,2.319,-2.308],
+ modely:[.939,-.95,.206,.256,1.064,1.487,.985,2.337,-2.34],
  porsche:[.923,-.88,.48,.218,.798,1.212,.765,2.29,-2.28],
  ferrari:[.943,-.893,.432,.192,.73,1.121,.674,2.369,-2.34]
 }
 
 // Split the actual baked exterior into hinge pieces on first use. Preserve
 // normals on every cut edge, including the mirror and curved side glass.
-function cutMesh(mesh,planes){
+function cutMesh(mesh,planes,innerEdge){
  const g=mesh.geometry,verts=g.attributes.position.array,norm=g.attributes.normal.array
  const uv=mesh.material.map?g.attributes.uv.array:null,size=uv?8:6
  const inner=[],outer=[],ids=g.index?.array
+ let cut=false
  function at(i){
   const k=(ids?ids[i]:i)*3
   const point=[verts[k],verts[k+1],verts[k+2],norm[k],norm[k+1],norm[k+2]]
@@ -45,9 +46,22 @@ function cutMesh(mesh,planes){
    poly=a
    if(poly.length<3)break
   }
-  emit(poly,inner)
+  if(poly.length>=3){
+   // Remove the hidden inner skin at the aperture. Only the outer shell
+   // swings with the door, leaving the floor and the dashboard in place.
+   cut=true
+   const skin=[]
+   let prev=poly.at(-1),d=innerEdge(prev)
+   for(const pt of poly){
+    const h=innerEdge(pt)
+    if((d<0)!==(h<0))skin.push(prev.map((u,j)=>u+(pt[j]-u)*d/(d-h)))
+    if(h>=0)skin.push(pt)
+    prev=pt;d=h
+   }
+   emit(skin,inner)
+  }
  }
- if(!inner.length)return null
+ if(!cut)return null
  function part(data){
   const geo=new T.BufferGeometry()
   const n=data.length/size,pos=new Float32Array(n*3),nor=new Float32Array(n*3)
@@ -65,7 +79,7 @@ function cutMesh(mesh,planes){
 }
 function makeDoors(frame,shape,m,kit,originals){
  const [w,z1,z2,sill,belt,top]=shape
- const {box,rail,pod,bake,facet}=kit
+ const {box,rail,bake}=kit
  const doors=[],hidden=[],openShell=new T.Group()
  frame.add(openShell)
  const n=(top-belt),length=z2-z1,base=belt-sill
@@ -74,11 +88,11 @@ function makeDoors(frame,shape,m,kit,originals){
   joint.position.set(s*w,0,z1);panel.position.set(-s*w,0,-z1)
   joint.add(panel);openShell.add(joint);doors.push({joint,s})
   const planes=[p=>p[2]-z1,p=>z2-p[2],p=>p[1]-sill,p=>top-p[1],
-   p=>p[0]*s-w*.69+.28*(p[1]-belt),
+   p=>p[0]*s-w*.576+.07*Math.max(0,p[1]-belt),
    p=>p[2]-z1-.47*(p[1]-belt)/n]
   for(const mesh of [...originals,...openShell.children.filter(o=>o.isMesh)]){
-   if(!mesh.visible||mesh.material.transparent)continue
-   const cut=cutMesh(mesh,planes)
+   if(!mesh.visible||mesh.material.transparent&&mesh.material.name!=='glazing')continue
+   const cut=cutMesh(mesh,planes,p=>p[0]*s-w*.764+.256*(p[1]-belt))
    if(!cut)continue
    const [a,b]=cut
    panel.add(a);openShell.add(b)
@@ -96,13 +110,10 @@ function makeDoors(frame,shape,m,kit,originals){
   box(trim,m.trim,s*(w-.17),sill+base*.34,z,.14,.062,length*.59)
   const rim=[[s*(w-.113),belt-.03,z1+.03],[s*w*.699,top-.01,z1+.52],[s*w*.677,top,z2-.02],[s*(w-.11),belt,z2]]
   rail(trim,m.rubber,rim,.021)
-  facet(trim,m.glass,rim)
-  facet(seat,m.vent,[[s*.33,sill,z1],[s*.33,belt,z1],[s*.33,top-.038,z1+.56],[s*.33,top-.038,z2],[s*.33,sill,z2]])
-  if(s<0)kit.hoop(seat,m.rubber,-.46,belt-.085,z1+.268,.166,.021,-.29)
-  box(seat,m.trim,s*.58,sill-.03,z,.743,.114,length)
-  box(seat,m.rubber,s*.54,sill+.12,z+.04,.54,.17,.53)
-  box(seat,m.vent,s*.52,sill+.377,z+.269,.515,.61,.14,.15)
-  pod(seat,m.trim,s*.52,sill+.69,z+.305,.171,.137,.098)
+  box(seat,m.vent,s*(w-.11),sill-.022,z,.263,.048,length)
+  box(seat,m.chrome,s*(w-.086),sill+.002,z,.059,.01,length*.72)
+  // Hollow threshold and rubber door seals join the cabin floor.
+  for(const d of [z1,z2])box(seat,m.trim,s*(w-.101),(belt+sill)/2,d,.145,base,.038)
   box(seat,m.paint,s*.939*w,sill,z,.076,.065,length)
   bake(trim);bake(seat)
  }
@@ -116,6 +127,20 @@ function makeDoors(frame,shape,m,kit,originals){
 export function bodywork(body,id,m,kit){
  const {bloom,led}=kit,frame=body.children[0],shape=outline[id]
  const [w,,,,,,y,z,front]=shape
+ // A dark arched liner closes the gap above each tyre. It stays fixed to
+ // the unsteered body so the wheel can turn or move with the suspension.
+ const wells=new T.Group()
+ for(const joint of body.children.filter(o=>o.isGroup&&o.position.y>.2&&Math.abs(o.position.x)>.45)){
+  const {x,y:r,z:axle}=joint.position,s=Math.sign(x)
+  const rw=r+(id==='trail'?.052:id==='gt'?.063:.041)
+  const lip=id==='trail'?.33:.165
+  const rows=kit.steps(32,0,Math.PI,t=>{
+   const h=r+rw*Math.sin(t),d=axle+rw*Math.cos(t)
+   return [[s*w*.94,h,d],[s*w*.615,h,d],[s*w*.615,lip,d]]
+  })
+  kit.loft(wells,m.vent,rows,s>0)
+ }
+ kit.bake(wells);frame.add(wells)
  const originals=frame.children.filter(a=>a.isMesh&&(!a.material.map||a.geometry.attributes.position.count>50&&a.position.lengthSq()===0))
  // Project each lamp onto the body instead of guessing a flat bumper depth.
  frame.updateMatrixWorld(true)

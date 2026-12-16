@@ -1,8 +1,9 @@
+import {glazing,cabinDetail,tireSidewall,sinkCabin} from './automotive.js'
 import * as T from 'three'
 
 // RX-4. The same knobbly tyre serves on all four corners and on the swing gate.
 // Build the rim facing +Z, then turn it outboard when mounting it on the truck.
-function tyre(m,{mesh,cyl,box,hoop,bake}){
+function tyre(m,{mesh,cyl,box,hoop,bake,texture}){
   const {paint,rubber,vent,trim,chrome,metal}=m
   const wheel=new T.Group(),right=Math.PI/2
   const disk=(mat,z,r,h)=>cyl(wheel,mat,0,0,z,r,r,h,right,0,28)
@@ -35,6 +36,9 @@ function tyre(m,{mesh,cyl,box,hoop,bake}){
   disk(metal,.187,.054,.017)
   disk(vent,.196,.046,.008)
   at(paint,-.47,0,.202,.045,.015,.006)
+  const wall=new T.RingGeometry(.282,.394,64,3)
+  const tex=new T.MeshStandardMaterial({roughness:.89,map:tireSidewall('285 / 70 R19   A / T',texture)})
+  mesh(wheel,wall,tex,0,0,.157)
   bake(wheel)
   return wheel
 }
@@ -46,7 +50,7 @@ export function trail(body,m,kit){
   paint.emissive.set('#462003')
   paint.metalness=.32
   const pair=[-1,1],right=Math.PI/2,axles=[-1.46,1.42]
-  const frame=new T.Group()
+  const windows=glazing(),frame=new T.Group()
   body.add(frame)
   const bar=(...args)=>box(frame,...args)
   const edge=(...args)=>rail(frame,...args)
@@ -110,6 +114,7 @@ export function trail(body,m,kit){
         side(w-.031,lo,z),side(w-.225,lo-.019,z)]
     }
     const hull=steps(126,-2.295,2.18,row)
+    sinkCabin(hull,-.987,1.896,.843)
     plates(paint,hull,s<0)
     for(const sign of pair){
       const face=sign<0?hull[0]:hull[hull.length-1]
@@ -136,7 +141,7 @@ export function trail(body,m,kit){
     bar(metal,s*1.111,.294,-.013,.019,.039,1.814)
     // A wraparound greenhouse with sculpted roof rails and a floating rear quarter.
     const windowPath=(lo,hi,n=24)=>steps(n,lo,hi,z=>windowRow(s,z))
-    plates(glass,windowPath(-1.075,2.149,65),s<0)
+    plates(windows,windowPath(-1.075,2.149,65),s<0)
     plates(trim,windowPath(-.456,2.055,22).map(r=>r.slice(0,4).map(([x,y,z])=>[x*1.018,y+.015,z])),s<0)
     edge(trim,windowPath(-1.049,2.135).map(r=>r[6]),.026)
     edge(trim,windowPath(-1.026,2.101,39).map(r=>r[3]),.036,40)
@@ -275,6 +280,7 @@ export function trail(body,m,kit){
     flare.scale.z=.4
   }
   bake(frame)
+  cabinDetail(body,m,kit,'trail')
   contact(body,false)
   return ({dt,speed,steer,brake,boost})=>{
     for(const {joint,spin,front} of axlesMoving){

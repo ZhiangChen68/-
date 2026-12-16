@@ -1,3 +1,4 @@
+import {checkModels} from './models.mjs'
 import {styles} from '../styles.mjs'
 import { chromium } from 'playwright-core';
 import { build } from 'esbuild';
@@ -10,6 +11,7 @@ const page=await browser.newPage({viewport:{width:720,height:400}});
 page.on('pageerror',e=>console.error(String(e)));
 page.on('console',m=>{if(m.type()==='error') console.log(m.text())});
 await page.setContent(html);
+console.log(await page.evaluate(checkModels))
 if(process.env.WEATHER)await page.evaluate(value=>{
  const climate=window.testGame.climate
  climate.set('weather',value)

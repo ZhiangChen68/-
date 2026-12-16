@@ -1,0 +1,45 @@
+// Executed inside the offline browser harness. Inspect actual generated surfaces
+// in metres so a misplaced axle, a flat glass panel or a missing cabin fails CI.
+export function checkModels(){
+ const g=window.testGame
+ const spec={
+  model3:[4.720,1.442,2.875,1.584,1.584],
+  modely:[4.797,1.624,2.890,1.636,1.636],
+  porsche:[4.570,1.279,2.457,1.601,1.553],
+  ferrari:[4.611,1.206,2.650,1.677,1.646]
+ }
+ for(let i=8;i>=1;i--){
+  window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit'+i}))
+  const vehicle=g.vehicles.car,body=vehicle.body,id=g.p.car.id,frame=body.children[0]
+  const check=(v,msg)=>{if(!v)throw Error(id+' '+msg)}
+  const glass=frame.children.find(o=>o.material?.name==='glazing')
+  check(glass?.material?.transparent&&glass.material.opacity<.91,'missing transparent cabin glass')
+  check(frame.getObjectByName('passenger compartment')?.children.length>=3,'incomplete interior')
+  const mounts=body.children.filter(o=>o.isGroup&&o.position.y>.2&&Math.abs(o.position.x)>.45)
+  check(mounts.length===4,'wheel count')
+  const axle=z=>mounts.filter(o=>Math.sign(o.position.z)===z).sort((a,b)=>a.position.x-b.position.x)
+  const front=axle(-1),rear=axle(1)
+  const stroke={speed:8,steer:.2,dt:.05,opening:.91,car:g.p.car,time:0}
+  vehicle.animate(stroke)
+  check(front.every(a=>a.rotation.y<0)&&rear.every(a=>!a.rotation.y),'steering pivot')
+  check(mounts.every(a=>a.children[0].rotation.x<0),'wheel spin')
+  check(!glass.visible,'door did not open')
+  vehicle.animate({...stroke,speed:0,steer:0,opening:0})
+  check(glass.visible,'door did not latch')
+  if(!spec[id])continue
+  let low=5,high=-5,height=0
+  for(const mesh of frame.children){
+   if(!mesh.isMesh||mesh.material.map||mesh.material.transparent)continue
+   mesh.geometry.computeBoundingBox()
+   const box=mesh.geometry.boundingBox
+   low=Math.min(low,box.min.z);high=Math.max(high,box.max.z);height=Math.max(height,box.max.y)
+  }
+  const distance=(a,b)=>b.position.x-a.position.x
+  const measured=[high-low,height,rear[0].position.z-front[0].position.z,distance(...front),distance(...rear)]
+  const tolerance=[.04,.005,.001,.001,.001]
+  measured.forEach((n,k)=>check(Math.abs(n-spec[id][k])<tolerance[k],'dimension '+k+' = '+n))
+  const frontPlate=frame.getObjectByName('frontLicense')
+  check(frontPlate?.material.map&&frontPlate.material.map===frame.getObjectByName('license')?.material.map,'plate mismatch')
+ }
+ return '8 exteriors, glazing, hinges, steering, cabin and 4 sets of metric dimensions verified'
+}
