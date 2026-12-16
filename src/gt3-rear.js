@@ -1,20 +1,12 @@
 import * as T from 'three'
 import {shareEdge} from './automotive.js'
+import {gt3Letters} from './insignia.js'
 import {meshScreen} from './mesh-screen.js'
 
 const sat=T.MathUtils.smoothstep,pi=Math.PI
 
 export function gt3Script(frame,kit,x,y,z,w,h,angle=0){
- const map=kit.texture(512,136,c=>{
-  c.translate(50,8);c.transform(1,0,-.38,1,0,0)
-  c.fillStyle='#111319'
-  // Broad, slanted outlines keep the die-cut letters legible at a distance.
-  for(const d of [
-   'M139 24H78Q44 24 38 56Q32 89 67 89H108L112 69H71L75 49H146L135 108H59Q8 107 9 62Q11 3 76 3H147Z',
-   'M161 3H301L297 26H243L228 108H199L213 26H157Z',
-   'M320 4H428Q463 4 457 32Q455 48 428 55Q450 61 445 81Q439 108 404 108H298L302 86H398Q413 86 414 76Q416 65 397 65H342L346 44H401Q423 44 425 34Q427 25 408 25H315Z'
-  ])c.fill(new Path2D(d))
- })
+ const map=kit.texture(512,136,c=>gt3Letters(c))
  const mark=kit.mesh(frame,new T.PlaneGeometry(w,h),kit.led('#ffffff',{map,alphaTest:.26}),x,y,z,0,angle)
  mark.name='GT3 script'
  return mark
@@ -80,7 +72,7 @@ export function gt3Rear(frame,m,kit,{stop,reflector,flame}){
   // Meet the body at the actual final transverse section. A shared edge
   // prevents a hairline strip of paint between the skirt and the diffuser.
   const end=rows.at(-1),extent=Math.abs(end[11][0])
-  const skirt=x=>.338+.018*(1-sat(x,.141,.21))-.114*sat(x,.573,.802)
+  const skirt=x=>.347+.016*(1-sat(x,.141,.21))-.116*sat(x,.613,.792)-.007*sat(x,.812,.889)
   const taper=x=>1-Math.max(0,(x-.665)/(extent-.665))**2
   const section=x=>{
    const edge=sat(x,.69,extent),spine=.616-.036*x*x
@@ -143,7 +135,7 @@ export function gt3Rear(frame,m,kit,{stop,reflector,flame}){
   rail(metal,sensor,.00125)
   // Rounded red reflector feeding into a vertical finned exit channel.
   const marker=steps(42,0,1,t=>{
-   const x=.568+.259*t,y=.545-.021*t**4-.008*t,d=.011+.009*Math.sin(t*pi)**.47
+   const x=.644+.224*t,y=.563-.012*t**4-.007*t,d=.011+.009*Math.sin(t*pi)**.47
    return [flush(x-.003,y+d+.004,-.008),flush(x-.004,y+d+.005,.004),
     flush(x+.002,y+d,.008),flush(x+.008,y,.011),flush(x+.014,y-d,.009),
     flush(x+.012,y-d-.004,.004),flush(x+.014,y-d-.006,-.006)]
@@ -152,8 +144,8 @@ export function gt3Rear(frame,m,kit,{stop,reflector,flame}){
   surface(smoked,marker.map(r=>r.slice(2,5).map(([x,y,z])=>[x,y,z+.001])))
   rail(reflector,marker.map(([,,,p])=>[p[0],p[1]+.001,p[2]+.003]),.0054)
   const gill=(t,u,extra=0)=>{
-   const x=.799+.033*t+.009*Math.sin(t*pi),w=.021+.006*Math.sin(pi*t)
-   const y=.518-.291*t+.008*u*(1-t)
+   const x=.846+.013*t+.007*Math.sin(t*pi),w=.019+.006*Math.sin(pi*t)
+   const y=.545-.311*t+.006*u*(1-t)
    const d=.004+.008*u**4+extra
    return flush(x+u*w,y,d)
   }

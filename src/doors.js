@@ -1,7 +1,7 @@
 // Door edge functions are shared by the exterior cut, jambs and interior trim.
 // Coordinates are in the final body space, including the coupe's roof taper.
 export const sportOpenings={
- porsche:[.913,-.705,.527,.181,.784],
+ porsche:[.913,-.683,.478,.233,.865],
  ferrari:[.934,-.871,.271,.224,.869]
 }
 export const teslaOpenings={
@@ -20,7 +20,10 @@ export function doorLayout(id,shape){
  const ends=h=>{
   const k=clamp((h-sill)/span)
   if(tesla)return [z1-.016*k-.025*Math.sin(Math.PI*k),z2-.042*(1-k)-.032*Math.sin(Math.PI*k)]
-  if(gt)return [z1,z2-.35*(1-Math.sqrt(1-(1-clamp(k/.547))**2))]
+  if(gt){
+   const radius=Math.sqrt(1-(1-clamp(k/.724))**2)
+   return [z1-.031*Math.sin(Math.PI*k)+.101*k**7,z2-.367*(1-radius)+.079*Math.sin(Math.PI*k**1.57)]
+  }
   if(f8)return [z1-.021*Math.sin(Math.PI*k),z2-.041*(1-k)+.14*Math.sin(Math.PI*k)]
   if(drift)return [z1+.018-.026*Math.sin(Math.PI*k),z2-.155*(1-clamp(k/.34))**2+.01*k]
   if(coupe)return [z1+.011-.026*Math.sin(Math.PI*k),z2-.23*(1-clamp(k/.68))**2-.04*k]
@@ -82,7 +85,7 @@ export function doorTrim(s,shape,layout,panel,jamb,m,kit){
  // The two edges curve independently between the threshold and window rail.
  function point(u,t,dx=0,dy=0,dz=0){
   let z=mix(...ends(sill+t*span),u)
-  if(layout.rear||f8)for(let i=0;i<3;i++)z=mix(...ends(mix(sill,height(z),t)),u)
+  if(layout.rear||f8||gt)for(let i=0;i<3;i++)z=mix(...ends(mix(sill,height(z),t)),u)
   const taper=layout.rear?clamp((t-.916)/.084)*clamp((z-.918)/.308):0
   const h=mix(sill,height(z),t)-taper*(belt>1?.057:.049)
   return [s*(width(z,t)-dx-.026*taper),h+dy,z+dz]

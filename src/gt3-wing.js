@@ -1,20 +1,20 @@
 import * as T from 'three'
 
 const sides=[-1,1]
-const span=.748,station=.47,pi=Math.PI
-const nose=x=>1.837-.058*(x/span)**2
+const span=.726,station=.47,pi=Math.PI
+const nose=x=>1.723-.058*(x/span)**2
 const chord=x=>.341+.013*(x/span)**2
 function surface(x,t,upper){
  // Smooth, rounded leading edge, thin return and a short kicked-up lip.
  const depth=chord(x)
- const crown=1.119+.042*t-.021*Math.sin(pi*t)-.017*(x/span)**2
+ const crown=1.087+.034*t-.02*Math.sin(pi*t)-.015*(x/span)**2
  const r=.701*depth*(.2969*Math.sqrt(t)-.126*t-.3516*t*t+.2843*t**3-.1015*t**4)
  return [x,crown+upper*r+.006*t**21,nose(x)+t*depth]
 }
 
 // Gently splayed plates and the wing tip must share a plane even as the
 // outer chord rolls down. The lower edge is further out than the top.
-const tip=(y,z)=>span+.226*(1.113-y)+.019*(z-1.927)
+const tip=(y,z)=>span+.253*(1.075-y)+.019*(z-1.813)
 
 export function gt3Wing(frame,m,kit){
  const {loft,steps,mesh,facet,cyl,std}=kit
@@ -49,15 +49,15 @@ export function gt3Wing(frame,m,kit){
  }
  for(const s of sides){
   const plate=new T.Shape()
-  plate.moveTo(1.761,1.132)
-  plate.quadraticCurveTo(1.764,1.155,1.787,1.158)
-  plate.bezierCurveTo(1.908,1.158,2.052,1.176,2.141,1.173)
-  plate.quadraticCurveTo(2.151,1.171,2.149,1.157)
-  plate.lineTo(2.137,1.094)
-  plate.quadraticCurveTo(2.133,1.074,2.115,1.067)
-  plate.bezierCurveTo(2.046,1.031,2.015,1.028,1.958,1.044)
-  plate.lineTo(1.775,1.083)
-  plate.quadraticCurveTo(1.751,1.092,1.761,1.132)
+  plate.moveTo(1.647,1.094)
+  plate.quadraticCurveTo(1.65,1.117,1.673,1.12)
+  plate.bezierCurveTo(1.794,1.12,1.938,1.138,2.027,1.135)
+  plate.quadraticCurveTo(2.037,1.133,2.035,1.119)
+  plate.lineTo(2.023,1.056)
+  plate.quadraticCurveTo(2.019,1.036,2.001,1.029)
+  plate.bezierCurveTo(1.932,.993,1.901,.99,1.844,1.006)
+  plate.lineTo(1.661,1.045)
+  plate.quadraticCurveTo(1.637,1.054,1.647,1.094)
   profile(s,plate,m.paint,.0067,.0032,tip)
 
   // Wide radiused foot in the last channel of the engine grille.
@@ -77,17 +77,17 @@ export function gt3Wing(frame,m,kit){
   }
   // Forward-swept stem turns over the nose, leaving the lower foil clear.
   const arm=new T.Shape()
-  arm.moveTo(1.584,.862)
-  arm.bezierCurveTo(1.638,.944,1.702,1.083,1.767,1.137)
-  arm.bezierCurveTo(1.803,1.167,1.825,1.168,1.881,1.165)
-  arm.lineTo(1.956,1.16)
-  arm.quadraticCurveTo(1.97,1.157,1.968,1.144)
-  arm.lineTo(1.965,1.132)
-  arm.lineTo(1.841,1.137)
-  arm.bezierCurveTo(1.797,1.138,1.784,1.111,1.765,1.064)
-  arm.lineTo(1.726,.863)
+  arm.moveTo(1.556,.864)
+  arm.bezierCurveTo(1.584,.951,1.613,1.048,1.653,1.104)
+  arm.bezierCurveTo(1.677,1.134,1.711,1.134,1.767,1.131)
+  arm.lineTo(1.842,1.126)
+  arm.quadraticCurveTo(1.856,1.123,1.854,1.11)
+  arm.lineTo(1.851,1.098)
+  arm.lineTo(1.727,1.103)
+  arm.bezierCurveTo(1.682,1.104,1.678,1.08,1.682,1.031)
+  arm.lineTo(1.7,.863)
   arm.closePath()
-  const centre=y=>station+.024*T.MathUtils.smoothstep(y,.895,1.148)
+  const centre=y=>station+.024*T.MathUtils.smoothstep(y,.895,1.108)
   profile(s,arm,anodized,.015,.0036,centre)
   // The saddle straddles the upper camber. Its ends and fasteners sit on
   // the foil's sampled profile instead of cutting through the underside.
@@ -106,7 +106,7 @@ export function gt3Wing(frame,m,kit){
    cyl(wing,screws,x,y+.008,z,.0042,.0042,.0024,-.06,0,16)
    cyl(wing,m.vent,x,y+.0093,z,.002,.002,.001,-.06,0,6)
   }
-  for(const [z,y] of [[1.852,1.15],[1.934,1.147]]){
+  for(const [z,y] of [[1.738,1.116],[1.82,1.113]]){
    cyl(wing,m.vent,s*centre(y),y,z,.008,.008,.024,0,pi*.5,22)
    cyl(wing,screws,s*centre(y),y,z,.0051,.0051,.0247,0,pi*.5,6)
   }

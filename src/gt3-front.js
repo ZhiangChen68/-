@@ -149,17 +149,17 @@ export function gt3Nose(frame,m,kit){
   facet(frame,dark,skirt.at(-1))
   // Short upright tyre deflector and tapered side marker.
   const blade=steps(24,0,1,t=>{
-   const z=-1.798+.143*t,w=sample(hull,z)[1]
-   const h=.393-.019*t-.037*(1-t)**7
+   const z=-1.746+.091*t,w=sample(hull,z)[1]
+   const h=.471-.028*t-.048*(1-t)**6
    return [pt(w-.01,h,z),pt(w+.006,h-.007,z),pt(w+.017,h-.036,z),
     pt(w+.021,.229,z),pt(w+.017,.146,z),pt(w-.022,.148,z)]
   })
   skin(trim,blade)
   facet(frame,dark,blade[0]);facet(frame,trim,blade.at(-1))
   const marker=steps(28,0,1,t=>{
-   const z=-1.911+.248*t,x=sample(hull,z)[1],h=.465+.023*t
+   const z=-1.753+.212*t,x=sample(hull,z)[1],h=.594+.055*t
    const k=Math.sin(Math.PI*t)**.347
-   const w=(.008+.006*t)*k
+   const w=(.009+.007*t)*k
    return [pt(x-.002,h+w,z),pt(x+.004*k,h+.81*w,z),
     pt(x+.006*k,h,z),pt(x+.004*k,h-.87*w,z),pt(x-.002,h-w,z)]
   })

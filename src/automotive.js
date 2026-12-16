@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {horse,crest,teslaBadge} from './insignia.js'
+import {horse,gt3Letters,teslaBadge} from './insignia.js'
 const pi=Math.PI,tau=pi*2
 const sides=[-1,1]
 const tireMaps=new Map()
@@ -200,8 +200,12 @@ export function roadWheels(body,m,kit,axles,style){
  const crossover=style==='y',cap=crossover||style==='3'
  const f8=style==='f8',forged=f8||style==='gt3'
  const insignia=forged?std(0xffffff,.16,.4,{alphaTest:.2,map:kit.texture(192,192,c=>{
-  c.translate(96,96);c.scale(2,2)
-  if(f8){c.scale(.905,1.13);horse(c)}else crest(c)
+  if(f8){
+   c.translate(96,96);c.scale(1.81,2.26);horse(c)
+  }else{
+   c.translate(3,72);c.scale(.363,.39)
+   gt3Letters(c,'#e2e3e5')
+  }
  })}):null
  const brand=forged?kit.led('#ffffff',{alphaTest:.21,map:kit.texture(384,96,c=>{
   c.font=f8?'bold 80px Georgia':'bold italic 68px Arial';c.fillStyle='#201b19'
@@ -532,7 +536,7 @@ export function shapeSport(frame,id){
   const tuck=gt?.021*lower:nose?.048*lower:0
   let depth
   if(gt){
-   depth=z-(nose?-.059:.106)*smooth(u,1.57,2.354)
+   depth=z-(nose?-.044:.121)*smooth(u,1.57,2.354)
    depth+=nose?arc:-arc
   }else if(nose){
    // F8 front / rear overhangs are 1155 / 806 mm. Move the whole

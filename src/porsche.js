@@ -1,3 +1,4 @@
+import {sportOpenings,doorLayout} from './doors.js'
 import {gt3Wing} from './gt3-wing.js'
 import {coupeMirrors} from './door-mirror.js'
 import {frontStorage} from './frunk.js'
@@ -5,7 +6,7 @@ import * as T from 'three'
 import {gt3Rear,gt3Script} from './gt3-rear.js'
 import {gt3Hood,gt3Nose,gt3Headlamp} from './gt3-front.js'
 import {crest} from './insignia.js'
-import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,rollArches,runningLamps} from './automotive.js'
+import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,rollArches,runningLamps,plateCarrier} from './automotive.js'
 
 const sides=[-1,1], axles=[-1.267,1.19], radius=.368, arch=.385,rearRise=.035
 const {abs,sin,cos,PI,sqrt,max,min}=Math
@@ -15,6 +16,7 @@ const blend=(a,b,t)=>a+(b-a)*t
 export function porsche(body,m,kit){
  const {paint,glass,trim,metal,vent}=m
  const lamps=runningLamps(kit)
+ const opening=sportOpenings.porsche,door=doorLayout('porsche',opening)
  const {box,pod,loft,facet,sample,steps,bake,badge,contact,bloom,led}=kit
  const frame=new T.Group()
  body.add(frame)
@@ -35,20 +37,23 @@ export function porsche(body,m,kit){
  const hull=[
   [-2.278,.853,.474,.476,.407],[-2.186,.904,.521,.553,.472],
   [-2.01,.924,.585,.704,.538],[-1.779,.957,.635,.817,.606],
-  [-1.444,.968,.687,.865,.677],[-1.208,.968,.717,.868,.69],
-  [-.87,.957,.758,.831,.699],[-.693,.948,.773,.809,.709],
-  [-.223,.926,.79,.798,.708],[.274,.94,.802,.818,.711],
-  [.735,.988,.826,.889,.708],[1.218,1.02,.863,.95,.708],
+  [-1.444,.968,.709,.848,.677],[-1.208,.968,.756,.862,.691],
+  [-.87,.957,.824,.879,.71],[-.693,.948,.843,.882,.718],
+  [-.223,.926,.857,.897,.704],[.274,.94,.868,.91,.703],
+  [.735,.988,.884,.941,.736],[1.218,1.02,.889,.952,.756],
   [1.6,1.014,.895,.943,.712],[1.922,.995,.875,.908,.725],
   [2.14,.953,.87,.864,.723],[2.259,.889,.859,.827,.705]
  ]
  const roof=[
-  [-1.034,.685,.734,.742],[-.829,.775,.847,.772],
-  [-.44,.842,1.133,.79],[-.171,.854,1.277,.796],
-  [.084,.853,1.326,.8],[.337,.85,1.324,.807],
-  [.611,.85,1.272,.825],[.962,.848,1.14,.86],
-  [1.307,.81,.992,.895],[1.603,.76,.871,.899]
+  [-1.034,.705,.803,.838],[-.829,.768,.899,.873],
+  [-.623,.805,1.026,.89],[-.427,.819,1.172,.898],
+  [-.21,.823,1.282,.901],[-.043,.826,1.319,.905],
+  [.157,.832,1.329,.91],[.348,.84,1.31,.916],
+  [.583,.847,1.258,.927],[.866,.858,1.162,.943],
+  [1.107,.872,1.064,.961],[1.31,.855,.982,.969],[1.603,.773,.871,.902]
  ]
+ const post=opening[2],tip=1.186
+ const riseAt=z=>.016*T.MathUtils.smoothstep(z,post,tip)
  const storage=frontStorage(frame,m,kit,'porsche')
  const front=gt3Nose(frame,m,kit)
  const rear=gt3Rear(frame,m,kit,{stop,reflector,flame})
@@ -73,6 +78,22 @@ export function porsche(body,m,kit){
     pt((.973+.027*flush)*w,blend(line,bottom,.45),z),
     pt((.963+.037*flush)*w,blend(line,bottom,.73),z),
     pt((.97+.03*flush)*w,blend(line,bottom,.91),z),pt((.979+.021*flush)*w,bottom,z)]
+   // Invert the swept window edge so the seventh shoulder knot lands
+   // on the rubber at the foot of the frameless glass. Keep the inboard
+   // face below that knot instead of letting it show through the window.
+   const join=T.MathUtils.smoothstep(z,-.946,-.752)*(1-T.MathUtils.smoothstep(z,1.112,1.432))
+   if(join){
+    const u=z<-.18?(z+.18*.162)/.838:z>.774?(z-.774*.18)/.82:z
+    const [,span,,sill]=sample(roof,u),y=sill+riseAt(u)
+    const set=(i,x,h)=>{
+     row[i][0]=blend(row[i][0],s*x,join)
+     row[i][1]=blend(row[i][1],h,join)
+    }
+    set(5,.702*w,min(y-.068,row[5][1]))
+    set(6,span-.041,y-.036)
+    set(7,span+.001,y-.001)
+    set(8,max(span+.032,.919*w),y-.02)
+   }
    if(z<-2.055){
     const fade=T.MathUtils.smoothstep(z,-2.278,-2.055)
     for(let k=0;k<9;k++)row[k][1]=blend(h-.016*(row[k][0]/w)**2,row[k][1],fade)
@@ -98,8 +119,8 @@ export function porsche(body,m,kit){
   // the rear wing shoulders. A deep cabin cut would expose the liner.
   for(const row of rows)for(const p of row.slice(0,6)){
    const z=p[2]
-   const cover=T.MathUtils.smoothstep(z,.729,.991)*(1-T.MathUtils.smoothstep(z,1.386,1.528))
-   p[1]-=.067*cover*(1-T.MathUtils.smoothstep(Math.abs(p[0]),.52,.652))
+   const cover=T.MathUtils.smoothstep(z,.518,.722)*(1-T.MathUtils.smoothstep(z,1.444,1.525))
+   p[1]-=.112*cover*T.MathUtils.smoothstep(p[1],.39,.794)*(1-T.MathUtils.smoothstep(abs(p[0]),.624,.727))
   }
   const skin=gt3Hood({frame,m,s,rows,kit,bow,storage,top})
   for(const row of [rows.at(-1)]){
@@ -149,26 +170,38 @@ export function porsche(body,m,kit){
   const canopy=z=>{
    const [,w,h,b]=sample(roof,z),k=max(.01,h-b)
    const sweep=.162*sat(-z-.18)-.18*sat(z-.774)
-   const up=(x,f)=>pt(w*x,h-k*f,z+sweep*x*x)
-   return [up(0,0),up(.37,.014),up(.603,.048),up(.717,.083),up(.775,.122),up(.817,.178),
-    up(.848,.253),up(.925,.59),up(.98,.858),up(1,1),pt(w,b-.08,z+sweep)]
+   const cowl=T.MathUtils.smoothstep(-z,.137,1.012)
+   const up=(x,f,flair=0)=>pt(w*x+flair*cowl,h-k*f,z+sweep*x*x)
+   return [up(0,0),up(.37,.013,.049),up(.603,.041,.079),up(.717,.064,.151),
+    up(.775,.086,.143),up(.817,.117,.126),up(.848,.161,.104),
+    up(.925,.573,.043),up(.98,.852,.017),up(1,1),pt(w,b-.07,z+sweep)]
   }
   loft(frame,windowGlass,steps(8,-1.034,-.887,canopy),s<0)
-  const panes=steps(52,-.887,.478,canopy)
+  const paneAt=z=>{
+   const pane=canopy(z)
+   const f=T.MathUtils.smoothstep(z,.138,post)*(1-T.MathUtils.smoothstep(z,post,tip))
+   for(let i=6;i<9;i++)pane[i][2]+=(9-i)*.019*f
+   return pane
+  }
+  const panes=steps(52,-.887,post,paneAt)
   loft(frame,windowGlass,panes.map(a=>a.slice(0,7)),s<0)
   // Trim the rear screen at the actual parcel shelf. The quarter window
   // ends at the pillar, not behind the grille or through the engine lid.
   const glassEnd=1.487
   const backPane=z=>canopy(z).slice(0,4)
   loft(frame,windowGlass,steps(41,.478,glassEnd,backPane),s<0)
+  // Close the quarter light on an elliptical sweep. Sample the last
+  // centimetres more tightly so the rubber rounds the corner in one piece.
   const quarter=z=>{
-   const pane=canopy(z),slide=sat((z-.559)/.687)**1.5
-   return pane.slice(6).map((point,i)=>{
-    if(i===4)return point
-    return point.map((value,k)=>blend(value,pane[9][k],slide))
-   })
+   const a=paneAt(z),t=sat((z-.651)/(tip-.651))
+   const shrink=1-Math.sqrt(1-t**4),u=riseAt(z)
+   const rim=a[9].map((v,k)=>v+(k===1?u:0))
+   return a.slice(6,10).map((p,i)=>p.map((v,k)=>
+    blend(v+(k===1?u*i/3:0),rim[k],shrink)))
   }
-  loft(frame,windowGlass,steps(32,.478,1.242,quarter),s<0)
+  const cuts=steps(48,0,PI/2,t=>post+(tip-post)*sin(t))
+  const fixed=cuts.map(quarter)
+  loft(frame,windowGlass,fixed,s<0)
   const seal=backPane(glassEnd)
   const inner=steps(13,1.427,glassEnd,z=>backPane(z).map(([x,y,t])=>[x,y-.003,t]))
   loft(frame,m.rubber,inner,s>0)
@@ -185,15 +218,20 @@ export function porsche(body,m,kit){
   }),s>0)
   const sideGlass=frame.children.length
   loft(frame,windowGlass,panes.map(a=>a.slice(6)),s<0)
-  rail(trim,panes.map(a=>a[9]),.016,43)
+  rail(trim,panes.map(a=>a[9]),.009,56)
   kit.collectDoor(frame,sideGlass,s,'side glass')
   loft(frame,paint,steps(25,-.214,.613,z=>canopy(z).slice(0,6).map(([x,y,t])=>[x,y+.01,t])),s<0)
-  const jamb=steps(61,-1.032,glassEnd,z=>{
-   const path=canopy(z),u=sat((z-.559)/.687)**1.5
-   const raise=.009*(1-T.MathUtils.smoothstep(z,.744,glassEnd))
-   return [...path.slice(3,7).map(([x,y,t])=>[x+raise*s,y+raise,t]),
-    [blend(path[6][0],path[9][0],u)+.012*s,blend(path[6][1],path[9][1],u),blend(path[6][2],path[9][2],u)],
-    [blend(path[6][0],path[9][0]+.053*s,u)+.008*s,blend(path[6][1],path[9][1]-.038,u),blend(path[6][2],path[9][2],u)]]
+  const head=steps(52,-.887,post,z=>z).concat(cuts.slice(1))
+  const jamb=[...steps(8,-1.034,-.887,z=>z).slice(0,-1),...head,...steps(19,tip,glassEnd,z=>z).slice(1)].map(z=>{
+   const path=paneAt(z),u=T.MathUtils.smoothstep(z,post,tip)
+   const raise=.008*(1-T.MathUtils.smoothstep(z,.744,glassEnd))
+   const [x,y,d]=z<=tip?quarter(z)[0]:bodyRow(path[9][2])[7]
+   const [a,b,c]=path[5]
+   const drop=T.MathUtils.smoothstep(z,tip,glassEnd)
+   return [...path.slice(3,6).map(([x,y,t])=>[x+raise*s,y+raise,t]),
+    [blend(a,x,.46)+s*(.014+.015*u),blend(b,y,.423)+.009,blend(c,d,.46)],
+    [x+.006*s,y+drop*.004,d],
+    [x+.002*s+.037*s*drop,y-.004-.038*drop,d]]
   })
   const rim=jamb.at(-1)
   const edge=lowerFrame.at(-1),depth=edge.at(-1)[2]-rim[0][2]
@@ -212,42 +250,53 @@ export function porsche(body,m,kit){
   rail(trim,fabric.map(r=>r[1]),.005,46)
   loft(frame,m.rubber,steps(29,-.216,.616,z=>canopy(z).slice(0,5).map(([x,y,d])=>[x,y-.014,d])),s>0)
   rail(trim,jamb.map(a=>a[0]),.007,58)
-  rail(trim,jamb.slice(3,56).map(a=>a[4]),.014,56)
-  rail(trim,steps(27,.478,1.242,z=>canopy(z)[9]),.016,27)
-  rail(trim,canopy(.478).slice(6,10),.026,12)
+  rail(trim,[...head.map(z=>quarter(z)[0]),...fixed.slice(0,-1).reverse().map(a=>a[3])],.0084,148)
+  rail(trim,paneAt(post).slice(6,10),.019,12)
   rail(trim,canopy(-.887).slice(0,7),.011)
   rail(vent,canopy(.607).slice(0,4).map(([x,y,z])=>[x,y-.003,z]),.006)
   for(let j=0;j<9;j++)rail(metal,canopy(.725+.067*j).slice(0,4),.0018)
-  // Subtle die line rising over the rear quarter and the slanted door seam.
-  const cut=steps(35,.188,.77,t=>{
-   const z=.176+.348*Math.sqrt(1-(1-sat((t-.188)/.339))**2)+.014*(t-.48)
+  // Follow the flare all the way to the sill. Invert the height part of
+  // shapeSport so the cut on the moving door meets the painted shut lines.
+  function flank(z,y,d=.0014){
    const row=bodyRow(z)
-   const pair=row.slice(8)
-   let i=0;while(i<pair.length-2&&pair[i+1][1]>t)i++
-   const a=pair[i],b=pair[i+1]
-   return [blend(a[0],b[0],sat((a[1]-t)/Math.max(.001,a[1]-b[1])))+.002*s,t,z]
-  })
-  // Return both shut lines along the shoulder until they meet the
-  // window rubber. A free end above the shoulder would cast a thin shadow.
-  const backEdge=bodyRow(.527)
-  const seam=(row,first,last)=>row.slice(first,last).map(([x,y,z])=>[x+s*.001,y+.0009,z])
-  rail(vent,[...cut,...seam(backEdge,8,10).reverse(),
-   ...steps(8,.854,.807,x=>top(x,.527-.042*(.854-x)/.047,.001))],.0027,79)
-  rail(vent,steps(18,-.714,.177,z=>{
-   const row=bodyRow(z)
-   return [row.at(-2)[0]+s*.005,.19,z]
-  }),.0036)
-  // Retractable flush handle, circular fuel flap and concealed latch.
-  if(s>0){
-   const filler=steps(50,0,PI*2,t=>top(.859+.059*sin(t),-1.063+.096*cos(t),.0032))
-   rail(trim,filler,.0021,52)
+   let k=z>-.811?7:6
+   while(k<row.length-2&&row[k+1][1]>y)k++
+   const a=row[k],b=row[k+1],t=sat((a[1]-y)/max(.00001,a[1]-b[1]))
+   return [blend(a[0],b[0],t)+s*d,y,z]
   }
-  const lead=bodyRow(-.705)
-  rail(trim,[top(.775,-.705,.001),...seam(lead,7,16),
-   [lead[15][0],.19,-.705]],.0029,58)
-  const gap=sample(hull,.346)[1]
-  pod(frame,trim,gap*s,.719,.365,.012,.022,.08)
-  pod(frame,paint,(gap+.006)*s,.72,.368,.016,.019,.088)
+  const raw=y=>{
+   let h=y/.951
+   for(let j=0;j<2;j++)h=(y-.005*T.MathUtils.smoothstep(h,.12,.81))/.951
+   return h
+  }
+  const base=opening[3]
+  for(const i of [0,1]){
+   const line=steps(72,0,1,t=>{
+    const y=blend(base,i?.877:.846,i?t**1.86:t)
+    return flank(door.ends(y)[i],raw(y),.0011)
+   })
+   rail(trim,line,.00225,82)
+  }
+  rail(trim,steps(36,...door.ends(base),z=>flank(z,raw(base),.0012)),.0023)
+  // The lid sits below the fender crown, with an elliptical return
+  // as the surface turns down to the wheel opening.
+  if(s>0){
+   const filler=steps(62,0,2*PI,t=>{
+    const z=-.941+.101*cos(t),y=sample(hull,z)[3]-.072+.054*sin(t)
+    return flank(z,y,.0011)
+   })
+   rail(trim,filler,.0019,70)
+  }
+  const release=steps(38,0,PI,t=>{
+   const z=.384-.095*cos(t),round=sin(t)**.546
+   const h=.72+.003*cos(t),w=.019*round
+   return [flank(z,h-w,.003),flank(z,h-w*.706,.006),flank(z,h-w*.394,.01),
+    flank(z,h+w*.335,.011),flank(z,h+w*.891,.005),flank(z,h+w,.001)]
+  })
+  loft(frame,trim,release.map(r=>r.slice(0,3)),s<0)
+  loft(frame,paint,release.map(r=>r.slice(2)),s<0)
+  rail(vent,release.map(r=>r[0]),.002,40)
+  rail(trim,release.map(r=>r.at(-1)),.0018,40)
   const sill=steps(40,axles[0]+arch,axles[1]-arch,z=>{
    const x=sample(hull,z)[1]
    return [pt(x-.036,.182,z),pt(x+.009,.153,z),pt(x+.019,.105,z),pt(x-.29,.122,z)]
@@ -255,7 +304,7 @@ export function porsche(body,m,kit){
   loft(frame,trim,sill,s<0)
   for(const row of [sill[0],sill.at(-1)])facet(frame,trim,row)
   rail(paint,sill.map(row=>row[1]),.007)
-  gt3Script(frame,kit,s*.941,.226,-.586,.164,.041,s*PI*.5)
+  gt3Script(frame,kit,...flank(-.554,.281,.004),.155,.034,s*PI*.5)
   kit.collectDoor(frame,frame.children.length-1,s,'door lettering')
   front({s,pt,hull,sample,rail,rows,panel:skin,axle:axles[0],arch})
   // Rear glass to engine deck. The vertical vanes echo the raised centre brake light.
@@ -271,10 +320,6 @@ export function porsche(body,m,kit){
  }
  box(frame,vent,0,.143,0,1.26,.056,3.98)
  // Tail script and recessed number plates.
- box(frame,trim,0,.361,-2.313,.498,.157,.061)
- badge(frame,0,.361,-2.347,.457,.137,'P J  •  9 1 1','#1b2a40','#f7fafe',PI).name='frontLicense'
- box(frame,trim,0,.49,2.309,.486,.145,.026)
- badge(frame,0,.49,2.326,.458,.126,'PJ • 911','#142136','#edf3ff')
  // Follow the actual lamp and bumper curvature. A flat label would hover
  // beyond the lens at both ends when viewed across the rear quarter.
  const conform=(label,w,h,segments,place)=>{
@@ -295,6 +340,10 @@ export function porsche(body,m,kit){
  bake(frame)
  rollArches(frame,axles,arch,.38,.019)
  shapeSport(frame,'porsche')
+ plateCarrier(frame,m,kit,-1,.44,.348,-2.296,x=>-2.231+.15*x*x)
+ badge(frame,0,.348,-2.297,.44,.132,'P J  •  9 1 1','#1b2a40','#f7fafe',PI).name='frontLicense'
+ plateCarrier(frame,m,kit,1,.44,.472,2.199,x=>2.156-.184*x*x)
+ badge(frame,0,.472,2.2,.44,.132,'PJ • 911','#181d2c','#edf3ff')
  gt3Wing(frame,m,kit)
  coupeMirrors(frame,m,kit,false)
  mountLid()

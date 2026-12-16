@@ -167,7 +167,7 @@ export function frontStorage(shell,m,kit,id){
   bay.children.find(o=>o.material===trim).name='storage rim'
   const pivot=point(0,.995,.023)
   const lower=point(.89,.766,.095),upper=point(.865,.338,.029)
-  const correct=([x,y,z])=>gt?[x*.956,y*.951+.005,z+.042*smooth(-z,1.57,2.354)]:[x,y,z]
+  const correct=([x,y,z])=>gt?[x*.956,y*.951+.005,z+.027*smooth(-z,1.57,2.354)]:[x,y,z]
   return ()=>hinge(shell,lid,m,kit,correct(pivot),gt?1.192:suv?1.293:1.251,correct(lower),correct(upper))
  }
  return {lid,skin,finish}

@@ -41,7 +41,7 @@ export function checkModels(){
    c.set('weather',weather);c.data.minute=minute;c.update(0,false,true)
   }
  }
- const overhang={model3:[.868,.977],modely:[.896,1.011],ferrari:[1.155,.806]}
+ const overhang={model3:[.868,.977],modely:[.896,1.011],porsche:[1.037,1.076],ferrari:[1.155,.806]}
  const spec={
   model3:[4.720,1.442,2.875,1.584,1.584,1.848],
   modely:[4.797,1.624,2.890,1.636,1.636,1.92],
@@ -260,6 +260,22 @@ export function checkModels(){
   for(const h of rearHinges){
    check(h.getObjectByName('rear side glass').children.every(o=>o.position.y===0),'rear glass did not seal')
   }
+  if(id==='porsche'){
+   const edges=hinges.map(hinge=>{
+    const mirror=hinge.getObjectByName('door mirror')
+    const world=frame.position.clone()
+    let w=0
+    for(const part of mirror.children){
+     const p=part.geometry.attributes.position
+     for(let j=0;j<p.count;j++){
+      frame.worldToLocal(part.localToWorld(world.fromBufferAttribute(p,j)))
+      w=Math.max(w,Math.abs(world.x))
+     }
+    }
+    return w
+   })
+   check(Math.abs(edges[0]+edges[1]-2.033)<.001,'width across mirrors '+edges)
+  }
   const seat=frame.getObjectByName('passenger compartment').userData.seat
   const eye=frame.position.clone().set(seat.x,seat.y+.717*seat.scale+seat.eye,seat.z+.022*seat.scale)
   body.updateWorldMatrix(true,true)
@@ -434,13 +450,13 @@ export function checkModels(){
    check(foil&&wing.visible,'missing painted airfoil')
    foil.geometry.computeBoundingBox()
    const {min,max}=foil.geometry.boundingBox
-   check(max.x-min.x>1.5&&max.x-min.x<1.6&&max.y>1.16&&max.y<1.19&&min.y>1,'rear wing profile')
+   check(max.x-min.x>1.49&&max.x-min.x<1.52&&max.y>1.132&&max.y<1.143&&min.y>.99&&max.z>2.06&&max.z<2.074,'rear wing profile')
    for(const name of ['swan neck','wing saddle']){
     const support=wing.children.find(o=>o.material.name===name)
     check(support,'missing '+name)
     support.geometry.computeBoundingBox()
     const {min,max}=support.geometry.boundingBox
-    check(min.x<-.47&&max.x>.47&&min.y<.875&&max.y>1.11,'detached '+name)
+    check(min.x<-.47&&max.x>.47&&min.y<.875&&max.y>1.1,'detached '+name)
    }
    const options=frame.children.filter(o=>o.userData.rearAccessory)
    for(const slot of [1,2,0]){
@@ -448,11 +464,39 @@ export function checkModels(){
     check(wing.visible===!slot&&options.length===2&&options.every((o,i)=>o.visible===(slot===i+1)),'wing swap '+slot)
    }
    body.updateWorldMatrix(true,true)
+   const neck=wing.children.find(o=>o.material.name==='swan neck')
+   const joint=wing.children.find(o=>o.material.name==='wing saddle')
+   // Follow both supports at the foot and where they wrap over the wing.
+   // The pad backs the arm but the blade's lower surface must stay clear.
+   for(const s of [-1,1])for(const top of [false,true]){
+    const x=s*(top?.494:.47)
+    for(const z of top?[1.73,1.76,1.799,1.836]:[1.58,1.627,1.661,1.69]){
+     g.cast.set(frame.localToWorld(frame.position.clone().set(x,1.5,z)),frame.position.clone().set(0,-1,0).transformDirection(frame.matrixWorld))
+     const hits=g.cast.intersectObject(neck,false)
+     const saddle=g.cast.intersectObject(joint,false)[0]
+     const base=g.cast.intersectObject(top?foil:panels,false)
+     check(hits.length>=2&&saddle&&base.length,'unmounted support '+[x,z])
+     check(hits[0].distance<saddle.distance&&hits.at(-1).distance>saddle.distance,'floating bracket '+[x,z])
+     const d=base[0].distance-saddle.distance
+     check(top?d>.004&&d<.01&&hits.at(-1).distance<base.at(-1).distance:d>.024&&d<.064,'invalid mount '+[x,z,d])
+    }
+   }
+   const floor=panels.geometry.attributes.position
+   for(let j=0;j<floor.count;j++){
+    if(floor.getZ(j)>.55&&floor.getZ(j)<.803&&Math.abs(floor.getX(j))<.47)check(floor.getY(j)>.125,'shelf below cabin floor')
+   }
    for(const x of [0,-.293,.293,-.417,.417])for(const z of [1.021,1.18,1.34]){
     g.cast.set(frame.localToWorld(frame.position.clone().set(x,1.5,z)),frame.position.clone().set(0,-1,0).transformDirection(frame.matrixWorld))
     const window=g.cast.intersectObject(glass,false)[0]
     const paint=g.cast.intersectObject(panels,false)[0]
     check(window&&(!paint||window.distance+.019<paint.distance),'blocked rear window '+[x,z,window?.distance,paint?.distance])
+   }
+   const cabin=frame.getObjectByName('passenger compartment')
+   for(const x of [-.391,-.193,.059,.241,.412])for(const z of [.739,.815,.93,1.043,1.217,1.347]){
+    g.cast.set(frame.localToWorld(frame.position.clone().set(x,.884,z)),frame.position.clone().set(0,-1,0).transformDirection(frame.matrixWorld))
+    const shelf=g.cast.intersectObject(cabin,true)[0]
+    const shell=g.cast.intersectObject(panels,false)[0]
+    check(shelf&&shelf.distance<.088&&(!shell||shelf.distance+.008<shell.distance),'body through shelf '+[x,z,shelf?.distance,shell?.distance])
    }
   }
   if(engine)check(frame.getObjectByName('nose emblem')?.material.map,'missing enamel insert')
@@ -536,7 +580,7 @@ export function checkModels(){
      if(id==='modely')check(below.every(n=>n>40),'missing separate lower lenses')
     }
    }
-   if(fourDoor||engine){
+   {
     body.updateWorldMatrix(true,true)
     const solid=frame.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent)
     for(const rear of [false,true]){
@@ -735,5 +779,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 wing and rear glass, 6 plate carriers, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 30 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 8 plate carriers, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
 }

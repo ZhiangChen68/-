@@ -49,3 +49,14 @@ export const teslaLetters=[
   [[[1,17],[4,17],[4,2.4],[19,2.4],[17.5,0],[1,0]]],
   [[[0,17],[20,17],[18.6,14.6],[1.4,14.6]],[[.6,0],[.6,10.2],[19.4,10.2],[19.4,0],[16.6,0],[16.6,7.7],[3.4,7.7],[3.4,0]]]
  ]
+
+export function gt3Letters(c,color='#111319'){
+ c.translate(50,8);c.transform(1,0,-.38,1,0,0)
+ c.fillStyle=color
+ // Broad, slanted outlines keep the die-cut letters legible at a distance.
+ for(const d of [
+  'M139 24H78Q44 24 38 56Q32 89 67 89H108L112 69H71L75 49H146L135 108H59Q8 107 9 62Q11 3 76 3H147Z',
+  'M161 3H301L297 26H243L228 108H199L213 26H157Z',
+  'M320 4H428Q463 4 457 32Q455 48 428 55Q450 61 445 81Q439 108 404 108H298L302 86H398Q413 86 414 76Q416 65 397 65H342L346 44H401Q423 44 425 34Q427 25 408 25H315Z'
+ ])c.fill(new Path2D(d))
+}
