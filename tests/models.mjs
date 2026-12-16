@@ -413,6 +413,26 @@ export function checkModels(){
     check(full>.84&&second.material.color.r<.02,'high beam stayed on')
     body.updateWorldMatrix(true,true)
     const solid=frame.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent)
+    for(const assembly of turn){
+     const lamp=assembly.getObjectByName('side indicator'),s=assembly.userData.indicator
+     check(lamp&&lamp.material.color.r>.9,'missing side repeater')
+     const p=lamp.geometry.attributes.position
+     for(const t of [.22,.45,.61,.8]){
+      const target=frame.position.clone().fromBufferAttribute(p,Math.floor(p.count/3*t)*3+1)
+      check(s*target.x>.86&&target.z<-.99&&target.z>-1.21,'side indicator misplaced')
+      const outward=target.clone().set(s,.06,.1).transformDirection(frame.matrixWorld)
+      g.cast.set(frame.localToWorld(target).addScaledVector(outward,.05),outward.negate())
+      const hit=g.cast.intersectObjects(solid,false)[0]
+      check(hit&&hit.distance>.05&&hit.distance<.058,'buried or floating repeater '+[s,t,hit?.distance])
+     }
+     for(const x of [.511,.562,.616,.674]){
+      const y=id==='modely'?.434-.101*(x-.5):.321-.05*(x-.5)
+      const p=frame.localToWorld(frame.position.clone().set(x*s,y,2.63))
+      g.cast.set(p,frame.position.clone().set(0,0,-1).transformDirection(frame.matrixWorld))
+      const hit=g.cast.intersectObjects(solid,false)[0]
+      check(hit?.object.material.color.getHex()===0x8f0917,'rear reflector covered at '+[s,x,y,hit?.object.material.color.getHexString()])
+     }
+    }
     // Aim through the cover at the centre of each projector. Mask or body
     // geometry pushed out in front of the light should fail this test.
     for(const o of [optics,second])for(const s of [-1,1]){

@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {teslaOptics} from './tesla-optics.js'
+import {teslaOptics,sideRepeater} from './tesla-optics.js'
+import {rearValance} from './tesla-valance.js'
 import {frontStorage} from './frunk.js'
 import {fascia,bumperTrim,plateMount,rearLetters} from './tesla-fascia.js'
 import {doorLayout,rearDoor,teslaOpenings} from './doors.js'
@@ -50,14 +51,14 @@ const roof3=[
  [.185,1.436,1.348,.651,.709],[.402,1.442,1.356,.638,.706],
  [.671,1.424,1.33,.628,.704],[.932,1.381,1.291,.605,.712],
  [1.215,1.306,1.219,.592,.715],[1.43,1.238,1.157,.585,.709],
- [1.551,1.197,1.116,.579,.706],[1.844,1.092,1.062,.564,.676]
+ [1.551,1.197,1.129,.579,.706],[1.844,1.092,1.062,.564,.676]
 ]
 const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
 const mix=(a,b,k)=>a+(b-a)*k
 const sides=[-1,1]
 export function tesla(body,m,kit,suv,finish){
  const {paint,vent,metal,trim}=m
- const {box,rail,facet,steps,sample,loft,pod,bake,bloom,contact,led,std}=kit
+ const {box,rail,facet,steps,sample,loft,bake,bloom,contact,led,std}=kit
  const id=suv?'modely':'model3',shell=new T.Group()
  body.add(shell)
  paint.color.set(suv?0xe4e7ed:0xb50c27)
@@ -103,6 +104,7 @@ export function tesla(body,m,kit,suv,finish){
  const stop=led(0xff2936,{side:T.DoubleSide}),reflector=std(0x8f0917,.26,.212,{side:T.DoubleSide,emissive:0x3b0307})
  const charge=led(0x52ecff,{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
  const storage=frontStorage(shell,m,kit,id)
+ const repeaters=[]
  const frame={storage,optics,suv,profile,frontCut,rearCut,floor,shell,stop,reflector,charge,silk,seam,m,kit}
 
  for(const s of sides){
@@ -145,6 +147,12 @@ export function tesla(body,m,kit,suv,finish){
     pt(mix(outer,edge,.744)+.01*dy/.4,mix(glassTop,sill[1],.733),z),sill]
    // Beyond the quarter glass the roof rail and C-pillar form one metal
    // surface. A collapsing strip here would fold back under the roof.
+   // Close the quarter light on the sill with no inverted triangles.
+   // The front edge of the painted return shares its four end vertices.
+   const tip=smooth(windowEnd-.039,windowEnd,z)
+   if(tip>0)for(let j=9;j<12;j++){
+    row[j]=row[j].map((v,i)=>mix(v,sill[i],tip))
+   }
    const k=smooth(windowEnd,windowEnd+.116,z)
    if(k>0)for(let j=6;j<12;j++){
     const u=[.09,.238,.415,.59,.758,.895][j-6]
@@ -190,20 +198,24 @@ export function tesla(body,m,kit,suv,finish){
    run(mat,a,b,37,z=>roofAt(z).slice(0,6))
   }
   run(paint,start,-1.013,11,z=>roofAt(z).slice(9))
-  run(paint,windowEnd,end,24,z=>roofAt(z).slice(9))
+  const pillarZ=steps(24,windowEnd,end,z=>z)
+  surf(paint,pillarZ.map(z=>roofAt(z).slice(9)))
   // Keep the fixed quarter light on the body when the rear door swings.
   const middle=[upperPost,post+.072,post+.036,post]
   const rearPost=[quarter-.039,quarter-.026,quarter-.013,quarter]
+  const turn=windowEnd-.054
   for(const [a,b,mat,part] of [[Array(4).fill(-1.013),middle,shade,'side glass'],
    [middle,rearPost,privacy,'rear side glass'],[rearPost,Array(4).fill(windowEnd),privacy,null]]){
    const from=shell.children.length
    const pane=steps(40,0,1,t=>a.map((edge,j)=>roofAt(mix(edge,b[j],t))[j+9]))
    surf(mat,pane)
-   line(silk,trace(12,a[3],b[3],.004,.003),.014)
-   line(metal,trace(12,Math.max(-.94,a[3]),Math.min(b[3],windowEnd-.024),.006,-.005),.0035)
+   if(part)line(silk,trace(12,a[3],b[3],.004,.003),.012)
+   line(metal,trace(12,Math.max(-.94,a[3]),Math.min(b[3],turn+.009),.006,-.005),.0035)
    if(part)kit.collectDoor(shell,from,s,part,mat===privacy)
   }
-  run(paint,start,end,88,z=>roofAt(z).slice(5,10))
+  const railZ=[...steps(82,start,rearPost[0],z=>z),
+   ...steps(40,rearPost[0],windowEnd,z=>z).slice(1),...pillarZ.slice(1)]
+  surf(paint,railZ.map(z=>roofAt(z).slice(5,10)))
   // A padded rail follows the underside of the roof, with a separate
   // return along the glass seal, so body paint stops at the opening.
   run(headliner,start+.06,end-.04,69,z=>{
@@ -212,7 +224,23 @@ export function tesla(body,m,kit,suv,finish){
   })
   line(seam,trace(5,start,end,.002,.001),.005)
   for(const z of [start,cross,header,end])line(silk,roofAt(z).slice(0,6),z===header?.005:.01)
-  line(silk,trace(9,-1.03,windowEnd,.005),.013)
+  // One continuous rubber gasket turns back on itself at the quarter
+  // light. The small radius is pressed against the outside of the glass.
+  line(silk,trace(9,-1.03,rearPost[0],.005),.0116,103)
+  const seal=trace(9,rearPost[0]-.004,turn,.005)
+  const foot=trace(12,turn,quarter,.004,.003)
+  const tip=roofAt(windowEnd-.005)[12],center=[tip[0]+.005*s,tip[1]+.002,tip[2]]
+  const curve=(a,b,up)=>{
+   const tangent=.029/(a[2]-b[2])
+   const p=a.map((v,i)=>v+(v-b[i])*tangent)
+   const q=[center[0]-up*.003*s,center[1]+up*(suv?.011:.008),center[2]]
+   return steps(24,0,1,t=>{
+    const u=1-t
+    return a.map((v,i)=>v*u**3+3*t*u*(u*p[i]+t*q[i])+center[i]*t**3)
+   })
+  }
+  const arc=[...curve(seal.at(-1),seal.at(-2),1),...curve(foot[0],foot[1],-1).reverse().slice(1)]
+  line(silk,[...seal,...arc.slice(1,-1),...foot],.0115,237)
   for(const [top,bottom,width] of [[upperPost,post,.063],[quarter-.039,quarter,.026]]){
    const pillar=steps(16,0,1,t=>{
     const z=mix(top,bottom,t)
@@ -255,20 +283,6 @@ export function tesla(body,m,kit,suv,finish){
    surf(trim,outline)
    for(const a of [0,3])line(silk,outline.map(p=>p[a]),.0023,36)
   }
-  const camera=flank(-1.107,suv?.862:.75,.001)
-  const [x,y,z]=camera
-  const lens=steps(27,0,1,t=>{
-   const q=z-.087+.174*t,h=.081*Math.sin(Math.PI*t**.644)**.479*(1-.929*t)
-   const a=.007+.014*t,b=.006+.004*Math.sin(Math.PI*t)
-   return [[x-s*.004,y+a+.005,q],[x+s*.005,y+a,q],[x+s*b,y+a-.109*h,q],
-    [x+s*b,y+a-.763*h,q+.034*(1-t)*Math.sin(Math.PI*t)**.317],
-    [x+s*.001,y+a-h,q+.042*(1-t)*Math.sin(Math.PI*t)**.317],[x-s*.01,y+a-.86*h,q]]
-  })
-  surf(silk,lens)
-  line(metal,lens.map(a=>a[1]),.0021)
-  line(vent,lens.map(a=>a[4]),.002)
-  pod(shell,silk,x+.012*s,y-.014,z-.028,.007,.019,.023)
-  pod(shell,m.glass,x+.016*s,y-.013,z-.023,.005,.011,.012)
   // A short triangular sail runs into the lower bezel. The painted
   // cap wraps over the lens and tucks underneath the rear opening.
   const mw=suv?1.064:1.044,my=suv?1.166:1.028,mz=suv?-.708:-.716
@@ -394,7 +408,9 @@ export function tesla(body,m,kit,suv,finish){
    if(suv)rearLetters(ctx,tail,1.103,y=>.025-.234*(y-1.103))
    else rearLetters(ctx,tail,.896,()=>.0015)
   }
+  rearValance({...ctx,tail})
   finish({...ctx,nose,tail})
+  repeaters.push(sideRepeater({...ctx,flank}))
  }
  box(shell,liner,0,floor+.034,0,1.132,.072,4.369)
  const mountLid=storage.finish()
@@ -426,8 +442,9 @@ export function tesla(body,m,kit,suv,finish){
   half=Math.max(half,o.geometry.boundingBox.max.x,-o.geometry.boundingBox.min.x)
  }
  const correction=half-edge
- for(const o of panels){
+ for(const o of [...panels,...repeaters]){
   const g=o.geometry,p=g.attributes.position
+  if(!g.boundingBox)g.computeBoundingBox()
   if(g.boundingBox.max.x<edge-.067&&g.boundingBox.min.x>-edge+.067)continue
   for(let i=0;i<p.count;i++){
    const x=p.getX(i)

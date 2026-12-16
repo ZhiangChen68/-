@@ -1,9 +1,10 @@
 import {DoubleSide} from 'three'
 import {tesla} from './tesla-body.js'
+import {lidOutline} from './tesla-luggage.js'
 
 export const modelY=(body,m,kit)=>tesla(body,m,kit,true,juniper)
 
-function juniper({shell,running,optics,edges,roofAt,stop,reflector,charge,silk,seam,m,kit,line,surf,run,s,nose,tail}){
+function juniper({shell,running,optics,edges,roofAt,stop,reflector,silk,seam,m,kit,line,surf,run,s,nose,tail}){
  const {paint,vent,metal,trim,chrome}=m
  const {box,pod,badge,steps,std}=kit
  const face=nose.at,back=tail.at
@@ -130,34 +131,9 @@ function juniper({shell,running,optics,edges,roofAt,stop,reflector,charge,silk,s
   steps(10,.513,.634,t=>back(t,y(t)-.058,.024)))
  line(seam,[back(.742,.989,.004),back(.754,.799,.005),back(.746,.656,.005),back(.709,.6,.005),back(.607,.594,.005),
   ...steps(17,.575,0,t=>back(t,.591,.005))],.003)
- // From the lamp tip, carry the liftgate shut line into the roof rail.
- const shut=steps(45,0,9.74,t=>{
-  const j=Math.floor(t),k=t-j
-  let lo=1.385,hi=2.134,p
-  for(let i=0;i<12;i++){
-   const z=(lo+hi)/2,row=[...roofAt(z).slice(5,12),...edges(z).slice(0,4)]
-   p=row[j].map((v,d)=>v+(row[j+1][d]-v)*k)
-   if(z<1.47+(Math.abs(p[0])-.602)*1.28+(1.42-p[1])*.842)lo=z
-   else hi=z
-  }
-  return [p[0]+s*.002,p[1]+.002,p[2]]
- })
- shut.push(tail.side(2.075,1.119,.004))
- line(seam,shut,.0021,48)
- line(seam,[tail.side(2.081,1.02,.003),tail.side(2.014,.828,.003),tail.side(1.982,.748,.003),
-  tail.side(1.949,.721,.003),tail.side(1.806,.713,.002),tail.side(1.76,.702,.002)],.0024)
- // Deep valance, raised licence surround, short reflectors and diffuser.
- const bezel=steps(38,0,1,u=>{
-  const t=.893*u,v=u**8,h=.512-.28*v
-  return [back(t,h+.021,.028),back(t,h+.013,.025),back(t,h-.015,.029),back(t,h-.037,.024)]
- })
- surf(silk,bezel);line(metal,bezel.map(a=>a[1]),.0048)
- run(vent,0,.785,33,t=>[back(t,.462-.185*(t/.785)**8,.022),back(t,.367-.081*(t/.785)**8,.024),back(t,.235,.019)])
- run(silk,0,.826,36,t=>[back(t,.267+.05*(1-(t/.826)**5),.046),back(t,.284-.073*t**4,.044),back(t,.178,.03)])
- line(metal,steps(23,0,.75,t=>back(t,.312-.097*t**4,.054)),.0045)
- line(charge,steps(23,0,.724,t=>back(t,.295-.086*t**4,.056)),.007)
- line(vent,steps(14,.521,.711,t=>back(t,.437-.26*t**7,.027)),.014)
- line(reflector,steps(14,.534,.706,t=>back(t,.437-.26*t**7,.038)),.009)
+ line(seam,lidOutline({s,roofAt,edges,kit,suv:true,tail}),.0021,104)
+ line(seam,[tail.side(2.081,1.039,.003),tail.side(2.014,.828,.003),tail.side(1.979,.743,.003),
+  tail.side(1.944,.721,.003),tail.side(1.806,.713,.003),tail.side(1.76,.707,.003)],.0024,32)
  if(s===1){
   const label=badge(shell,.493,.709,back(.493,.709,.015)[2],.183,.036,'M O D E L   Y','transparent','#33363c',.142)
   label.material.transparent=true;label.material.alphaTest=.25

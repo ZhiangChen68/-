@@ -6,7 +6,26 @@ import {hinge} from './compartment.js'
 const mix=T.MathUtils.lerp,smooth=T.MathUtils.smoothstep
 const sides=[-1,1]
 const liftgateWidth=z=>.658+.214*smooth(z,1.424,2.093)
-const sedanEdge=x=>1.844-.343*smooth(x,.576,.651)+.358*smooth(x,.711,.863)
+const sedanEdge=x=>1.844-.343*smooth(x,.576,.651)+.334*smooth(x,.711,.888)
+// Intersect the outline with the same cross sections used by the roof,
+// painted rail and shoulder. This is also the true cut when the lid opens.
+export function lidOutline({s,roofAt,edges,kit:{steps},suv,tail}){
+ const at=(z,x)=>{
+  const band=[...roofAt(z).slice(5,12),...edges(z).slice(0,5)]
+  let i=1
+  while(i<band.length-1&&Math.abs(band[i][0])<x)i++
+  const a=band[i-1],b=band[i]
+  const f=T.MathUtils.clamp((x-s*a[0])/Math.max(1e-6,s*(b[0]-a[0])),0,1)
+  return [mix(a[0],b[0],f)+s*.0014,mix(a[1],b[1],f)+.0011,z]
+ }
+ if(suv){
+  const points=steps(74,.905,2.033,z=>at(z,liftgateWidth(z)))
+  return [roofAt(.905)[5],...points,tail.side(2.073,1.12,.003)]
+ }
+ return [roofAt(1.844)[5],...steps(78,.575,.883,x=>at(sedanEdge(x),x)),
+  tail.side(1.837,1.014,.002),tail.side(1.841,1.002,.004)]
+}
+
 const lowerWidth=(suv,y)=>suv?.701+.038*smooth(y,.591,.67)+.133*smooth(y,.976,.999):
  .453+.071*smooth(y,.598,.678)+.339*smooth(y,.818,.839)
 
@@ -37,12 +56,16 @@ export function rearStorage(frame,id,m,kit,candidates,cut,deform){
   const geo=mesh.geometry
   geo.computeBoundingBox()
   if(geo.boundingBox.max.z<(suv?.905:1.497)||geo.boundingBox.max.y<.583)continue
-  const parts=cut(mesh,mesh.material.name==='body shut lines'?opening(suv,.032):planes,()=>1)
+  const shut=mesh.material.name==='body shut lines'
+  const parts=cut(mesh,shut?opening(suv,.032):planes,()=>1)
   if(!parts)continue
   const [moving,stationary]=parts
   hidden.push(mesh)
-  lid.add(moving);well.add(stationary)
-  deform.push(moving,stationary)
+  well.add(stationary);deform.push(stationary)
+  // The hairline shadow belongs to the closed joint. When the lid is
+  // raised the cut reveals its actual rubber seal and inner flange.
+  if(shut)moving.geometry.dispose()
+  else{lid.add(moving);deform.push(moving)}
  }
  for(const item of frame.children){
   const rearMark=item.isMesh&&item.position.z>2&&item.material.map&&item.position.y>.579

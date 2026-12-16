@@ -26,3 +26,43 @@ export function teslaOptics(kit,m){
  }
  return {smoke,projector,update}
 }
+
+// The side camera looks aft. Seat the lens at an angle in a fairing
+// which tapers back into the fender ahead of the front door gap.
+export function sideRepeater({s,suv,shell,kit,surf,m,silk,line,flank}){
+ const {steps,loft,led}=kit
+ const z=-1.108,h=suv?.862:.75
+ const carrier=steps(40,0,Math.PI,a=>{
+  const t=(1-Math.cos(a))/2,top=h+.008+.014*t
+  const k=Math.max(0,Math.sin(a))
+  const v=.121*k**.676*(1-t)**1.786
+  const x=z-.084+.172*t
+  const point=(u,d)=>flank(x+.021*u*k*(1-t),top-u*v,d*k**.445-.003)
+  return [point(0,0),point(.032,.009),point(.086,.013),point(.168,.014),
+   point(.495,.016),point(.815,.013),point(.967,.009),point(1,0)]
+ })
+ surf(silk,carrier)
+ line(m.metal,carrier.slice(1,-7).map(row=>row[2]),.0014,47)
+ const [x,y,q]=flank(z-.021,h-.015,.024)
+ const ring=(r,d)=>steps(32,0,2*Math.PI,a=>{
+  const u=r*Math.cos(a)
+  return [x+s*(.765*u+.644*d),y+r*Math.sin(a),q-.644*u+.765*d]
+ })
+ const base=steps(32,0,2*Math.PI,a=>flank(q-.016+.035*Math.cos(a),y+.022*Math.sin(a),.004))
+ surf(silk,[base,ring(.018,-.006),ring(.017,0),ring(.016,.003)])
+ surf(m.metal,[ring(.016,.003),ring(.014,.004),ring(.012,.003)])
+ surf(m.vent,[ring(.012,.003),ring(.009,.003),ring(.0085,.001)])
+ surf(m.glass,[ring(.0085,.001),ring(.006,.003),ring(0,.004)])
+ // The side indicator flashes and cancels with its own front/rear pair.
+ const guide=carrier.slice(5,-9).map((row,i,rows)=>{
+  const u=i/(rows.length-1),r=.00203*Math.max(0,Math.sin(Math.PI*u))**.545
+  const [x,y,z]=row[2]
+  return [[x+s*.0013,y+r,z],[x+s*.002,y,z],[x+s*.0013,y-r,z]]
+ })
+ surf(m.glass,guide)
+ const lamps=shell.children.find(o=>o.userData.indicator===s)
+ const face=guide.map(row=>row.map(([x,y,z])=>[x+s*.0018,y,z]))
+ const strip=loft(lamps,led(0xffaf11,{side:DoubleSide}),face)
+ strip.name='side indicator'
+ return strip
+}

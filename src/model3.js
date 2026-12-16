@@ -1,6 +1,7 @@
 import {ExtrudeGeometry} from 'three'
 import {teslaBadge} from './insignia.js'
 import {tesla} from './tesla-body.js'
+import {lidOutline} from './tesla-luggage.js'
 
 export const model3=(body,m,kit)=>tesla(body,m,kit,false,highland)
 // Project the long lens across the shut line between the bumper and
@@ -36,7 +37,7 @@ function wrapLamp(panels,side){
  }
 }
 
-function highland({shell,running,optics,lightPanels,storage,stop,reflector,charge,silk,seam,m,kit,line,surf,run,s,nose,tail}){
+function highland({roofAt,edges,shell,running,optics,lightPanels,storage,stop,reflector,silk,seam,m,kit,line,surf,s,nose,tail}){
  const {paint,vent,metal,trim,white,chrome}=m
  const {steps}=kit
  const face=nose.at,back=tail.at
@@ -211,24 +212,9 @@ function highland({shell,running,optics,lightPanels,storage,stop,reflector,charg
   steps(19,.571,.822,t=>back(t,lower(t)+.018,.043)),steps(13,.466,.633,t=>back(t,.911,.028)))
  line(seam,[back(.553,.828,.006),back(.524,.73,.006),back(.51,.648,.006),
   back(.462,.61,.006),...steps(14,.393,0,t=>back(t,.601-.004*t,.006))],.003)
- line(seam,[tail.side(1.841,1.002,.004),tail.side(1.649,1.029,.003),
-  tail.side(1.523,1.056,.001)],.0023)
+ line(seam,lidOutline({s,roofAt,edges,kit,suv:false,tail}),.0021,108)
  // The bumper shut line curves forward to meet the rear wheel arch.
  line(seam,[tail.side(2.052,.907,.003),tail.side(2.011,.715,.002),
-  tail.side(1.993,.628,.003),tail.side(1.935,.611,.003),tail.side(1.768,.598,.002)],.0025)
- // A satin rear diffuser wraps from the centre under the rear shoulders.
- const valance=steps(42,0,1,k=>{
-  const t=.889*k,h=.343-.191*k**8
-  return [back(t,h+.016,.002),back(t,h+.005,.014),back(t,h-.011,.026),
-   back(t,.178+.027*(1-k),.032),back(t,.149,.011),back(t,.138,-.024)]
- })
- surf(trim,valance)
- line(silk,valance.map(a=>a[2]),.0075)
- run(vent,0,1,31,k=>{
-  const t=.751*k
-  return [back(t,.288-.091*k**5,.029),back(t,.239-.053*k**5,.041),back(t,.181,.033)]
- })
- line(silk,steps(18,.436,.708,t=>back(t,.309-.21*t**8,.039)),.019)
- line(reflector,steps(18,.448,.697,t=>back(t,.309-.21*t**8,.054)),.0095)
- line(charge,steps(25,0,.612,t=>back(t,.222-.088*t**6,.044)),.006)
+  tail.side(1.991,.633,.003),tail.side(1.956,.613,.003),tail.side(1.844,.605,.003),
+  tail.side(1.724,.597,.003)],.0025,32)
 }
