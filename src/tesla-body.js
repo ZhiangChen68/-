@@ -1,8 +1,9 @@
 import * as T from 'three'
+import {teslaOptics} from './tesla-optics.js'
 import {frontStorage} from './frunk.js'
-import {fascia} from './tesla-fascia.js'
+import {fascia,bumperTrim,plateMount,rearLetters} from './tesla-fascia.js'
 import {doorLayout,rearDoor,teslaOpenings} from './doors.js'
-import {cabinDetail,roadWheels,rollArches,panelNormals,runningLamps} from './automotive.js'
+import {cabinDetail,roadWheels,rollArches,panelNormals,joinPaint,runningLamps} from './automotive.js'
 
 // Body stations in metres, +Z toward the rear. The vertical values specify
 // shoulder, beltline, bonnet/deck, glass sill and the half-width at the sill.
@@ -98,11 +99,11 @@ export function tesla(body,m,kit,suv,finish){
  }
  xs.sort((a,b)=>a-b)
  const point=(x,y,z)=>[x,y,z]
- const lamps=runningLamps(kit)
+ const lamps=runningLamps(kit),optics=teslaOptics(kit,m)
  const stop=led(0xff2936,{side:T.DoubleSide}),reflector=std(0x8f0917,.26,.212,{side:T.DoubleSide,emissive:0x3b0307})
  const charge=led(0x52ecff,{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
  const storage=frontStorage(shell,m,kit,id)
- const frame={storage,suv,profile,frontCut,rearCut,floor,shell,stop,reflector,charge,silk,seam,m,kit}
+ const frame={storage,optics,suv,profile,frontCut,rearCut,floor,shell,stop,reflector,charge,silk,seam,m,kit}
 
  for(const s of sides){
   const pt=(x,y,z)=>point(x*s,y,z)
@@ -183,7 +184,7 @@ export function tesla(body,m,kit,suv,finish){
   storage.skin(fore.map(r=>r.slice(0,8)),s)
   surf(paint,fore.map(r=>r.slice(7)))
   surf(paint,xs.filter(z=>z>=end).map(deck))
-  const ctx={...frame,pt,line,surf,run,deck,edges,roofAt,s,running:lamps.guide(s)}
+  const ctx={...frame,pt,sideskin,line,surf,run,deck,edges,roofAt,s,running:lamps.guide(s)}
   const nose=fascia(ctx,false),tail=fascia(ctx,true)
   // Continuous windscreen, dark panoramic glass, rail and individually tinted side panes.
   const cross=suv?-.358:-.402,header=suv?.905:.866
@@ -317,7 +318,11 @@ export function tesla(body,m,kit,suv,finish){
     return [[a,b,q],[mix(a,x,.32)+s*(suv?.006:.003),mix(b,y,.32),mix(q,z,.32)],
      [x+s*.004,y,z],[x-s*.006,y,z],[x-.042*s,y,z]]
    })
-   surf(suv?trim:paint,band)
+   if(suv)surf(trim,band)
+   else{
+    surf(trim,band.slice(0,3));surf(trim,band.slice(-3))
+    surf(paint,band.slice(2,-2))
+   }
    const basin=lip.map(([x,y,z])=>{
     const dz=(axle-z)*.024
     return [[x-.002*s,y-.002,z],[x-.01*s,y-.009,z+dz],[s*.583,y-.009,z+dz]]
@@ -344,8 +349,16 @@ export function tesla(body,m,kit,suv,finish){
     })
     if(axle>0){
      // Terminate the painted arch at the top of the dark rear valance.
-     const last=flare.findLastIndex(row=>row[0][1]>.563)
-     surf(paint,flare.slice(0,last+1));surf(trim,flare.slice(last))
+     const belt=z=>mix(.615,.551,smooth(0,1,(rearCut-z)/(rearCut-axle-arch-.0003)))
+     const last=flare.findLastIndex(row=>row.every(([,y,z])=>y>belt(z)))
+     const join=flare[last].map((p,j)=>{
+      const q=flare[last+1][j],d=p[1]-belt(p[2])
+      const t=d/(d+belt(q[2])-q[1])
+      const z=mix(p[2],q[2],t)
+      return [mix(p[0],q[0],t),belt(z),z]
+     })
+     surf(paint,[...flare.slice(0,last+1),join])
+     surf(trim,[join,...flare.slice(last+2)])
     }else surf(paint,flare)
    }else{
     const outer=contour(arch+.069,.0015)
@@ -365,10 +378,15 @@ export function tesla(body,m,kit,suv,finish){
    return [pt(w-.052,h+.008,z),pt(w-.014,h+.002,z),pt(w-.011,h-.018,z),
     pt(w-.013,floor+.011,z),pt(w-.039,floor-.002,z),pt(w-.208,floor-.003,z)]
   }
-  for(const [a,b] of [[axles[0]+arch,axles[1]-arch],[frontCut,axles[0]-arch],[axles[1]+arch,rearCut]]){
-   const rows=steps(42,a,b,sill)
-   surf(trim,rows)
-   for(const row of [rows[0],rows.at(-1)])facet(shell,trim,row)
+  const rocker=steps(42,axles[0]+arch,axles[1]-arch,sill)
+  surf(trim,rocker)
+  for(const row of [rocker[0],rocker.at(-1)])facet(shell,trim,row)
+  bumperTrim(ctx,nose,axles[0]-arch-.0003,false)
+  bumperTrim(ctx,tail,axles[1]+arch+.0003,true)
+  if(s===1){
+   plateMount(ctx,nose,false);plateMount(ctx,tail,true)
+   if(suv)rearLetters(ctx,tail,1.103,y=>.025-.234*(y-1.103))
+   else rearLetters(ctx,tail,.896,()=>.0015)
   }
   finish({...ctx,nose,tail})
  }
@@ -411,22 +429,24 @@ export function tesla(body,m,kit,suv,finish){
   }
   p.needsUpdate=true;g.computeBoundingBox();g.computeVertexNormals()
  }
- for(const o of panels)if(o.material===paint){
+ for(const o of panels)if(o.material===paint||o.material===trim){
   for(const region of o.geometry.userData.panels||[])panelNormals(o,...region)
+  if(o.geometry.userData.seams)joinPaint(o.geometry)
  }
  mountLid()
  cabinDetail(body,m,kit,id)
  const drive=roadWheels(body,m,kit,axles.map(z=>[z,track,r,suv?.255:.235,suv?19:18,suv?'255 / 45 R19':'235 / 45 R18']),suv?'y':'3')
  contact(body,false)
- const glows=suv?[bloom(shell,'#ff1426',0,1.015,2.309,2.23,.219)]:sides.map(s=>bloom(shell,'#ff1321',s*.646,.888,2.263,.79,.244))
+ const glows=suv?[bloom(shell,'#ff1426',0,1.045,2.309,2.23,.219)]:sides.map(s=>bloom(shell,'#ff1321',s*.646,.888,2.263,.79,.244))
  const high=led('#ff101a',{transparent:true,depthWrite:false})
- const brakeZ=suv?1.47:1.61,brakeY=sample(roof,brakeZ)[1]+.006
- box(shell,high,0,brakeY,brakeZ,.487,.012,.025,.32)
+ const brakeZ=suv?1.221:1.876,brakeY=sample(roof,brakeZ)[1]+.002
+ const brakeLens=box(shell,high,0,brakeY,brakeZ,.427,.011,.026,.355)
+ brakeLens.renderOrder=4;brakeLens.name='high stop light'
  const jet=bloom(shell,'#32dfff',0,.21,(suv?2.3985:2.36)+.055,2.318,.29)
  return state=>{
   const {dt=0,speed=0,steer=0,brake=false,boost=false,light}=state
   drive(dt,speed,steer)
-  lamps.update(state)
+  lamps.update(state);optics.update(light)
   stop.color.set(brake?0xff8279:light==='off'?0x9d0a14:0xff2534)
   high.opacity=brake?1:0
   for(const glow of glows)glow.opacity=brake?.61:light==='off'?.034:.183

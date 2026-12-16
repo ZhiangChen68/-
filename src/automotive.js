@@ -432,7 +432,7 @@ export function shareEdge(source,edge,target,border,span=0){
  target.userData.seams??=[]
  target.userData.seams.push({source,links})
 }
-function joinPaint(geometry){
+export function joinPaint(geometry){
  const {position:p,normal:n}=geometry.attributes
  const u=new T.Vector3(),v=new T.Vector3()
  for(const [i,a,b,t,span] of geometry.userData.seams){

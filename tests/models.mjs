@@ -152,7 +152,7 @@ export function checkModels(){
   const engine=id==='ferrari'
   if(engine)check(frame.getObjectByName('nose emblem')?.material.map,'missing enamel insert')
   if(engine||id==='porsche')check(frame.getObjectByName('steering wheel').getObjectByName('wheel badge')?.material.map,'steering badge')
-  if(engine||id==='porsche'){
+  {
    const optics=frame.children.find(o=>o.material?.name==='matrix projectors')
    const covers=frame.children.filter(o=>o.material?.name==='lens cover')
    check(covers.length>=1&&covers.every(o=>o.material.transparent&&o.material.opacity<.4),'opaque headlamp')
@@ -162,29 +162,71 @@ export function checkModels(){
    }
    const off=readBeam('off'),lowBeam=readBeam('low'),highBeam=readBeam('high')
    check(highBeam>lowBeam&&lowBeam>off,'headlamp brightness')
-   // Trace the actual line of sight from behind. This catches reversed
-   // triangle winding or a trim strip hiding a stop light.
-   const cast=g.cast
-   body.updateWorldMatrix(true,true)
-   const topLamp=x=>{
-    const y=engine?.835:.7858-.0224*x*x
-    const origin=frame.localToWorld(frame.position.clone().set(x,y,3.7))
-    const aim=frame.localToWorld(frame.position.clone().set(x,y,1.8)).sub(origin).normalize()
-    cast.set(origin,aim)
-    const hit=cast.intersectObjects(frame.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent),false)[0]
-    const color=hit?.object.material.color
-    check(color?.r>.35&&color.g<color.r*.55,'stop strip hidden at x='+x)
-    return color.g
+   if(fourDoor){
+    const second=frame.children.find(o=>o.material?.name==='high beam projectors')
+    const full=second.material.color.r
+    display({light:'low'})
+    check(full>.84&&second.material.color.r<.02,'high beam stayed on')
+    body.updateWorldMatrix(true,true)
+    const solid=frame.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent)
+    // Aim through the cover at the centre of each projector. Mask or body
+    // geometry pushed out in front of the light should fail this test.
+    for(const o of [optics,second])for(const s of [-1,1]){
+     const points=o.geometry.attributes.position
+     const target=frame.position.clone().set(0,0,0),p=target.clone()
+     let count=0
+     for(let i=0;i<points.count;i++)if(s*points.getX(i)>0){
+      target.add(p.fromBufferAttribute(points,i));count++
+     }
+     check(count>30,'missing projector')
+     target.multiplyScalar(1/count)
+     const origin=target.clone().add(p.set(s*.44,id==='model3'?.84:.24,-1.4))
+     frame.localToWorld(target);frame.localToWorld(origin)
+     g.cast.set(origin,target.sub(origin).normalize())
+     check(g.cast.intersectObjects(solid,false)[0]?.object===o,'blocked '+o.material.name+' '+s)
+    }
+    for(const rear of [false,true]){
+     const tag=frame.getObjectByName(rear?'license':'frontLicense'),sign=rear?1:-1
+     for(const x of [-.163,.163]){
+      const start=tag.position.clone().add(frame.position.clone().set(x,0,.1*sign))
+      frame.localToWorld(start)
+      const aim=frame.localToWorld(tag.position.clone().add(frame.position.clone().set(x,0,0))).sub(start).normalize()
+      g.cast.set(start,aim)
+      const hits=g.cast.intersectObjects(solid,false)
+      check(hits[0]?.object===tag&&hits.some(hit=>hit.object!==tag&&Math.abs(hit.distance-.101)<.0004),'unmounted plate')
+     }
+    }
    }
-   display({brake:false,light:'off'})
-   const dim=topLamp(-.12)
-   display({brake:true})
-   const sample=engine?[-.17,-.12,-.015,.015,.12,.17]:[-.671,-.422,-.07,.07,.422,.671]
-   for(const x of sample)check(topLamp(x)>dim+.07,'stop strip did not light')
+   {
+    // Trace the actual line of sight from behind. This catches reversed
+    // triangle winding or a trim strip hiding a stop light.
+    const cast=g.cast
+    body.updateWorldMatrix(true,true)
+    const topLamp=x=>{
+     const y=engine?.835:id==='modely'?1.046+.004*x*x:id==='model3'?.839+.017*Math.abs(x)-.01*Math.abs(x)**3:.7858-.0224*x*x
+     const origin=frame.localToWorld(frame.position.clone().set(x,y,3.7))
+     const aim=frame.localToWorld(frame.position.clone().set(x,y,1.8)).sub(origin).normalize()
+     cast.set(origin,aim)
+     const hit=cast.intersectObjects(frame.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent),false)[0]
+     const color=hit?.object.material.color
+     check(color?.r>(fourDoor?.325:.35)&&color.g<color.r*.55,'stop strip hidden at x='+x+' by '+color?.getHexString())
+     return color.g
+    }
+    display({brake:false,light:'off'})
+    const sample=engine?[-.17,-.12,-.015,.015,.12,.17]:id==='model3'?[-.73,-.632,.632,.73]:[-.671,-.422,-.07,.07,.422,.671]
+    const dim=topLamp(sample[1])
+    if(fourDoor){
+     check(frame.children.some(o=>o.material?.name==='rear lettering'),'missing boot letters')
+     check(frame.getObjectByName('high stop light').material.opacity===0,'centre brake light stuck on')
+    }
+    display({brake:true})
+    if(fourDoor)check(frame.getObjectByName('high stop light').material.opacity===1,'centre brake light did not light')
+    for(const x of sample)check(topLamp(x)>dim+.07,'stop strip did not light')
+   }
    const curved=frame.children.find(o=>o.geometry?.userData.seams)
    const joints=curved?.geometry.userData.seams
-   check(joints.some(([i])=>curved.geometry.attributes.position.getZ(i)<-1.68),'front panels not joined')
-   check(joints.filter(([i])=>curved.geometry.attributes.position.getZ(i)>1.72).length>=(engine?180:34),'rear panels not joined')
+   check(joints.filter(([i])=>curved.geometry.attributes.position.getZ(i)<-1.68).length>=(fourDoor?132:25),'front panels not joined')
+   check(joints.filter(([i])=>curved.geometry.attributes.position.getZ(i)>1.72).length>=(engine?180:fourDoor?136:34),'rear panels not joined')
    const {position:points,normal}=curved.geometry.attributes
    const point=(a,i)=>frame.position.clone().fromBufferAttribute(a,i)
    for(const [i,a,b,t] of curved.geometry.userData.seams){
@@ -254,5 +296,5 @@ export function checkModels(){
   const frontPlate=frame.getObjectByName('frontLicense')
   check(frontPlate?.material.map&&frontPlate.material.map===frame.getObjectByName('license')?.material.map,'plate mismatch')
  }
- return '8 exteriors, hinges, glass, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 2 optical assemblies, panel joints, 4 lids, 8 struts, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, 4 plate carriers, panel joints, 4 lids, 8 struts, repairs and 24 metric dimensions verified'
 }

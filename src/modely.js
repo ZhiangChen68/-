@@ -3,8 +3,8 @@ import {tesla} from './tesla-body.js'
 
 export const modelY=(body,m,kit)=>tesla(body,m,kit,true,juniper)
 
-function juniper({shell,running,edges,roofAt,stop,reflector,charge,silk,seam,m,kit,line,surf,run,s,nose,tail}){
- const {paint,vent,metal,trim,white,chrome}=m
+function juniper({shell,running,optics,edges,roofAt,stop,reflector,charge,silk,seam,m,kit,line,surf,run,s,nose,tail}){
+ const {paint,vent,metal,trim,chrome}=m
  const {box,pod,badge,steps,std}=kit
  const face=nose.at,back=tail.at
  const top=nose.top
@@ -32,6 +32,10 @@ function juniper({shell,running,edges,roofAt,stop,reflector,charge,silk,seam,m,k
   return nose.side(nose.limit+.183*t-.049*t*j/4,y+(.864-y)*t**r,.006)
  })).slice(1))
  surf(silk,brow)
+ surf(optics.smoke,brow.map((row,i)=>row.map(([x,y,z],j)=>{
+  const r=i/(brow.length-1),h=.002+.012*Math.sin(Math.PI*j/4)
+  return [x+s*h*r,y,z-h*(1-r)]
+ })))
  line(vent,brow.map(row=>row[0]),.0037)
  line(vent,brow.map(row=>row[4]),.0031)
  const guide=brow.slice(0,-2).map((row,i)=>{
@@ -46,23 +50,23 @@ function juniper({shell,running,edges,roofAt,stop,reflector,charge,silk,seam,m,k
  line(running,brow.slice(16,60).map(a=>add(a[3],.006,-.002)),.0036)
  line(seam,[brow.at(-1)[0],nose.side(-1.86,.869,.002),nose.side(-1.837,.864,.002),
   nose.side(-1.807,.826,.004),nose.side(-1.781,.783,.014),nose.side(-1.773,.756,.021)],.0017)
- // Independent low beams. Each projector follows the curved recess with
- // a small deep-blue lens, dark mask and a recessed bright slit.
- const recess=steps(37,0,1,t=>{
-  const u=.594+t*.377,h=.638+.009*t,f=1-(1-t)**6
-  return [face(u,h+.002,.002),face(u,h-.009*f,.006),face(u,h-.059*f,.007),face(u,h-.071*f,.004)]
- })
+ // Two recessed optics sit in each black lower housing. Their cover
+ // wraps around the corner independently of the upper running lights.
+ const optic=(t,v,h)=>{
+  const u=.594+t*.377,top=.641+.011*t,f=1-(1-t)**6
+  return face(u,top-v*(.073+.004*t)*f,h)
+ }
+ const recess=steps(43,0,1,t=>[0,.097,.352,.592,.892,1].map(v=>optic(t,v,.003)))
  surf(vent,recess)
- line(silk,recess.map(row=>row[0]),.0032)
- line(vent,recess.map(row=>row[3]),.0027)
- for(const t of [.734,.819]){
-  const lens=steps(19,0,1,k=>{
-   const u=t+.039*(2*k-1),r=Math.sin(k*Math.PI)**.481
-   return [face(u,.605-.021*r,.009),face(u,.605+.022*r,.009)]
-  })
-  surf(silk,lens)
-  line(metal,lens.map(a=>a[0]),.0016)
-  line(white,steps(7,t-.017,t+.017,u=>face(u,.605,.011)),.0038)
+ const window=steps(43,0,1,t=>steps(12,0,1,v=>{
+  const curve=Math.max(0,Math.sin(Math.PI*t)*Math.sin(Math.PI*v))**.588
+  return optic(t,v,.005+.0175*curve)
+ }))
+ surf(optics.smoke,window)
+ for(const k of [0,-1])line(silk,window.map(row=>row.at(k)),.0023,44)
+ line(metal,steps(34,.204,.941,t=>optic(t,.141,.008)),.0011)
+ for(const t of [.391,.628]){
+  optics.projector(surf,(x,y,d)=>optic(t+.102*x,.525-.249*y,d+.002),t<.5)
  }
  const trimLine=steps(32,0,1,u=>{
   const t=.966-.076*u,y=.645-.325*u
@@ -81,63 +85,50 @@ function juniper({shell,running,edges,roofAt,stop,reflector,charge,silk,seam,m,k
  ])
  for(let j=0;j<5;j++)line(trim,steps(22,0,.563-j*.017,t=>face(t,.236+j*.024,.016)),.0031)
  for(let j=1;j<=6;j++)line(trim,steps(9,0,1,t=>face(.083*j,.223+.111*t,.017)),.0021)
- run(trim,0,1,46,t=>[
-  face(t,.226+.026*t**4,.004),face(t,.216+.024*t**4,.014),face(t,.187,.009),face(t,.171,-.009)
- ])
  if(s===1){
   const z=face(0,.585,.007)[2]
   box(shell,silk,0,.585,z,.057,.024,.012)
   pod(shell,m.glass,0,.585,z-.008,.01,.01,.005)
-  box(shell,vent,0,.462,-2.364,.462,.144,.063)
-  badge(shell,0,.462,-2.407,.447,.133,'沪A·D25907','#a9deb9','#162634',Math.PI).name='frontLicense'
  }
- // A kicked-up liftgate above a thin dark applique. The return beneath
- // the applique is wider at the centre and catches red light indirectly.
- const lip=steps(40,0,1,t=>{
-  const x=.925*t,h=tail.top(x),f=1-t**6
-  return [tail.hood(x,.519,.003),tail.hood(x,.146,.012*f),add(back(x,h,.025*f),.019*f),
-   back(x,h-.008,.029*f),back(x,h-.057,.016*f),back(x,h-.086,.001)]
+ // The smoked trim and both side returns share a single perimeter. A
+ // recessed red source illuminates a sloping shelf below the lettering.
+ const y=t=>1.054+.004*t*t
+ const panel=steps(72,0,1,t=>{
+  const f=t**5,h=y(t)
+  return [back(t,Math.min(tail.top(t)-.002,1.151-.028*f),.003),
+   back(t,1.141-.03*f,.016),back(t,1.103-.018*f,.024),
+   back(t,h+.009,.033-.013*f),back(t,h+.002,.03-.009*f),
+   back(t,h-.021,.009+.012*f),back(t,h-.056,.014+.003*f),back(t,h-.068,.005)]
  })
- surf(paint,lip)
- line(seam,lip.map(row=>row[5]),.0039)
- const y=t=>1.025+.008*t*t
- const garnish=steps(51,0,.812,t=>{
-  const k=y(t)
-  return [back(t,k+.128-.02*t*t,.004),back(t,k+.098,.017),back(t,k+.041,.03),
-   back(t,k+.01,.034),back(t,k-.002,.012)]
+ const side=steps(23,tail.limit,1.876,(z,i)=>{
+  const a=i/23
+  return panel.at(-1).map(([,h],j)=>tail.side(z,h+(1.135-h)*a**(1.561-j*.098),.004+.01*Math.sin(j*Math.PI/7)*(1-a**4)))
  })
- surf(silk,garnish)
- const ribbon=steps(51,0,.835,t=>back(t,y(t),.021))
- const indirect=std(0xa71114,.15,.282,{side:DoubleSide,emissive:0x5e0000})
- surf(indirect,ribbon.map(([x,y,z])=>[[x,y+.006,z],[x,y-.021,z],[x,y-.044,z-.007]]))
- line(stop,ribbon,.0086)
- line(reflector,ribbon.map(q=>add(q,-.019,.001)),.006)
+ const surround=[...panel,...side.slice(1)]
+ surf(silk,surround)
+ line(seam,surround.map(row=>row[0]),.0035)
+ line(vent,surround.map(row=>row.at(-1)),.004)
+ const indirect=std(0xb61c1d,.19,.288,{side:DoubleSide,emissive:0x430005})
+ const ribbon=steps(60,0,.861,t=>{
+  const h=y(t),f=(t/.861)**12
+  return [back(t,h+.004,.019),back(t,h-.002,.031),back(t,h-.017,.034),
+   back(t,h-.029,.032),back(t,h-.049+.017*f,.024),back(t,h-.054+.018*f,.018)]
+ })
+ surf(indirect,ribbon.map(row=>row.slice(0,2)))
+ surf(indirect,ribbon.map(row=>row.slice(2)))
+ surf(stop,ribbon.map(row=>row.slice(1,3)))
+ line(reflector,ribbon.map(row=>row[3]),.0037)
  for(let j=0;j<18;j++){
-  const t=.551+j*.016
-  line(reflector,[back(t,y(t)-.014,.022),back(t+.007,y(t)-.038,.021)],.0016,2)
+  const t=.526+j*.017
+  line(reflector,[back(t,y(t)-.019,.034),back(t+.009,y(t)-.043,.028)],.0016,2)
  }
- line(metal,steps(33,0,.842,t=>back(t,y(t)-.047,.009)),.007)
- line(vent,steps(26,.559,.893,t=>back(t,y(t)-.055,.013)),.009)
- // The wraparound quarters grow shallower over the rear fender.
- const quarter=steps(22,.81,1,t=>{
-  const k=y(t)
-  return [back(t,k+.106,.007),back(t,k+.078,.016),back(t,k+.009,.027),back(t,k-.045,.019)]
- })
- const side=steps(18,tail.limit,1.876,(z,i)=>{
-  const a=i/18
-  return [tail.side(z,1.139-.004*a,.006),tail.side(z,1.111+.024*a,.013),
-   tail.side(z,1.042+.093*a,.012),tail.side(z,.988+.147*a,.009)]
- })
- const corner=[...quarter,...side.slice(1)]
- surf(silk,corner)
- line(seam,corner.map(a=>a[0]),.004)
- line(vent,corner.map(a=>a[3]),.0041)
- line(stop,quarter.slice(0,10).map(a=>[a[2][0],a[2][1]-.009,a[2][2]]),.008)
+ line(metal,steps(44,0,.847,t=>back(t,y(t)-.06,.018)),.0042)
+ line(vent,steps(26,.559,.898,t=>back(t,y(t)-.064,.019)),.008)
+ line(reflector,steps(14,.895,.932,t=>back(t,1.086-1.4*(t-.895),.028)),.0058)
  kit.signals(shell,s,guide.slice(2,61).map(([,[x,y,z]])=>[x+.003*s,y+.007,z-.006]),
-  steps(20,.6,.843,t=>back(t,y(t)-.024,.035)),
-  steps(10,.513,.634,t=>back(t,y(t)-.051,.021)))
- line(reflector,side.slice(1,14).map(a=>add(a[1],-.016)),.005)
- line(seam,[back(.741,.973,.005),back(.754,.799,.005),back(.746,.656,.005),back(.709,.6,.005),back(.607,.594,.005),
+  steps(20,.595,.847,t=>back(t,y(t)-.024,.04)),
+  steps(10,.513,.634,t=>back(t,y(t)-.058,.024)))
+ line(seam,[back(.742,.989,.004),back(.754,.799,.005),back(.746,.656,.005),back(.709,.6,.005),back(.607,.594,.005),
   ...steps(17,.575,0,t=>back(t,.591,.005))],.003)
  // From the lamp tip, carry the liftgate shut line into the roof rail.
  const shut=steps(45,0,9.74,t=>{
@@ -151,20 +142,11 @@ function juniper({shell,running,edges,roofAt,stop,reflector,charge,silk,seam,m,k
   }
   return [p[0]+s*.002,p[1]+.002,p[2]]
  })
+ shut.push(tail.side(2.075,1.119,.004))
  line(seam,shut,.0021,48)
  line(seam,[tail.side(2.081,1.02,.003),tail.side(2.014,.828,.003),tail.side(1.982,.748,.003),
   tail.side(1.949,.721,.003),tail.side(1.806,.713,.002),tail.side(1.76,.702,.002)],.0024)
  // Deep valance, raised licence surround, short reflectors and diffuser.
- const belt=t=>.584+.031*t**4
- run(trim,0,1,54,t=>steps(19,0,1,v=>{
-  const y=.169+v*(belt(t)-.169)
-  return back(t,y,.004+.022*Math.sin(v*Math.PI)**1.1)
- }))
- run(trim,1.805,tail.limit,24,z=>{
-  const f=(z-1.805)/(tail.limit-1.805)
-  return [tail.side(z,.559+.056*f,.006),tail.side(z,.411+.119*f,.012),
-   tail.side(z,.219+.037*f,.014),tail.side(z,.17,.006)]
- })
  const bezel=steps(38,0,1,u=>{
   const t=.893*u,v=u**8,h=.512-.28*v
   return [back(t,h+.021,.028),back(t,h+.013,.025),back(t,h-.015,.029),back(t,h-.037,.024)]
@@ -177,12 +159,6 @@ function juniper({shell,running,edges,roofAt,stop,reflector,charge,silk,seam,m,k
  line(vent,steps(14,.521,.711,t=>back(t,.437-.26*t**7,.027)),.014)
  line(reflector,steps(14,.534,.706,t=>back(t,.437-.26*t**7,.038)),.009)
  if(s===1){
-  const z=back(0,.391,.004)[2]
-  box(shell,vent,0,.397,z,.496,.168,.049)
-  badge(shell,0,.397,z+.026,.458,.134,'P J   •   M Y','#172237','#e2eaf2')
-  const name=badge(shell,0,1.068,back(0,1.068,.041)[2],.59,.05,'T   E   S   L   A','transparent','#b5bac4')
-  name.rotation.x=-.38
-  name.material.transparent=true;name.material.alphaTest=.23
   const label=badge(shell,.493,.709,back(.493,.709,.015)[2],.183,.036,'M O D E L   Y','transparent','#33363c',.142)
   label.material.transparent=true;label.material.alphaTest=.25
  }

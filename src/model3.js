@@ -1,9 +1,9 @@
 import {tesla} from './tesla-body.js'
 
 export const model3=(body,m,kit)=>tesla(body,m,kit,false,highland)
-function highland({shell,running,storage,stop,reflector,charge,silk,seam,m,kit,line,surf,run,s,nose,tail}){
+function highland({shell,running,optics,storage,stop,reflector,charge,silk,seam,m,kit,line,surf,run,s,nose,tail}){
  const {paint,vent,metal,trim,white,chrome}=m
- const {box,badge,steps,facet}=kit
+ const {steps,facet}=kit
  const face=nose.at,back=tail.at
  const {hood}=nose
  // Both edges start on the fender side of the lid seam. The light guide
@@ -14,31 +14,37 @@ function highland({shell,running,storage,stop,reflector,charge,silk,seam,m,kit,l
   const start=nose.sideLine(v)
   return hood(start+.002+(.987-start)*u,v,off)
  }
- const lens=steps(53,0,1,u=>[
-  optic(u,1,.003),optic(u,.962,.006),optic(u,.798,.009),optic(u,.397,.011),
-  optic(u,.08,.006),optic(u,0,.003)
- ])
- surf(silk,lens)
- line(vent,lens.map(a=>a[0]),.0039,54)
- line(trim,lens.map(a=>a.at(-1)),.0037,54)
- // Dark internal eyebrows and paired collimators sit under a single cover.
- for(const t of [.382,.59]){
-  const opticRow=steps(21,t-.086,t+.086,(u,i)=>{
-   const y=Math.sin(i*Math.PI/21)**.464
-   return [optic(u,.571-.178*y,.0113),optic(u,.571+.194*y,.0118)]
-  })
-  surf(m.glass,opticRow)
-  line(metal,opticRow.map(row=>row[1]),.0018,21)
-  line(white,steps(8,t-.043,t+.043,u=>optic(u,.559,.0138)),.0029)
+ const lens=steps(54,0,1,u=>steps(14,0,1,r=>{
+  const roll=Math.max(0,Math.sin(u*Math.PI)*Math.sin(r*Math.PI))**.586
+  return optic(u,r,.005+.024*roll)
+ }))
+ const backing=steps(54,0,1,u=>[0,.076,.31,.62,.793,.943,1].map(r=>optic(u,r,.003)))
+ surf(vent,backing)
+ surf(optics.smoke,lens)
+ for(const k of [0,-1]){
+  const edge=lens.map(row=>row.at(k))
+  surf(silk,edge.map(([x,y,z])=>[[x,y,z],[x,y-.014,z]]))
+  line(trim,edge,.003,56)
  }
- const guide=steps(45,.039,.962,u=>{
-  const r=.148+.48*u**5
-  return [optic(u,r+.068,.013),optic(u,r,.015),optic(u,r-.089,.013)]
+ // The upper reflector and two optical elements share the rising fender.
+ const brow=steps(36,.136,.943,u=>[
+  optic(u,.94,.003),optic(u,.888,.009),optic(u,.805,.006)
+ ])
+ surf(silk,brow)
+ line(metal,brow.map(row=>row[1]),.00145)
+ for(const u of [.364,.582]){
+  optics.projector(surf,(x,y,d)=>optic(u+.091*x,.551+.188*y,d+.003),u<.5)
+ }
+ const guide=steps(45,.04,.954,u=>{
+  const r=.148+.424*u**5,t=Math.sin(u*Math.PI)**.524
+  return [optic(u,r+.092,.006),optic(u,r+.061,.007+.005*t),
+   optic(u,r,.007+.006*t),optic(u,r-.068,.007+.003*t),optic(u,r-.093,.004)]
  })
- surf(running,guide)
- const drl=guide.map(row=>row[1])
- line(running,drl,.0053,47)
- line(chrome,guide.map(row=>row[2]),.0021,47)
+ surf(metal,guide.map(row=>row.slice(0,2)))
+ surf(running,guide.map(row=>row.slice(1,4)))
+ surf(chrome,guide.map(row=>row.slice(3)))
+ const drl=guide.map(row=>row[2])
+ line(running,drl,.004,47)
  // Distinct lower lip, rolled intake edges and a short rising cheek crease.
  run(paint,0,1,46,t=>{
   const u=t*.986,h=.327+.087*u**4,v=1-t**4
@@ -50,9 +56,6 @@ function highland({shell,running,storage,stop,reflector,charge,silk,seam,m,kit,l
  ])
  for(let j=0;j<3;j++)line(trim,steps(24,0,.535-j*.037,t=>face(t,.199+.025*j,.019)),.0036)
  for(let j=1;j<=7;j++)line(trim,steps(9,0,1,u=>face(.064*j,.186+.073*u,.018)),.0021)
- run(trim,0,1,44,t=>[
-  face(t,.187+.038*t**6,.004),face(t,.16+.017*t**6,.016),face(t,.148,.013),face(t,.139,-.007)
- ])
  line(metal,steps(34,0,.91,t=>face(t,.189+.031*t**4,.009)),.0038)
  if(s===1){
   // Sunk into the same crown as the centre of the bonnet.
@@ -61,19 +64,7 @@ function highland({shell,running,storage,stop,reflector,charge,silk,seam,m,kit,l
    facet(storage.lid,chrome,[mark(0,.061),mark(.046*d,.037),mark(.038*d,.016),mark(.008*d,.023),mark(.004*d,-.091),mark(0,-.122)])
    kit.rail(storage.lid,chrome,[mark(0,.078),mark(.031*d,.072),mark(.046*d,.055)],.0021)
   }
-  // The backing meets the peak of the curved bumper. Neither plate floats
-  // when viewed from the side or from the driver's free orbit camera.
-  box(shell,vent,0,.386,-2.324,.463,.145,.072)
-  badge(shell,0,.386,-2.363,.447,.132,'沪A·D38013','#abdcb7','#122739',Math.PI).name='frontLicense'
  }
- // Lip and the inset seam of the boot lid across the full width of the car.
- const lip=steps(47,0,1,t=>{
-  const u=.951*t,h=tail.top(u),f=1-t**5
-  return [tail.hood(u,.461,.002),tail.hood(u,.117,.007*f),back(u,h,.046*f),
-   back(u,h-.009,.045*f),back(u,h-.046,.007*f),back(u,h-.072,.002)]
- })
- surf(paint,lip)
- line(seam,lip.map(row=>row.at(-1)),.0036)
  // Each C-shaped lamp follows a single curved lens, from the inner point
  // across the black bridge to the red marker under the outer edge.
  const upper=t=>.925+.036*t+.007*t**4
@@ -92,12 +83,28 @@ function highland({shell,running,storage,stop,reflector,charge,silk,seam,m,kit,l
  surf(silk,lamp)
  line(seam,lamp.map(row=>row[0]),.004,61)
  line(vent,lamp.map(row=>row[3]),.0051,57)
- const cTop=steps(29,.375,.827,t=>back(t,upper(t)-.012,.02))
- const corner=[back(.853,.938,.023),back(.864,.921,.024),back(.865,.892,.025),back(.858,.863,.026),back(.851,.85,.026)]
- const cBottom=steps(22,.827,.54,t=>back(t,lower(t)+.017,.025))
- const tailPath=[...cTop,...corner,...cBottom]
- line(reflector,tailPath,.013,59)
- line(stop,tailPath.map(([x,y,z])=>[x+s*.002,y,z+.006]),.0096,59)
+ // A wider outer arc joins two tapered emitters. Each luminous strip
+ // has its own rolled red border below a continuous lens.
+ const strip=(x,y,w,h)=>{
+  const at=(u,d)=>back(x+w*u,y+h*u,d)
+  return [at(-1.36,.013),at(-1,.022),at(-.775,.026),at(0,.027),
+   at(.775,.026),at(1,.022),at(1.36,.014)]
+ }
+ const cTop=steps(31,.391,.801,(t,i)=>strip(t,upper(t)-.014,0,.006+.007*Math.min(i/11,1)))
+ const hi=upper(.801)-.014,lo=lower(.801)+.017
+ const corner=steps(34,Math.PI/2,-Math.PI/2,a=>{
+  const u=Math.cos(a),v=Math.sin(a)
+  return strip(.801+.058*u,(hi+lo)/2+(hi-lo)/2*v,.021*u,.013*v)
+ })
+ const cBottom=steps(21,.801,.548,(t,i)=>strip(t,lower(t)+.017,0,-.013+.003*(i/21)**4))
+ const tailPath=[...cTop,...corner.slice(1,-1),...cBottom]
+ surf(reflector,tailPath.map(row=>row.slice(0,3)))
+ surf(stop,tailPath.map(row=>row.slice(2,5)))
+ surf(reflector,tailPath.map(row=>row.slice(4)))
+ surf(optics.smoke,tailPath.map(row=>row.map(([x,y,z],i)=>{
+  const d=.002+.003*Math.sin(Math.PI*i/6)
+  return [x+s*d*.47,y,z+d]
+ })))
  const returnPath=[back(.477,.905,.025),back(.66,.91,.024),back(.775,.914,.024),
   back(.807,.906,.023),back(.814,.889,.023),back(.814,.857,.026)]
  line(chrome,returnPath,.0068)
@@ -113,13 +120,12 @@ function highland({shell,running,storage,stop,reflector,charge,silk,seam,m,kit,l
   steps(19,.571,.822,t=>back(t,lower(t)+.018,.043)),steps(13,.466,.633,t=>back(t,.911,.028)))
  line(seam,[back(.553,.828,.006),back(.524,.73,.006),back(.51,.648,.006),
   back(.462,.61,.006),...steps(14,.393,0,t=>back(t,.601-.004*t,.006))],.003)
- line(seam,[tail.side(1.841,1.002,.004),tail.side(1.649,1.03,.003),
+ line(seam,[tail.side(1.841,1.002,.004),tail.side(1.649,1.029,.003),
   tail.side(1.523,1.056,.001)],.0023)
  // The bumper shut line curves forward to meet the rear wheel arch.
  line(seam,[tail.side(2.052,.907,.003),tail.side(2.011,.715,.002),
   tail.side(1.993,.628,.003),tail.side(1.935,.611,.003),tail.side(1.768,.598,.002)],.0025)
  // A satin rear diffuser wraps from the centre under the rear shoulders.
- run(trim,0,1,40,t=>[back(t,.166+.062*t**5,.006),back(t,.151,.011),back(t,.137,.007)])
  const valance=steps(42,0,1,k=>{
   const t=.889*k,h=.343-.191*k**8
   return [back(t,h+.016,.002),back(t,h+.005,.014),back(t,h-.011,.026),
@@ -134,11 +140,4 @@ function highland({shell,running,storage,stop,reflector,charge,silk,seam,m,kit,l
  line(silk,steps(18,.436,.708,t=>back(t,.309-.21*t**8,.039)),.019)
  line(reflector,steps(18,.448,.697,t=>back(t,.309-.21*t**8,.054)),.0095)
  line(charge,steps(25,0,.612,t=>back(t,.222-.088*t**6,.044)),.006)
- if(s===1){
-  const z=back(0,.705,.013)[2]
-  box(shell,vent,0,.705,z,.477,.159,.054)
-  badge(shell,0,.705,z+.028,.449,.132,'P J   •   M 3','#182434','#edf8ff')
-  const name=badge(shell,0,.891,back(0,.891,.014)[2],.571,.046,'T   E   S   L   A','transparent','#f1f3f6')
-  name.rotation.x=-.21;name.material.alphaTest=.19;name.material.transparent=true
- }
 }

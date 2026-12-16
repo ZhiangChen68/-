@@ -1,3 +1,7 @@
+import {ExtrudeGeometry,Shape,Vector2} from 'three'
+import {teslaLetters} from './insignia.js'
+import {shareEdge} from './automotive.js'
+
 // A common parameterisation joins the front fascia to the two fenders and
 // the tailgate to the rear quarters. Lamps and cut lines use the same surface.
 // t follows half of a bumper from its centre to the side, d is normal offset.
@@ -27,7 +31,7 @@ export function fascia(ctx,rear){
  const edge=y=>boundary(rim,p=>-p[1],-y)
  const adjacent=edges(limit-sign*.012).slice(3)
  const slope=y=>Math.min(.395,Math.max(.003,(Math.abs(boundary(adjacent,p=>-p[1],-y)[0])-Math.abs(edge(y)[0]))/.012))
- const base=rear?(suv?1.225:1.035):suv?.769:.602
+ const base=rear?(suv?1.222:1.033):suv?.769:.602
  function top(t){
   const v=rear?t**2*(.326+.674*t*t):t*t*(.337+.663*t*t)
   const crest=rear?.008*bump((t-.77)/.165):.007*bump((t-.78)/.171)
@@ -43,7 +47,12 @@ export function fascia(ctx,rear){
    const rise=smooth((y-step+.043)/(suv?.501:.441))*(suv?.088:.046)
    const recess=(suv?.009:.024)*bump((y-(suv?.765:.697))/.153)*(1-smooth((t-.286)/.48))
    const lip=(suv?.017:.038)*smooth((y-(suv?1.087:.946))/.115)
-   return .025+under+(.98-.21*t*t)*(ledge+rise+recess-lip)
+   // Turn the upper fascia continuously over the crest. Shape the slight
+   // upturn in the body itself to avoid an overlapping spoiler at the corner.
+   const drop=top(t)-y
+   const edge=(suv?.033:.044)*(1-smooth((drop-.01)/(suv?.063:.052)))
+   const curl=.0052*(1-clamp(drop/.009))**2
+   return .025+under+(.98-.21*t*t)*(ledge+rise+recess-lip)-(edge-curl)*(1-smooth((t-.58)/.346))
   }
   const plate=suv?.47:.392
   const crease=.018*bump((y-(plate+.017))/.067)*(1-t**4)
@@ -69,7 +78,7 @@ export function fascia(ctx,rear){
   const p=at(t,top(t)),q=across(t)
   const arch=Math.sin(Math.PI*v)*(1-t**3)
   const valley=bump((t-.606)/.09)
-  const delta=rear?(suv?.008:.011):.013-.011*valley
+  const delta=rear?(suv?.002:.004):.013-.011*valley
   // Continue the lid tangent past the last fascia row. In a grazing
   // reflection even a one-degree change shows as a bright horizontal band.
   let y=mix(p[1],q[1],v)+d+arch*delta
@@ -101,14 +110,24 @@ export function fascia(ctx,rear){
  // Common section indices avoid a T-junction between the curved shoulder and
  // the wing. Vertical spacing is kept smooth to prevent specular striping.
  const ys=kit.steps(56,0,1,t=>t)
+ if(rear)ys.push(.002,.005,.009,.013,.024,.029,.042,.062)
  for(const p of rim){
   const t=(high-p[1])/(high-low)
   if(t>0&&t<1&&!ys.some(v=>Math.abs(t-v)<.0015))ys.push(t)
  }
  ys.sort((a,b)=>a-b)
  const face=ts.map(t=>ys.map(v=>at(t,mix(top(t),low,v))))
- surf(m.paint,face).userData.columns=ys.length
- if(rear)surf(m.paint,ts.map(t=>kit.steps(16,0,1,v=>hood(t,v))))
+ const bumper=surf(m.paint,face)
+ bumper.userData.columns=ys.length
+ const {sideskin}=ctx
+ const sideBase=rear?sideskin.geometry.attributes.position.count-panel.length:0
+ shareEdge(sideskin,rim.map((_,i)=>sideBase+3+i),bumper,
+  ys.map((_,i)=>(ts.length-1)*ys.length+i))
+ if(rear){
+  const cover=surf(m.paint,ts.map(t=>kit.steps(20,0,1,v=>hood(t,v))))
+  cover.userData.columns=21
+  shareEdge(bumper,ts.map((_,i)=>i*ys.length),cover,ts.map((_,i)=>i*21))
+ }
  else{
   const side=sideLine
   // Subdivide at the actual shut line, retaining the crease that flows into
@@ -128,4 +147,99 @@ export function fascia(ctx,rear){
   return [x+s*d,y,z]
  }
  return {at,hood,top,side,limit,sideLine}
+}
+
+// Run the lower trim from the centre of each bumper all the way around to
+// the wheel opening. The side and end now meet on one cross-section, even
+// after the underbody rises and the feet of the arches roll inwards.
+export function bumperTrim(ctx,section,wheel,rear){
+ const {suv,surf,floor,kit:{facet,steps},shell,m}=ctx
+ const {limit,at,side}=section,tall=rear&&suv
+ const lip=t=>rear?(suv?.584+.031*t**4:.166+.036*t**5):
+  suv?.227+.018*t**4:.189+.013*t**6
+ const width=tall?17:4
+ function row(h,offset,sideWeight){
+  const f=h-floor
+  const bulge=tall?.016:.009
+  return [
+   offset(h+.001,-.009),offset(h,.002),
+   ...steps(width,0,1,u=>{
+    const y=h-.004-u*(f-.013)
+    const d=.006+bulge*Math.sin(Math.PI*(u*.852+.049))
+    return offset(y,d+sideWeight*.002)
+   }),
+   offset(floor+.002,.005),offset(floor-.003,-.012),
+   offset(floor-.003,-.074),offset(floor+.001,-.147)
+  ]
+ }
+ const end=steps(58,0,1,t=>{
+  const w=smooth((t-.75)/.25)
+  return row(lip(t),(y,d)=>{
+   const p=at(t,y,d)
+   if(w){
+    const q=at(t,y)
+    p[0]=mix(p[0],q[0]+Math.sign(p[0])*d,w)
+    p[2]=mix(p[2],q[2],w)
+   }
+   return p
+  },w)
+ })
+ const flank=steps(31,0,1,t=>{
+  const z=mix(limit,wheel,t)
+  const h=mix(lip(1),tall?.551:floor+(suv?.091:.071),smooth(t))
+  return row(h,(y,d)=>side(z,y,d+.005*smooth((t-.543)/.457)),1)
+ })
+ const rows=[...end,...flank.slice(1)]
+ const mesh=surf(m.trim,rows)
+ mesh.userData.columns=rows[0].length
+ facet(shell,m.trim,rows.at(-1))
+}
+
+// Both plate carriers have flat, rolled lips. Each rear surface follows the
+// crease in its own bumper, including the curved recess under the boot lid.
+export function plateMount(ctx,section,rear){
+ const {shell,suv,m,kit:{badge,steps,loft}}=ctx
+ const sign=rear?1:-1
+ const z=rear?(suv?2.399:2.259):suv?-2.399:-2.36
+ const h=rear?(suv?.397:.705):suv?.462:.386
+ const w=rear&&suv?.458:.447
+ const shape=(x,y)=>[
+  [x*.98,h+y*.96,section.at(Math.abs(x*.98),h+y*.96,-.009)[2]],
+  [x,h+y,z-sign*.004],[x*.995,h+y*.98,z-sign*.001],
+  [x*.981,h+y*.953,z],[x*.84,h+y*.83,z],[x*.62,h+y*.51,z],
+  [0,h,z]
+ ]
+ const rim=[0,1,2,3].flatMap(i=>steps(7,0,Math.PI/2,t=>{
+  const a=t+i*Math.PI/2
+  const x=(i===0||i===3?w/2:-w/2)+.008*Math.cos(a)
+  const y=(i<2?.066:-.066)+.008*Math.sin(a)
+  return shape(x,y)
+ }))
+ loft(shell,m.vent,[...rim,rim[0]])
+ const id=rear?(suv?'P J   •   M Y':'P J   •   M 3'):suv?'沪A·D25907':'沪A·D38013'
+ const plate=badge(shell,0,h,z+sign*.001,w,.132,id,'#a9deb9','#162634',rear?0:Math.PI)
+ plate.name=rear?'license':'frontLicense'
+}
+
+// Follow the local slope of the tailgate at every vertex, including the
+// bevel. The wordmark keeps the same letter forms as the steering wheel.
+export function rearLetters(ctx,section,base,offset){
+ const {suv,shell,m,kit:{mesh}}=ctx
+ const w=suv?.117:.114
+ const lettering=m.chrome.clone()
+ lettering.color.set(suv?0x989ea7:0xc6cad1)
+ lettering.roughness=.234;lettering.metalness=.69
+ lettering.name='rear lettering'
+ for(const [i,pieces] of teslaLetters.entries())for(const points of pieces){
+  const shape=new Shape(points.map(([x,y])=>new Vector2((x-10)*.00196,(y-8.5)*.00168)))
+  const g=new ExtrudeGeometry(shape,{depth:.0027,bevelEnabled:true,bevelSize:.00045,bevelThickness:.0006,bevelSegments:2})
+  const p=g.attributes.position
+  for(let j=0;j<p.count;j++){
+   const x=p.getX(j)+(i-2)*w,y=base+p.getY(j)
+   const [a,,z]=section.at(Math.abs(x),y,offset(y)+p.getZ(j))
+   p.setXYZ(j,Math.sign(x)*Math.abs(a),y,z)
+  }
+  g.computeVertexNormals()
+  mesh(shell,g,lettering)
+ }
 }
