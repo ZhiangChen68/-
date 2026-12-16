@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {doorLayout,doorTrim} from './doors.js'
 
 // Hinge X, front/rear door edges, sill, belt, window top, rear light Y/Z, nose.
 export const outline={
@@ -6,10 +7,10 @@ export const outline={
  drift:[.954,-.898,.42,.211,.798,1.257,.734,2.337,-2.30],
  trail:[1.014,-.92,.19,.455,1.192,1.845,1.032,2.242,-2.35],
  electric:[.975,-.923,.27,.267,.88,1.354,.87,2.469,-2.43],
- model3:[.895,-.948,.205,.204,.94,1.321,.822,2.319,-2.308],
- modely:[.939,-.95,.206,.256,1.064,1.487,.985,2.337,-2.34],
- porsche:[.923,-.88,.48,.218,.798,1.212,.765,2.29,-2.28],
- ferrari:[.943,-.893,.432,.192,.73,1.121,.674,2.369,-2.34]
+ model3:[.891,-.957,.204,.216,.972,1.321,.822,2.319,-2.308],
+ modely:[.937,-.957,.204,.263,1.092,1.487,.985,2.337,-2.34],
+ porsche:[.913,-.705,.527,.181,.784,1.212,.76,2.2,-2.28],
+ ferrari:[.934,-.871,.37,.203,.849,1.121,.689,2.294,-2.316]
 }
 
 // Split the actual baked exterior into hinge pieces on first use. Preserve
@@ -77,22 +78,26 @@ function cutMesh(mesh,planes,innerEdge){
  }
  return [part(inner),part(outer)]
 }
-function makeDoors(frame,shape,m,kit,originals){
- const [w,z1,z2,sill,belt,top]=shape
- const {box,rail,bake}=kit
+function makeDoors(frame,shape,m,kit,originals,id,deform){
+ const [w,z1]=shape
  const doors=[],hidden=[],openShell=new T.Group()
  frame.add(openShell)
- const n=(top-belt),length=z2-z1,base=belt-sill
+ const parts=frame.children.filter(o=>o.userData.swing)
+ const layout=doorLayout(id,shape,parts.length>0)
  for(const s of [-1,1]){
   const joint=new T.Group(),panel=new T.Group()
+  joint.name='front door hinge'
   joint.position.set(s*w,0,z1);panel.position.set(-s*w,0,-z1)
-  joint.add(panel);openShell.add(joint);doors.push({joint,s})
-  const planes=[p=>p[2]-z1,p=>z2-p[2],p=>p[1]-sill,p=>top-p[1],
-   p=>p[0]*s-w*.576+.07*Math.max(0,p[1]-belt),
-   p=>p[2]-z1-.47*(p[1]-belt)/n]
+  joint.add(panel);frame.add(joint);doors.push({joint,panel,s})
+  for(const item of parts){
+   if(item.userData.swing!==s)continue
+   joint.add(item);item.position.copy(panel.position)
+  }
+  const planes=layout.planes(s)
   for(const mesh of [...originals,...openShell.children.filter(o=>o.isMesh)]){
-   if(!mesh.visible||mesh.material.transparent&&mesh.material.name!=='glazing')continue
-   const cut=cutMesh(mesh,planes,p=>p[0]*s-w*.764+.256*(p[1]-belt))
+   if(!mesh.visible)continue
+   if(mesh.material.name==='glazing'?layout.frameless:mesh.material.transparent)continue
+   const cut=cutMesh(mesh,planes,layout.inner(s))
    if(!cut)continue
    const [a,b]=cut
    panel.add(a);openShell.add(b)
@@ -100,27 +105,18 @@ function makeDoors(frame,shape,m,kit,originals){
    if(mesh.parent===frame)hidden.push(mesh)
    else{openShell.remove(mesh);mesh.geometry.dispose()}
   }
-  // Trim, arm rest, latches, sill and seat are visible through the opening.
-  const trim=new T.Group(),seat=new T.Group()
-  panel.add(trim);openShell.add(seat)
-  const z=(z1+z2)/2
-  box(trim,m.trim,s*(w-.105),sill+base*.47,z,.127,base*.94,length*.97)
-  box(trim,m.vent,s*(w-.165),sill+base*.72,z,.039,.11,length*.86)
-  box(trim,m.chrome,s*(w-.189),sill+base*.68,z-.212,.016,.026,.175)
-  box(trim,m.trim,s*(w-.17),sill+base*.34,z,.14,.062,length*.59)
-  const rim=[[s*(w-.113),belt-.03,z1+.03],[s*w*.699,top-.01,z1+.52],[s*w*.677,top,z2-.02],[s*(w-.11),belt,z2]]
-  rail(trim,m.rubber,rim,.021)
-  box(seat,m.vent,s*(w-.11),sill-.022,z,.263,.048,length)
-  box(seat,m.chrome,s*(w-.086),sill+.002,z,.059,.01,length*.72)
-  // Hollow threshold and rubber door seals join the cabin floor.
-  for(const d of [z1,z2])box(seat,m.trim,s*(w-.101),(belt+sill)/2,d,.145,base,.038)
-  box(seat,m.paint,s*.939*w,sill,z,.076,.065,length)
-  bake(trim);bake(seat)
+  const trim=new T.Group(),jamb=new T.Group()
+  panel.add(trim);openShell.add(jamb)
+  doorTrim(s,shape,layout,trim,jamb,m,kit)
  }
+ for(const mesh of openShell.children)if(mesh.isMesh)deform.push(mesh)
  return (k,side)=>{
   openShell.visible=k>0
   for(const mesh of hidden)mesh.visible=!openShell.visible
-  for(const {joint,s} of doors)joint.rotation.y=side&&side!==s?0:s*k*k*(3-2*k)*1.035
+  for(const {joint,panel,s} of doors){
+   panel.visible=openShell.visible
+   joint.rotation.y=side&&side!==s?0:s*k*k*(3-2*k)*1.035
+  }
  }
 }
 
@@ -155,8 +151,12 @@ export function bodywork(body,id,m,kit){
   return [x,y,end]
  }
  const indicators=[],lamp=led('#ffab22'),reverse=led('#eeffff')
- const back=new T.Group();frame.add(back);back.visible=false
+ const back=frame.getObjectByName('reverse lamps')||new T.Group()
+ if(!back.parent)frame.add(back)
+ back.visible=false
  for(const side of [-1,1]){
+  const optic=frame.children.find(o=>o.userData.indicator===side)
+  if(optic){indicators.push({side,lights:optic});continue}
   const lights=new T.Group();lights.visible=false;frame.add(lights)
   const strip=(x,h,end,len)=>Array.from({length:4},(_,i)=>surface(side*w*(x+len*(i/3-.5)),h,end))
   const tail=strip(.733,y,z,.223)
@@ -168,11 +168,16 @@ export function bodywork(body,id,m,kit){
   indicators.push({side,lights})
  }
  let open,wasOpen=0,wasSide=0,prev=0,atBack=false
- const original=new Map()
+ const original=new Map(),deform=[...originals]
+ // Keep the open shell and the lenses on the same deformation curve as the
+ // closed body. The undeformed geometry remains available after a repair.
+ for(const group of [...indicators.map(a=>a.lights),back]){
+  for(const node of group.children)if(node.isMesh&&!node.material.map)deform.push(node)
+ }
  function dent(damage,rear){
   if(prev===damage&&(!damage||rear===atBack))return
   prev=damage;atBack=rear
-  for(const mesh of originals){
+  for(const mesh of deform){
    const attr=mesh.geometry.attributes.position
    if(!original.has(mesh))original.set(mesh,attr.array.slice())
    const a=original.get(mesh),sign=rear?1:-1
@@ -193,7 +198,7 @@ export function bodywork(body,id,m,kit){
   if(k!==wasOpen||k&&wasSide!==(state.doorSide||0)){
    if(!open){
     dent(0,false)
-    open=makeDoors(frame,shape,m,kit,originals)
+    open=makeDoors(frame,shape,m,kit,originals,id,deform)
    }
    wasSide=state.doorSide||0;open(k,wasSide);wasOpen=k
   }

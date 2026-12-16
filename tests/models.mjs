@@ -3,10 +3,10 @@
 export function checkModels(){
  const g=window.testGame
  const spec={
-  model3:[4.720,1.442,2.875,1.584,1.584],
-  modely:[4.797,1.624,2.890,1.636,1.636],
-  porsche:[4.570,1.279,2.457,1.601,1.553],
-  ferrari:[4.611,1.206,2.650,1.677,1.646]
+  model3:[4.720,1.442,2.875,1.584,1.584,1.848],
+  modely:[4.797,1.624,2.890,1.636,1.636,1.92],
+  porsche:[4.570,1.279,2.457,1.601,1.553,1.852],
+  ferrari:[4.611,1.206,2.650,1.677,1.646,1.979]
  }
  for(let i=8;i>=1;i--){
   window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit'+i}))
@@ -30,24 +30,56 @@ export function checkModels(){
   check(top<roof+.006,'helmet clips roof '+top+' vs '+roof)
   check(front.every(a=>a.rotation.y<0)&&rear.every(a=>!a.rotation.y),'steering pivot')
   check(mounts.every(a=>a.children[0].rotation.x<0),'wheel spin')
-  check(!glass.visible,'door did not open')
+  const hinges=frame.children.filter(o=>o.name==='front door hinge')
+  check(hinges.length===2&&hinges.every(h=>Math.sign(h.position.x)*h.rotation.y>.96),'door did not open')
+  if(spec[id]){
+   check(glass.visible,'windscreen moved with door')
+   for(const hinge of hinges){
+    const pane=hinge.getObjectByName('side glass'),mirror=hinge.getObjectByName('door mirror')
+    check(pane?.children.some(o=>o.material.name==='glazing')&&mirror?.children.length>=2,'missing glass or mirror')
+    const rearEdge=pane.children.find(o=>o.material.name==='glazing').geometry.attributes.position
+    const x=rearEdge.getX(rearEdge.count-2),z=rearEdge.getZ(rearEdge.count-2)
+    const moved=hinge.position.clone().set(x,0,z).add(pane.position).applyQuaternion(hinge.quaternion).add(hinge.position)
+    check(Math.abs(moved.x)>1.57,'side glass did not move with door')
+   }
+  }else check(!glass.visible,'door did not open')
+  vehicle.animate({...stroke,doorSide:-1,opening:1})
+  check(hinges.every(h=>h.position.x<0?h.rotation.y<-1:h.rotation.y===0),'single door')
+  for(const group of hinges)group.traverse(o=>{
+   const a=o.geometry?.attributes.position
+   if(a)check(a.array.every(Number.isFinite),'invalid hinge geometry')
+  })
   vehicle.animate({...stroke,speed:0,steer:0,opening:0})
   check(!driver.visible,'driver remains in parked car')
-  check(glass.visible,'door did not latch')
+  check(glass.visible&&hinges.every(h=>h.rotation.y===0),'door did not latch')
   if(!spec[id])continue
-  let low=5,high=-5,height=0
+  const turn=frame.children.filter(o=>o.userData.indicator)
+  const reverse=frame.getObjectByName('reverse lamps')
+  const display=state=>vehicle.animate({...stroke,...state,opening:0})
+  display({blink:.12,turn:-1,speed:8})
+  check(turn.length===2&&turn.every(o=>o.visible===(o.userData.indicator===-1)),'left indicator')
+  display({blink:.05,turn:2,speed:-1})
+  check(turn.every(o=>o.visible)&&reverse.visible,'hazards or reverse')
+  display({blink:.5,turn:2,speed:0})
+  check(turn.every(o=>!o.visible)&&!reverse.visible,'lamps did not turn off')
+  const frontLens=turn[0].getObjectByName('front indicator'),backLens=turn[0].getObjectByName('rear indicator')
+  if(id==='porsche')check(turn.every(side=>side.children.filter(a=>a.name==='front indicator').length===4),'four-point lights')
+  frontLens.geometry.computeBoundingBox();backLens.geometry.computeBoundingBox()
+  check(frontLens.geometry.boundingBox.max.z<-1.7&&backLens.geometry.boundingBox.min.z>1.75,'signal placement')
+  let low=5,high=-5,height=0,left=1,right=-1
   for(const mesh of frame.children){
    if(!mesh.isMesh||mesh.material.map||mesh.material.transparent)continue
    mesh.geometry.computeBoundingBox()
    const box=mesh.geometry.boundingBox
    low=Math.min(low,box.min.z);high=Math.max(high,box.max.z);height=Math.max(height,box.max.y)
+   left=Math.min(left,box.min.x);right=Math.max(right,box.max.x)
   }
   const distance=(a,b)=>b.position.x-a.position.x
-  const measured=[high-low,height,rear[0].position.z-front[0].position.z,distance(...front),distance(...rear)]
-  const tolerance=[.04,.005,.001,.001,.001]
+  const measured=[high-low,height,rear[0].position.z-front[0].position.z,distance(...front),distance(...rear),right-left]
+  const tolerance=[.011,.003,.001,.001,.001,.003]
   measured.forEach((n,k)=>check(Math.abs(n-spec[id][k])<tolerance[k],'dimension '+k+' = '+n))
   const frontPlate=frame.getObjectByName('frontLicense')
   check(frontPlate?.material.map&&frontPlate.material.map===frame.getObjectByName('license')?.material.map,'plate mismatch')
  }
- return '8 exteriors, glazing, hinges, steering, cabin and 4 sets of metric dimensions verified'
+ return '8 exteriors, hinges, glass, steering, seats, 4 sets of lamp controls and 24 metric dimensions verified'
 }

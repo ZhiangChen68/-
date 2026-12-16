@@ -1,78 +1,154 @@
-import * as T from 'three'
+import {DoubleSide} from 'three'
 import {tesla} from './tesla-body.js'
 
 export const modelY=(body,m,kit)=>tesla(body,m,kit,true,juniper)
-function juniper({profile,front,rear,shell,stop,reflector,charge,silk,seam,m,kit,pt,line,surf,run,s}){
+
+function juniper({shell,stop,reflector,charge,silk,seam,m,kit,line,surf,run,deck,s,nose,tail}){
  const {paint,vent,metal,trim,white,chrome}=m
- const {box,pod,badge,steps}=kit
- const face=(x,y,d=.007)=>{const [a,b,z]=pt(x,y,front);return [a,b,z-d]}
- const back=(x,y,d=.007)=>{const [a,b,z]=pt(x,y,rear);return [a,b,z+d]}
- const edge=x=>.746+.036*x*x+.015*x**6
- // Recessed light bridge and two separate headlamp wells below it.
- run(silk,0,.764,51,x=>[
-  face(x,edge(x)+.039,.012),face(x,edge(x)+.024,.018),face(x,edge(x)-.018,.019),face(x,edge(x)-.025,.01)])
- const strip=steps(33,0,.757,x=>face(x,edge(x),.024))
- const tip=[face(.784,.784,.017),pt(.827,.796,-2.359),pt(.87,.819,-2.311),pt(.898,.839,-2.222),pt(.904,.847,-2.166)]
- const lens=strip.concat(tip)
- surf(silk,lens.map(([x,y,z],i)=>[[x+.004*s,y+.022,z+.003],[x+.005*s,y-.021,z+.003]]))
- line(white,lens,.0095,62)
- line(chrome,lens.slice(16).map(([x,y,z])=>[x+.005*s,y+.018,z+.001]),.0045)
- line(white,lens.slice(21).map(([x,y,z])=>[x+.005*s,y+.009,z-.004]),.006)
- run(silk,.611,.794,19,x=>{
-  const t=(x-.611)/.183
-  return [face(x,.602+.028*t,.012),face(x+.038*(1-t),.553+.011*t,.021),face(x+.061*(1-t),.527+.014*t,.021)]
+ const {box,pod,badge,steps,std}=kit
+ const face=nose.at,back=tail.at
+ const top=nose.top,hood=nose.hood
+ const add=([x,y,z],h,d=0)=>[x,y+h,z+d]
+ // The narrow central running light is flanked by two tapered blade lenses.
+ // Their upper edges follow the bonnet and turn into the front quarters.
+ const strip=t=>top(t)-.022+.011*t**4
+ const bridge=steps(38,0,.575,t=>[
+  face(t,strip(t)+.018,.003),face(t,strip(t)+.009,.009),face(t,strip(t)-.014,.012),
+  face(t,strip(t)-.024,.005)
+ ])
+ surf(silk,bridge)
+ line(white,steps(38,0,.58,t=>face(t,strip(t)-.003,.013)),.0074)
+ const brow=steps(29,.562,.985,(t,i)=>{
+  const u=i/29,f=Math.sin(Math.PI*u)**.624
+  const y=strip(t)+.015*u
+  return [hood(t,.123*f,.006),face(t,y+.01*f,.008),face(t,y-.006,.012),
+   face(t,y-.018-.022*f,.011),face(t,y-.017-.027*f,.006)]
  })
- line(metal,steps(12,.665,.777,x=>face(x,.574+(x-.699)*.068,.028)),.008)
- line(white,steps(12,.667,.772,x=>face(x,.553+(x-.66)*.047,.028)),.0095)
- for(const x of [.695,.747])pod(shell,chrome,...face(x,.567,.027),.018,.012,.009)
- const duct=steps(20,0,1,u=>[face(.788-.006*u,.558-.279*u,.016),face(.764-.004*u,.557-.278*u,.019)])
- surf(vent,duct)
- line(metal,duct.map(a=>a[1]),.003)
- line(paint,[face(.609,.602),face(.468,.573),face(.273,.56),face(0,.559)],.0025)
- run(vent,0,1,38,t=>[face(t*.516,.365-.041*t**6,.036),face(t*.617,.258,.052),face(t*.632,.216,.047)])
- for(let i=0;i<6;i++)line(i===5?metal:trim,steps(22,0,.59-i*.016,x=>face(x,.235+i*.021,.058)),.0037)
- for(let i=0;i<6;i++)line(trim,[face(.074+i*.09,.224,.057),face(.074+i*.09,.343-.012*(i/5),.057)],.004)
- run(trim,0,.797,20,x=>[face(x,.237+.019*x,.057),face(x,.18,.047),face(x,.165,-.046),face(x,.166,-.157)])
- if(s===1){
-  box(shell,vent,0,.627,-2.355,.087,.028,.023)
-  pod(shell,silk,0,.626,-2.37,.012,.012,.008)
-  box(shell,vent,0,.445,-2.363,.474,.154,.046)
-  badge(shell,0,.442,-2.388,.442,.142,'沪A·D25907','#a9deb9','#162634',Math.PI).name='frontLicense'
+ surf(vent,brow)
+ line(silk,brow.map(a=>a[0]),.005)
+ line(white,brow.map(a=>a[2]),.009)
+ surf(white,brow.map((row,i)=>{
+  const [x,y,z]=row[2]
+  const f=Math.sin(Math.PI*i/29)
+  return [[x,y-.003,z],[x,y+.018*f,z]]
+ }))
+ line(chrome,brow.slice(5,27).map(a=>add(a[2],.016,-.001)),.0025)
+ line(white,brow.slice(5,25).map(a=>add(a[3],.011,-.002)),.0046)
+ const seamAt=Math.abs(deck(nose.limit)[7][0]/deck(nose.limit).at(-1)[0])
+ line(seam,steps(21,0,1,t=>hood(.574+(.872*seamAt-.574)*t,t,.002)),.0033)
+ // Independent dipped projector modules under a smoked bezel.
+ const recess=steps(24,0,1,t=>{
+  const u=.593+t*.362,h=.583+.025*t,f=1-(1-t)**6
+  return [face(u,h+.007,.006),face(u,h-.016*f,.009),face(u,h-.08*f,.012),face(u,h-.087*f,.004)]
+ })
+ surf(silk,recess)
+ line(vent,recess.map(row=>row[0]),.0048)
+ line(vent,recess.map(row=>row[3]),.0036)
+ line(metal,steps(16,.693,.916,t=>face(t,.539+.018*(t-.7),.012)),.0042)
+ for(const t of [.739,.838]){
+  pod(shell,metal,...face(t,.559,.015),.023,.014,.011)
+  pod(shell,m.glass,...face(t,.559,.021),.019,.012,.008)
+  pod(shell,white,...face(t,.559,.028),.012,.004,.003)
  }
- // Black glass appliqué with an indirect red bounce on the painted tailgate.
- const lower=x=>.925+.013*x*x
- run(silk,0,.776,42,x=>[back(x,1.093-.013*x*x,.016),back(x,1.081,.031),back(x,lower(x)+.031,.042),back(x,lower(x)+.01,.031)])
- run(vent,0,.775,44,x=>[back(x,lower(x)+.006,.031),back(x,lower(x)-.031,.014)])
- const ribbon=steps(38,0,.773,x=>back(x,lower(x),.035))
- line(stop,ribbon,.0115,45)
- line(reflector,ribbon.map(([x,y,z])=>[x,y-.02,z-.011]),.01)
- const quarter=[ribbon.at(-1),back(.804,.943,.033),pt(.859,.944,2.306),pt(.91,.979,2.243),pt(.925,1.035,2.14),pt(.939,1.091,2.028)]
- surf(silk,quarter.map(([x,y,z],i)=>[[x+.009*s,y+.144-i*.026,z],[x+.005*s,y-.027+i*.003,z]]))
- line(silk,quarter.map(([x,y,z],i)=>[x+.006*s,y+.101-i*.018,z+.005]),.021)
- line(stop,quarter.map(([x,y,z])=>[x+.013*s,y+.012,z+.013]),.013)
- line(reflector,quarter.map(([x,y,z],i)=>[x+.009*s,y+.069-i*.011,z+.01]),.011)
- line(seam,[back(.707,.911),back(.72,.779),back(.709,.637),back(.676,.591),back(.603,.581),back(.27,.579),back(0,.579)],.0036)
- line(seam,[back(.668,1.096),back(.578,1.115),back(.32,1.125),back(0,1.126)],.0035)
- // Sculpted lower valance, reflectors and satin insert.
- run(trim,0,.797,44,x=>[back(x,.548+.119*x**4,.011),back(x,.516+.123*x**4,.028),
-  back(x,.447+.095*x**4,.033),back(x,.334+.03*x**4,.037),back(x,.197,.014),back(x,.168,-.11)])
- run(trim,1.794,rear,31,z=>{
-  const f=T.MathUtils.smoothstep(z,1.83,2.3985),x=kit.sample(profile,z)[1]
-  return [pt(x+.007,.238+.355*f,z),pt(x+.011,.211+.28*f,z),pt(x+.009,.173,z),pt(x-.12,.166,z)]
+ // Corner blades and the painted ridge above the cooling inlet.
+ run(silk,0,1,18,u=>{
+  const t=.949-.06*u,y=.609-.295*u
+  return [face(t+.007,y,.004),face(t-.013,y,.007),face(t-.019,y,.003)]
  })
- run(trim,.742,.836,19,x=>[back(x,.565,.035),back(x,.455,.047),back(x,.199,.013),back(x,.171,-.156)])
- run(trim,0,.817,39,x=>[back(x,.239,.056),back(x,.174,.034),back(x,.16,-.111)])
- line(seam,steps(19,0,.734,x=>back(x,.278+.104*x*x,.046)),.013)
- line(metal,steps(23,0,.745,x=>back(x,.272+.096*x*x,.048)),.0075)
- line(vent,steps(12,.609,.781,x=>back(x,.464+.081*(x-.66),.047)),.026)
- line(reflector,steps(12,.615,.779,x=>back(x,.464+.081*(x-.66),.068)),.014)
- line(charge,steps(26,0,.694,x=>back(x,.227+.068*x*x,.049)),.009)
+ line(seam,steps(21,0,1,u=>face(.573+.326*u,.276+.039*u**2,.006)),.004)
+ run(paint,0,.908,34,t=>{
+  const r=(t/.908)**6
+  return [face(t,.416+.039*r,.002),face(t,.393+.047*r,.014),face(t,.362+.056*r,.006)]
+ })
+ run(vent,0,1,41,t=>[
+  face(.503*t,.369-.024*t**5,.012),face(.537*t,.338-.033*t**8,.011),
+  face(.592*t,.236+.012*t**6,.016),face(.597*t,.216+.015*t**7,.007)
+ ])
+ for(let j=0;j<5;j++)line(trim,steps(22,0,.57-j*.017,t=>face(t,.236+j*.024,.018)),.0038)
+ for(let j=1;j<=6;j++)line(trim,steps(9,0,1,t=>face(.083*j,.223+.111*t,.02)),.0027)
+ run(trim,0,1,42,t=>[
+  face(t,.226+.029*t**4,.005),face(t,.215+.026*t**4,.014),face(t,.184,.009),face(t,.171,-.009)
+ ])
  if(s===1){
-  box(shell,vent,0,.408,2.397,.558,.183,.023)
-  badge(shell,0,.408,2.41,.494,.146,'P J   •   M Y','#172237','#e2eaf2')
-  const name=badge(shell,0,1.01,2.343,.607,.065,'T   E   S   L   A','transparent','#b5bac4')
+  const z=face(0,.585,.007)[2]
+  box(shell,silk,0,.585,z,.071,.024,.014)
+  pod(shell,m.glass,0,.585,z-.009,.011,.011,.006)
+  box(shell,vent,0,.442,-2.375,.462,.142,.048)
+  badge(shell,0,.442,-2.401,.447,.133,'沪A·D25907','#a9deb9','#162634',Math.PI).name='frontLicense'
+ }
+ // A kicked-up liftgate above a thin dark applique. The return beneath
+ // the applique is wider at the centre and catches red light indirectly.
+ const lip=steps(40,0,1,t=>{
+  const x=.925*t,h=tail.top(x),f=1-t**6
+  return [tail.hood(x,.519,.003),tail.hood(x,.146,.012*f),add(back(x,h,.025*f),.019*f),
+   back(x,h-.008,.029*f),back(x,h-.057,.016*f),back(x,h-.086,.001)]
+ })
+ surf(paint,lip)
+ line(seam,lip.map(row=>row[5]),.0039)
+ const y=t=>1.014+.012*t*t
+ const garnish=steps(51,0,.812,t=>{
+  const k=y(t)
+  return [back(t,k+.106,.006),back(t,k+.098,.017),back(t,k+.041,.03),
+   back(t,k+.01,.034),back(t,k-.002,.012)]
+ })
+ surf(silk,garnish)
+ const ribbon=steps(51,0,.821,t=>back(t,y(t),.021))
+ const indirect=std(0xa71114,.15,.282,{side:DoubleSide,emissive:0x5e0000})
+ surf(indirect,ribbon.map(([x,y,z])=>[[x,y+.006,z],[x,y-.021,z],[x,y-.044,z-.007]]))
+ line(stop,ribbon,.0106)
+ line(reflector,ribbon.map(q=>add(q,-.019,.001)),.006)
+ line(metal,steps(33,0,.842,t=>back(t,y(t)-.047,.009)),.007)
+ line(vent,steps(26,.559,.893,t=>back(t,y(t)-.055,.013)),.009)
+ // The wraparound quarters grow shallower over the rear fender.
+ const quarter=steps(22,.81,1,t=>{
+  const k=y(t)
+  return [back(t,k+.106,.007),back(t,k+.078,.016),back(t,k+.009,.027),back(t,k-.045,.019)]
+ })
+ const side=steps(18,tail.limit,1.876,(z,i)=>{
+  const a=i/18
+  return [tail.side(z,1.132+.002*a,.006),tail.side(z,1.102+.032*a,.013),
+   tail.side(z,1.035+.1*a,.012),tail.side(z,.981+.154*a,.009)]
+ })
+ const corner=[...quarter,...side.slice(1)]
+ surf(silk,corner)
+ line(seam,corner.map(a=>a[0]),.004)
+ line(vent,corner.map(a=>a[3]),.0041)
+ line(stop,quarter.slice(0,13).map(a=>[a[2][0],a[2][1]-.009,a[2][2]]),.009)
+ kit.signals(shell,s,brow.slice(2,26).map(row=>add(row[2],.005,-.011)),
+  steps(20,.6,.843,t=>back(t,y(t)-.024,.035)),
+  steps(10,.513,.634,t=>back(t,y(t)-.051,.021)))
+ line(reflector,side.slice(1,14).map(a=>add(a[1],-.016)),.005)
+ line(seam,[back(.741,.963,.005),back(.754,.799,.005),back(.746,.656,.005),back(.709,.6,.005),back(.607,.594,.005),
+  ...steps(17,.575,0,t=>back(t,.591,.005))],.003)
+ line(seam,[tail.side(1.881,1.135,.003),tail.side(1.752,1.161,.002),tail.side(1.584,1.179,.001)],.0022)
+ // Deep valance, raised licence surround, short reflectors and diffuser.
+ const belt=t=>.584+.031*t**4
+ run(trim,0,1,54,t=>[back(t,belt(t),.003),back(t,.518+.012*t**4,.012),
+    back(t,.422,.026),back(t,.291,.022),back(t,.226,.009),back(t,.169,.004)])
+ run(trim,1.805,tail.limit,24,z=>{
+  const f=(z-1.805)/(tail.limit-1.805)
+  return [tail.side(z,.472+.143*f,.006),tail.side(z,.363+.167*f,.012),
+   tail.side(z,.219+.037*f,.014),tail.side(z,.17,.006)]
+ })
+ const bezel=steps(38,0,1,u=>{
+  const t=.893*u,v=u**8,h=.512-.28*v
+  return [back(t,h+.021,.028),back(t,h+.013,.025),back(t,h-.015,.029),back(t,h-.037,.024)]
+ })
+ surf(silk,bezel);line(metal,bezel.map(a=>a[1]),.0048)
+ run(vent,0,.785,33,t=>[back(t,.462-.185*(t/.785)**8,.022),back(t,.367-.081*(t/.785)**8,.024),back(t,.235,.019)])
+ run(silk,0,.826,36,t=>[back(t,.267+.05*(1-(t/.826)**5),.046),back(t,.284-.073*t**4,.044),back(t,.178,.03)])
+ line(metal,steps(23,0,.75,t=>back(t,.312-.097*t**4,.054)),.0045)
+ line(charge,steps(23,0,.724,t=>back(t,.295-.086*t**4,.056)),.007)
+ line(vent,steps(14,.521,.711,t=>back(t,.437-.26*t**7,.027)),.014)
+ line(reflector,steps(14,.534,.706,t=>back(t,.437-.26*t**7,.038)),.009)
+ if(s===1){
+  const z=back(0,.391,.026)[2]
+  box(shell,vent,0,.397,z,.496,.168,.049)
+  badge(shell,0,.397,z+.026,.458,.134,'P J   •   M Y','#172237','#e2eaf2')
+  const name=badge(shell,0,1.068,back(0,1.068,.041)[2],.59,.05,'T   E   S   L   A','transparent','#b5bac4')
+  name.rotation.x=-.38
   name.material.transparent=true;name.material.alphaTest=.23
-  const label=badge(shell,.519,.726,2.347,.211,.046,'M O D E L   Y','transparent','#33363c',.174)
+  const label=badge(shell,.493,.709,back(.493,.709,.015)[2],.183,.036,'M O D E L   Y','transparent','#33363c',.142)
   label.material.transparent=true;label.material.alphaTest=.25
  }
 }

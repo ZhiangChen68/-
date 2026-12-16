@@ -87,7 +87,7 @@ export function drift(body,m,kit){
  for(const s of [-1,1]){
   const p=(x,y,z)=>[s*x,y,z]
   const plate=steps(176,nose,tail,z=>shell(z,s))
-  sinkCabin(plate,-.734,1.16,.798)
+  sinkCabin(plate,-.857,1.16,.798)
   const flank=loft(frame,sidePaint(paint,texture,s),plate,s<0)
   const uv=[]
   for(const row of plate)for(const [,y,z] of row)uv.push((z-nose)/(tail-nose),y)

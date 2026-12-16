@@ -35,10 +35,13 @@ export function tireSidewall(mark,texture){
 export function roadWheels(body,m,kit,axles,style){
  const {loft,bake,cyl,hoop,box,facet,steps,std}=kit
  const ds={side:T.DoubleSide},parts=[]
- const alloy=std(style==='gt3'?0xb29465:style==='f8'?0xc9ccd2:0xa0a6af,.62,.244,ds)
- const dark=std(0x292c31,.46,.27,ds),machined=std(0xd2d4d6,.72,.213,ds)
+ const cap=style==='y'||style==='3'
+ const alloy=std(cap?0x44464b:style==='gt3'?0xb29465:style==='f8'?0xc9ccd2:0xa0a6af,.62,.244,ds)
+ const dark=std(cap?0x181a20:0x292c31,.46,.27,ds),machined=std(cap?0x74777f:0xd2d4d6,.72,.213,ds)
+ const aero=cap?std(style==='y'?0x303239:0x3d3f44,.334,.376,ds):null
  const rotor=std(0x6e7074,.61,.366,ds),black=std(0x18191c,.07,.82,ds)
- const caliper=std(style==='gt3'?0xffbc00:['f8','drift','gt'].includes(style)?0xd31318:0x55575d,.29,.31,ds)
+ const caliper=std(['gt3','f8'].includes(style)?0xffbc00:['drift','gt'].includes(style)?0xd31318:0x55575d,.29,.31,ds)
+ const gold=std(0xfed53f,.21,.39,ds)
  const cache=new Map()
  for(const [z,track,radius,width,rimSize,mark] of axles)for(const s of sides){
   const joint=new T.Group();body.add(joint)
@@ -64,7 +67,11 @@ export function roadWheels(body,m,kit,axles,style){
    disk(m.vent,.008,edge-.002,.044)
    ring(dark,h-.012,edge,.012)
    ring(alloy,h+.002,edge-.002,.006)
-   ring(dark,h+.003,edge-.015,.009)
+   if(style==='f8'){
+    ring(alloy,h+.003,edge-.009,.009)
+    ring(machined,h+.004,edge-.014,.004)
+    loft(hub,alloy,steps(64,0,tau,t=>[[h+.002,edge-.009],[h-.023,edge-.021],[h-.065,edge-.022]].map(([x,r])=>polar(x,r,t))))
+   }else ring(dark,h+.003,edge-.015,.009)
    disk(rotor,h-.061,edge*.76,.024)
    for(const scale of [.55,.602,.73,.748])ring(m.metal,h-.048,edge*scale,.00135)
    if(!['3','y','electric'].includes(style)){
@@ -74,8 +81,7 @@ export function roadWheels(body,m,kit,axles,style){
      cyl(hub,m.vent,...p,.004,.004,.001,0,pi/2,5)
     }
    }
-   const cap=style==='y'||style==='3'
-   const count=style==='gt3'?10:style==='y'?7:style==='drift'?8:['gt','electric'].includes(style)?6:5
+   const count=style==='gt3'||style==='3'?7:style==='drift'?8:['gt','electric'].includes(style)?6:5
    function rib(mat,t,pts){
     const row=pts.map(([len,a,b,x,d])=>[polar(x,len*edge,t+a),polar(x+d,len*edge,t+b)])
     loft(hub,mat,row,s>0)
@@ -90,18 +96,71 @@ export function roadWheels(body,m,kit,axles,style){
     }else if(style==='drift'){
      rib(machined,a,[[.162,-.214,.215,h-.017,0],[.386,-.16,.162,h-.002,.002],[.936,-.086,.09,h+.006,.002],[.98,-.148,.15,h+.007,.002]])
      rib(dark,a,[[.16,.19,.225,h-.018,-.046],[.981,.089,.133,h+.007,-.041]])
-    }else if(cap){
-     const mid=style==='3'?.56:.376
-     rib(dark,a,[[.18,-.36,.34,h-.017,.004],[.55,-mid,mid,h+.005,.006],[.98,-mid,mid,h+.006,.001]])
-     for(const side of sides){
-      rib(alloy,a,[[.266,side*.041,side*.177,h-.006,-.003],[.616,side*.026,side*.191,face,-.008],[.966,side*.115,side*.348,face,.002]])
-      rib(machined,a,[[.47,side*.059,side*.081,face,-.002],[.89,side*.111,side*.141,face+.002,0],[.96,side*.118,side*.138,face+.003,0]])
-     }
-     if(style==='3')rib(alloy,a,[[.29,.035,.14,h,.008],[.92,.08,.37,face,.004],[.97,.12,.409,face,.004]])
-    }else{
-     const f=style==='f8'
+    }else if(style==='f8'){
+     // The inverse split at the rim forms five hollow star points.
+     const leg=[[.187,0,.629,h-.019],[.266,.029,.56,h-.015],[.336,.164,.469,h-.013],
+      [.438,.161,.344,h-.004],[.622,.113,.234,h+.009],[.83,.059,.154,h+.014],[.929,.054,.133,h+.009]]
      for(const g of sides){
-      const flare=f?.192:.126
+      rib(alloy,a,leg.map(([v,l,k,x])=>[v,l*g,k*g,x,.004]))
+      rib(machined,a,leg.map(([v,l,k,x])=>[v,k*g,(k+.015)*g,x+.004,-.003]))
+      rib(alloy,a,leg.map(([v,l,k,x])=>[v,(k+.015)*g,(k+.024)*g,x+.001,-.014]))
+      rib(m.metal,a,leg.map(([v,l,k,x])=>[v,l*g,(l-.025)*g,x,-.02]))
+     }
+     rib(alloy,a,[[.913,-.134,.134,h+.005,.003],[.983,-.115,.115,h+.007,0]])
+    }else if(style==='gt3'){
+     // Seven forged Y spokes. Each has a concave web, a stiffening rib
+     // on both sides and a milled bevel just below the outer barrel.
+     for(const g of sides){
+      const shape=[[.198,0,.326,h-.024,.005],[.323,0,.176,h-.006,.002],[.503,.006,.102,h+.005,.001],
+       [.583,.012,.092,h+.006,.002],[.646,.048,.133,h+.009,.002],[.833,.129,.208,h+.009,.002],
+       [.932,.166,.244,h+.006,0],[.969,.16,.262,h+.004,0]]
+      const curve=(fn)=>shape.map(([v,low,hi,x,d])=>fn(v,g*low,g*hi,x,d))
+      rib(alloy,a,curve((v,l,k,x,d)=>[v,l,k,x,d]))
+      rib(machined,a,curve((v,l,k,x,d)=>[v,k-g*.012,k+g*.009,x+d+.0006,-.002]))
+      rib(alloy,a,curve((v,l,k,x,d)=>[v,k+g*.009,k+g*.023,x+d-.0014,-.024]))
+      rib(dark,a,curve((v,l,k,x,d)=>[v,l,l-g*.006,x,-.023]))
+     }
+    }else if(cap){
+     // Seven flat sector covers on the 18-inch sedan, five twisted
+     // blades with a recessed relief channel on the 19-inch crossover.
+     const y=style==='y',angle=a+pi/count
+     const wedge=y?[
+      [.163,-.503,.559,-.002],[.222,-.467,.517,.004],
+      [.334,-.474,.432,.009],[.487,-.498,.375,.014],
+      [.671,-.511,.302,.016],[.846,-.52,.255,.013],[.942,-.514,.211,.009],[.974,-.495,.185,.005]
+     ]:[
+      [.169,-.027,.032,.003],[.194,-.109,.108,.008],
+      [.294,-.168,.181,.013],[.597,-.233,.258,.015],[.914,-.254,.278,.012],[.972,-.247,.263,.007]
+     ]
+     const surface=wedge.map(([u,lo,hi,d])=>steps(12,0,1,t=>{
+      const roll=(y?.011:.004)*Math.sin(t*pi)
+      const crease=y?.012*Math.max(0,1-t*3)*u:0
+      return polar(h+d+roll-crease,u*edge,angle+lo*(1-t)+hi*t)
+     }))
+     loft(hub,aero,surface,s>0)
+     for(const g of sides){
+      const border=wedge.map(([u,lo,hi,d])=>{
+       const t=g>0?hi:lo
+       return [u,t,t+.009*g,h+d-(y&&g<0?.012*u:0),-.002]
+      })
+      rib(alloy,angle,border)
+      rib(dark,angle,border.map(([u,l,k,x])=>[u,k,k+.02*g,x-.002,-.023]))
+     }
+     const slot=angle-pi/count
+     if(y){
+      rib(dark,slot,[[.171,-.284,.166,h+.003,.004],[.356,-.157,.104,h+.004,-.003],
+       [.661,-.214,.101,h+.009,-.011],[.947,-.272,.114,h+.005,-.011]])
+      rib(alloy,slot,[[.198,-.147,.017,h+.001,.006],[.573,-.195,-.005,h+.011,-.003],
+       [.775,-.236,-.043,h+.009,-.006],[.983,-.221,-.102,h+.005,-.011]])
+      rib(machined,slot,[[.28,.015,.029,h+.007,.002],[.84,-.096,-.089,h+.004,-.002]])
+     }else{
+      rib(dark,slot,[[.135,-.279,.275,h-.006,.002],[.467,-.157,.129,h+.001,-.009],
+       [.956,-.106,.113,h-.035,-.009]])
+      rib(alloy,slot,[[.223,-.11,.092,h+.002,-.003],[.45,-.104,.01,h-.003,-.008]])
+     }
+    }else{
+     for(const g of sides){
+      const flare=.126
       const row=[[.20,-.125,.137,h-.014,.003],[.45,.021,.155,h-.003,.007],[.754,flare*.79,flare+.044,h+.008,.002],[.97,flare,flare+.081,h+.008,.004]]
       rib(alloy,a,row.map(([v,lo,hi,x,d])=>[v,g*lo,g*hi,x,d]))
       rib(dark,a,row.map(([v,lo,hi,x,d])=>[v,g*hi,g*(hi+.039),x+d,-.033]))
@@ -109,22 +168,59 @@ export function roadWheels(body,m,kit,axles,style){
      }
     }
    }
-   disk(dark,h-.01,.071,.027)
-   if(!cap)for(let j=0;j<5;j++){
-    const b=j*tau/5
-    cyl(hub,alloy,s*(h+.006),.049*Math.cos(b),.049*Math.sin(b),.009,.009,.011,0,pi/2,6)
+   disk(style==='f8'?alloy:dark,h-.01,style==='f8'?.079:.071,.027)
+   if(!cap&&style!=='gt3')for(let j=0;j<5;j++){
+    const b=j*tau/5,r=style==='f8'?.056:.049
+    if(style==='f8')cyl(hub,black,s*(h+.004),r*Math.cos(b),r*Math.sin(b),.017,.017,.008,0,pi/2,20)
+    cyl(hub,alloy,s*(h+.006),r*Math.cos(b),r*Math.sin(b),.01,.01,.011,0,pi/2,6)
    }
-   disk(style==='f8'?caliper:dark,h+.004,cap?.058:.034,.017,36)
-   ring(alloy,h+.014,cap?.056:.034,.0035)
+   disk(dark,h+.004,cap?.039:.034,.017,36)
+   ring(alloy,h+.014,cap?.039:.034,cap?.002:.0035)
    if(style==='electric')ring(m.blue,h+.019,.031,.006)
    else if(cap){
-    const point=(y,z)=>[s*(h+.014),y,s*z]
-    facet(hub,m.chrome,[point(.012,-.024),point(.019,0),point(.012,.024),point(.007,.006),point(-.027,0),point(.007,-.006)])
-   }else disk(style==='f8'?std(0xffcb24,.21,.39):alloy,h+.016,.023,.009,20)
+    const point=(y,z)=>[s*(h+.016),y,s*z]
+    for(const d of sides){
+     facet(hub,alloy,[point(.011,0),point(.011,.019*d),point(.006,.018*d),point(.007,.005*d),point(-.021,0)])
+     facet(hub,machined,[point(.016,0),point(.014,.023*d),point(.011,.022*d),point(.013,0)])
+    }
+   }else if(style==='gt3'){
+    disk(alloy,h-.003,.07,.006,64);ring(dark,h,.051,.0034)
+    disk(black,h+.004,.049,.019,44)
+    for(let j=0;j<16;j++){
+     const t=j*tau/16
+     box(hub,dark,s*(h+.015),.046*Math.cos(t),.046*Math.sin(t),.018,.011,.012,t)
+    }
+    disk(dark,h+.015,.039,.015,15)
+    ring(alloy,h+.022,.033,.002)
+    disk(black,h+.024,.026,.005,46)
+    facet(hub,gold,[[s*(h+.027),.015,-.013],[s*(h+.027),.015,.013],[s*(h+.027),-.008,.011],[s*(h+.027),-.016,0],[s*(h+.027),-.008,-.011]])
+    for(const t of [-.005,.004])box(hub,dark,s*(h+.0275),t,0,.002,.002,.018)
+   }else disk(style==='f8'?gold:alloy,h+.016,.023,.009,20)
    bake(hub)
   }
   joint.add(hub)
-  box(joint,caliper,s*(h-.033),.023,edge*.595,.024,edge*.675,.067,.14)
+  const forged=style==='gt3'||style==='f8'
+  if(forged){
+   const brake=new T.Group()
+   // Fixed calipers follow the steering knuckle, independently of wheel spin.
+   // Each end cap rolls off into a curved backing plate behind the spokes.
+   const outer=z<0?1:-1
+   const casting=steps(21,-1,1,t=>{
+    const y=t*edge*.367
+    const width=.018+.061*Math.pow(1-t*t,.28)
+    const axle=outer*(edge*.63-y*y/(1.14*edge))
+    const pt=(x,d)=>[s*(h+x),y,axle+d*width*outer]
+    return [pt(-.051,-.5),pt(-.028,-.47),pt(-.02,-.36),pt(-.018,0),pt(-.021,.38),pt(-.036,.47),pt(-.079,.5)]
+   })
+   loft(brake,caliper,casting);facet(brake,caliper,casting[0]);facet(brake,caliper,casting.at(-1))
+   for(const t of [-1,1]){
+    const y=t*edge*.258,z0=outer*(edge*.63-y*y/(1.14*edge))
+    cyl(brake,dark,s*(h-.019),y,z0,.007,.007,.006,0,pi/2,8)
+    cyl(brake,alloy,s*(h-.015),y,z0,.0034,.0034,.003,0,pi/2,6)
+   }
+   for(let i=0;i<7;i++)box(brake,black,s*(h-.0165),(i-3)*.0111,outer*edge*.631,.0018,.0055,.017)
+   bake(brake);joint.add(brake)
+  }else box(joint,caliper,s*(h-.033),.023,edge*.595,.024,edge*.675,.067,.14)
   parts.push({joint,hub,radius,front:z<0})
  }
  return (dt,speed,steer)=>{
@@ -135,70 +231,7 @@ export function roadWheels(body,m,kit,axles,style){
  }
 }
 
-// The cabin viewed through the exterior glazing is in vehicle space, so it
-// stays behind the pillars in orbit, reverse and showroom cameras.
-export function cabinDetail(body,m,kit,id){
- const {box,rail,hoop,loft,bake,steps,pod,cyl,std}=kit
- const tesla=id==='modely'||id==='model3',ev=tesla||id==='electric',suv=id==='trail'
- const sport=!ev&&!suv
- const base=suv?.765:id==='modely'?.495:ev?.371:id==='drift'?.316:.255
- const main=new T.Group();main.name='passenger compartment';body.children[0].add(main)
- const leather=std(tesla?0x535356:0x2e2c2f,.03,.75,{side:T.DoubleSide})
- const shadow=std(0x0b1015,.05,.88,{side:T.DoubleSide})
- const console=std(0x1c2229,.16,.54,{side:T.DoubleSide})
- const stitch=std(tesla?0x949497:0x775940,.19,.48)
- const height=suv?1.197:id==='modely'?1.065:ev?.937:id==='drift'?.823:.757
- const z=sport?.05:-.04
- box(main,shadow,0,base-.123,.17,1.56,.127,2.4)
- box(main,shadow,0,(height+base)*.49,sport?.70:1.34,1.52,height-base,.084)
- box(main,console,0,base+.105,.13,.287,.352,1.29)
- box(main,leather,0,base+.256,.135,.287,.091,.459)
- for(const s of sides){
-  if(!sport)box(main,shadow,s*.779,(height+base)/2-.103,.861,.042,height-base+.19,.844)
-  if(id==='drift'){
-   rail(main,m.chrome,[[s*.693,base,.526],[s*.683,.784,.561],[s*.587,1.207,.562],[0,1.261,.554]],.027)
-   rail(main,m.chrome,[[s*.69,base,.601],[-s*.581,1.213,.632]],.022)
-  }
-  for(const rear of sport?[false]:[false,true]){
-   const x=.417*s,o=z+(rear?.81:0),y=base+(rear?.07:0)
-   const full=rear?.95:1
-   const profile=[
-    [0,.23,.07],[.07,.264,.102],[.26,.26,.094],[.445,.248,.085],[.555,.211,.076],[.595,.138,.067]
-   ]
-   const center=(v,beta)=>{
-    const [h,w,d]=v,c=Math.cos(beta),a=Math.sin(beta)
-    return [x+w*Math.sign(c)*Math.pow(Math.abs(c),.66),y+h*full,o+.132+.223*h+d*a-.083*(Math.abs(c)**3)]
-   }
-   loft(main,leather,profile.map(pt=>steps(24,0,tau,b=>center(pt,b))))
-   for(const u of sides)rail(main,stitch,profile.slice(1).map(([h,w,d])=>[x+u*w*.72,y+h*full,o+.094+.223*h-d*.694]),.0023)
-   pod(main,leather,x,y+.074,o-.124,.26,.091,.314)
-   for(const b of [-.083,.083])cyl(main,m.metal,x+b,y+.598*full,o+.266,.011,.012,.163)
-   pod(main,leather,x,y+.691*full,o+.27,.161,rear?.105:.151,.079)
-   if(sport)for(const u of sides)rail(main,stitch,[[x+u*.116,y+.193,o+.136],[x+u*.15,y+.49,o+.197],[x+u*.102,y+.638,o+.233]],.009)
-  }
- }
- const dashZ=ev?-.79:-.664
- box(main,shadow,0,height-.094,dashZ,1.597,.194,tesla?.48:.356,-.035)
- box(main,leather,0,height-.063,dashZ+.242,1.511,.045,.042)
- box(main,console,0,height-.211,dashZ,1.491,.27,.369)
- if(ev){
-  box(main,m.vent,0,height-.025,-.513,.43,.242,.033,-.12)
-  box(main,m.glass,0,height-.024,-.491,.406,.22,.008,-.12)
- }
- const x=-.408,dy=height-.042,dz=tesla?-.476:-.369
- const wheel=new T.Group();main.add(wheel)
- wheel.name='steering wheel'
- wheel.position.set(x,dy,dz);wheel.rotation.x=-.25
- hoop(wheel,console,0,0,0,.174,.019)
- cyl(wheel,console,0,0,0,.082,.078,.092,pi*.5)
- box(wheel,console,0,0,0,.338,.047,.04)
- box(wheel,shadow,0,-.106,0,.046,.147,.041)
- bake(wheel)
- main.userData.seat={x,y:base+.135,z:z-.032,wheelY:dy,wheelZ:dz,scale:sport?.819:.923}
- if(ev||suv)box(main,console,0,height+.294,-.584,.249,.071,.041)
- bake(main)
- return {leather,stitch}
-}
+export {cabinDetail} from './passenger.js'
 
 // Tinted polycarbonate and safety glass are separate from lamp lenses.
 // Recessing the centre of the monocoque leaves a clear sight line to the seats.
@@ -213,7 +246,29 @@ export function sinkCabin(rows,front,back,width){
   const z=a[2],x=Math.abs(a[0])
   const inset=(1-T.MathUtils.smoothstep(x,width-.16,width))*
    T.MathUtils.smoothstep(z,front,front+.12)*(1-T.MathUtils.smoothstep(z,back-.11,back))
-  if(a[1]>.57)a[1]-=inset*(a[1]-.226)
+  if(a[1]>.57)a[1]-=inset*(a[1]-.155)
+ }
+}
+// Keep the wheel openings round below the axle centre, with the sill
+// turning back towards the tyre and a recessed flange at both ends.
+export function rollArches(frame,axles,arch,height,amount){
+ const smooth=T.MathUtils.smoothstep
+ for(const mesh of frame.children){
+  if(!mesh.isMesh||mesh.material.map||mesh.position.lengthSq()>.0001)continue
+  const geo=mesh.geometry,p=geo.attributes.position
+  let changed=false
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+   if(y>height+.01||Math.abs(x)<.522)continue
+   const delta=z-axles[z<0?0:1]
+   const taper=1-smooth(Math.abs(Math.abs(delta)-arch),.038,.246)
+   if(!taper)continue
+   const toe=Math.pow(1-smooth(y,.087,height),1.32)*taper
+   p.setX(i,x-Math.sign(x)*toe*.011)
+   p.setZ(i,z-Math.sign(delta)*toe*amount)
+   changed=true
+  }
+  if(changed){geo.computeVertexNormals();p.needsUpdate=true}
  }
 }
 export function shapeSport(frame,id){
@@ -231,7 +286,7 @@ export function shapeSport(frame,id){
   const width=scale*(1-.051*lower)
   const dx=Math.sign(x)*(gt?.069:.051)*smooth(a,.89,1.148)*(1-smooth(u,.74,1.02))
   const h=gt?(y*.951+smooth(y,.12,.81)*.005):y*.989
-  const tuck=lower*(gt?.042:.048)
+  const tuck=lower*(gt?.021:.048)
   let depth
   if(gt){
    depth=z-(nose?-.059:.106)*smooth(u,1.57,2.354)
@@ -240,9 +295,15 @@ export function shapeSport(frame,id){
    depth=z-(nose?-.072:.093)*smooth(u,1.643,2.36)
    depth+=nose?arc:-arc
   }
-  return [x*width-dx,h+tuck,depth]
+  // Narrow the outermost lip of the splitter and the duct shoulder,
+  // without moving the inboard cabin or changing the wheel track.
+  const side=x*width-dx
+  const reduce=gt?.01545:.0147
+  const inset=reduce*smooth(Math.abs(side),gt?.841:.91,gt?.941:1.003)
+  const longitudinal=(gt?(nose?.006:.005):(nose?.002:.002))*smooth(u,1.71,2.254)
+  return [side-Math.sign(side)*inset,h+tuck,depth-Math.sign(z)*longitudinal]
  }
- for(const obj of frame.children){
+ for(const obj of frame.children.flatMap(o=>o.userData.swing||o.userData.indicator||o.name==='reverse lamps'?o.children:[o])){
   if(obj.name==='stockWing'){
    obj.scale.set(gt?.956:1,gt?.979:1,gt?.974:1)
    continue

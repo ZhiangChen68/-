@@ -167,6 +167,33 @@ function finishes(air) {
   };
 }
 
+// Preserve the authored contours of the frameless door glass and mirrors.
+// The pivot is installed lazily, when the player first opens the doors.
+function collectDoor(frame,from,side,name){
+  const part=new THREE.Group()
+  part.userData.swing=side;part.name=name
+  part.add(...frame.children.slice(from))
+  bake(part);frame.add(part)
+}
+// Signal optics are sampled directly from each car's lens contours. They
+// are separate from the brake lamps and respond to the same state as the HUD.
+function signals(frame,s,front,tail,reverse,r=.011){
+  const amber=led('#ffaf11'),white=led('#e8fbff')
+  const lamps=new THREE.Group()
+  frame.add(lamps);lamps.userData.indicator=s
+  lamps.name='turn signal';lamps.visible=false
+  const paths=Array.isArray(front[0][0])?front:[front]
+  for(const path of paths)rail(lamps,amber,path,r).name='front indicator'
+  rail(lamps,amber,tail,r).name='rear indicator'
+  const [x,y,z]=tail[Math.floor(tail.length/2)]
+  bloom(lamps,'#ff8800',x,y,z+.022,.428,.181).opacity=.45
+  let back=frame.getObjectByName('reverse lamps')
+  if(!back){
+    back=new THREE.Group();back.name='reverse lamps'
+    frame.add(back);back.visible=false
+  }
+  rail(back,white,reverse,.009)
+}
 function collectWing(frame,from){
   let wing=frame.children.find(o=>o.name==='stockWing')
   const pieces=frame.children.slice(from)
@@ -506,7 +533,7 @@ function flightDeck(cockpit,m) {
 }
 
 const builders={gt:coupe,drift,trail,electric,model3,modely:modelY,porsche,ferrari}
-const kit={collectWing,mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,std,led}
+const kit={collectWing,collectDoor,signals,mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,std,led}
 
 export function makeVehicle(kind,id='gt') {
   const air=kind==='air',m=finishes(air);
@@ -525,6 +552,7 @@ export function makeVehicle(kind,id='gt') {
     parts?.(state)
     if(cabin){
       wheel.rotation.z=-(state.steer||0)*.615
+      cabin.userData.update(state)
       if(state.occupied){
         if(!occupant){occupant=makeAvatar();cabin.add(occupant.body)}
         occupant.seated(cabin.userData.seat,state.steer||0)

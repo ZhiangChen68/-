@@ -84,16 +84,22 @@
 
 ## 车身细节
 
-原厂车身、灯罩、轮拱、轮胎、轮毂、刹车、车内座椅和方向盘由几何曲面绘制。八款车都能看到玻璃下的座舱。均衡与精细画质还会把当前街景实时映在车漆和车窗上。按 B 旋转车身可在展厅灯光下查看曲面。
+八款车都能从车外看见座椅、滑轨、方向盘、踏板、中控台和门板。按 **B** 进展厅，左右拖动查看车身曲线。均衡与精细画质会把当前街景实时映在车漆和车窗上。停车后按 **O** 开关前门，或按 **Q** 下车再绕到驾驶侧近看。
+
+四款实车的前侧窗和后视镜会随门转动，前挡风玻璃与车柱保持固定。两款特斯拉的横向中控、GT3 的五连表、F8 的黄色转速表和圆形出风口都能从车外看见。车辆转向、转速和内饰换色会同步到外部模型。中控小屏为示意图，行驶数据和导航以 **C** 切进的驾驶舱为准。
+
+- 参考[特斯拉 Model 3 选配页](https://www.tesla.cn/model3/design#overview)与[Model Y 选配页](https://www.tesla.cn/modely/design#overview)区分七片与五组叶片式轮盖、上挑式日行灯与贯穿灯带。
+- [911 GT3 的车身](https://www.porsche.com/usa/models/911/911-gt3-models/911-gt3/)采用弧形翼子板、天鹅颈尾翼、锻造风格轮毂和[四点式灯组](https://pnr-prd2-pub2.newsroom.porsche.com/dam/jcr%3Adc96f022-9549-4f03-a0f2-4e92f84d3bd6/2025%20Porsche_911_GT3%20U.S.%20press%20kit%201.pdf#page=10)。
+- 对照 [Auto Express 的 F8 图集](https://www.autoexpress.co.uk/ferrari/f8-tributo/107801/new-ferrari-f8-tributo-2019-review-pictures)与 [Car and Driver 的实拍](https://www.caranddriver.com/photos/g32703148/2020-ferrari-f8-tributo-us-drive-gallery/)，调整了侧进气口、机舱盖百叶、五角星形轮毂和四圆尾灯。
 
 下表给出建模参照。参考了车厂的公开尺寸，游戏模型没有使用厂商 CAD 数据。轮距、轴距按米布置，保险杠、牌照、灯具、内饰和外形细节仍有近似。
 
-| 车型与尺寸资料 | 游戏模型轴距 | 参照车高 |
-|---|---:|---:|
-| [Model 3 焕新版](https://www.tesla.cn/ownersmanual/model3/zh_cn/GUID-56562137-FC31-4110-A13C-9A9FC6657BF0.html) | 2,875 mm | 1,442 mm |
-| [Model Y 焕新版五座](https://www.tesla.cn/ownersmanual/modely/zh_cn/GUID-1E76B638-7B12-4D9A-8767-94B7F1E92A0E.html) | 2,890 mm | 1,624 mm |
-| [保时捷 911 GT3](https://pnr-prd2-pub2.newsroom.porsche.com/dam/jcr%3Aca1882c7-1588-4a2e-995c-fe19ef1281fc/pag-911-gt3-pdk-en.pdf.PDF#page=3) | 2,457 mm | 1,279 mm |
-| [法拉利 F8 Tributo](https://www.ferrari.com/content/dam/ferrari-fcom/old/pdf/cs_reveal_ferrari_f8_tributo_gbr.pdf#page=3) | 2,650 mm | 1,206 mm |
+| 车型与尺寸资料 | 游戏模型轴距 | 参照车高 | 参照车长 | 参照车宽（不含后视镜） |
+|---|---:|---:|---:|---:|
+| [Model 3 焕新版](https://www.tesla.cn/ownersmanual/model3/zh_cn/GUID-56562137-FC31-4110-A13C-9A9FC6657BF0.html) | 2,875 mm | 1,442 mm | 4,720 mm | 1,848 mm |
+| [Model Y 焕新版五座](https://www.tesla.cn/ownersmanual/modely/zh_cn/GUID-1E76B638-7B12-4D9A-8767-94B7F1E92A0E.html) | 2,890 mm | 1,624 mm | 4,797 mm | 1,920 mm |
+| [保时捷 911 GT3](https://pnr-prd2-pub2.newsroom.porsche.com/dam/jcr%3Aca1882c7-1588-4a2e-995c-fe19ef1281fc/pag-911-gt3-pdk-en.pdf.PDF#page=3) | 2,457 mm | 1,279 mm | 4,570 mm | 1,852 mm |
+| [法拉利 F8 Tributo](https://www.ferrari.com/content/dam/ferrari-fcom/old/pdf/cs_reveal_ferrari_f8_tributo_gbr.pdf#page=3) | 2,650 mm | 1,206 mm | 4,611 mm | 1,979 mm |
 
 ## 改装工坊
 

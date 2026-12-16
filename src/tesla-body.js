@@ -1,12 +1,13 @@
 import * as T from 'three'
-import {cabinDetail,roadWheels} from './automotive.js'
+import {fascia} from './tesla-fascia.js'
+import {cabinDetail,roadWheels,rollArches} from './automotive.js'
 
 // Body stations in metres, +Z toward the rear. The vertical values specify
 // shoulder, beltline, bonnet/deck, glass sill and the half-width at the sill.
 // Five-seat Model Y and rear-drive Model 3, independent silhouettes and tracks.
 const juniper=[
  [-2.3985,.785,.816,.70,.786,.791,.707],[-2.298,.879,.847,.769,.844,.836,.738],
- [-2.138,.925,.904,.846,.912,.892,.76],[-1.909,.947,.962,.903,.977,.948,.793],
+ [-2.138,.904,.867,.831,.88,.87,.765],[-1.909,.947,.962,.903,.977,.948,.793],
  [-1.62,.95,1.012,.943,1.018,.989,.816],[-1.35,.944,1.031,.956,1.055,1.014,.838],
  [-1.164,.935,1.043,.956,1.081,1.031,.831],[-.86,.932,1.059,.966,1.09,1.053,.854],
  [-.48,.935,1.079,.986,1.10,1.067,.861],[-.06,.937,1.094,1.004,1.122,1.082,.868],
@@ -18,7 +19,7 @@ const juniper=[
 ]
 const highland=[
  [-2.36,.723,.651,.574,.621,.655,.67],[-2.262,.825,.716,.615,.705,.711,.707],
- [-2.053,.885,.818,.724,.804,.809,.751],[-1.881,.902,.856,.762,.848,.849,.769],
+ [-2.053,.883,.785,.731,.784,.786,.748],[-1.881,.902,.856,.762,.848,.849,.769],
  [-1.564,.912,.891,.808,.891,.888,.784],[-1.322,.909,.914,.836,.928,.911,.797],
  [-1.14,.898,.927,.858,.954,.924,.817],[-.959,.891,.936,.866,.962,.94,.826],
  [-.518,.889,.951,.882,.972,.949,.839],[-.05,.888,.966,.898,.991,.968,.843],
@@ -70,36 +71,27 @@ export function tesla(body,m,kit,suv,finish){
  const silk=std(0x121418,.25,.22,{side:T.DoubleSide})
  const seam=std(0x23242a,.21,.394,{side:T.DoubleSide})
  const profile=suv?juniper:highland,roof=suv?roofY:roof3
- const front=profile[0][0],rear=-front,start=roof[0][0],end=roof.at(-1)[0]
+ const frontCut=suv?-2.096:-2.036,rearCut=suv?2.143:2.071
+ const start=roof[0][0],end=roof.at(-1)[0]
  const track=suv?.818:.792,r=suv?.355:.334,arch=suv?.431:.397
  const axles=suv?[-1.5025,1.3875]:[-1.492,1.383],windowEnd=suv?1.637:1.526
  const floor=suv?.167:.138
- const xs=steps(118,front,rear,z=>z)
- for(const a of axles){
-  const a0=arch-.00001
-  xs.push(...steps(48,0,Math.PI,t=>a-a0*Math.cos(t)),a-arch-.00001,a+arch+.00001)
+ // Sample each arch by angle, independently of the longitudinal panels.
+ // Keep the two windshield joins on exact stations without near-coincident knots.
+ const xs=steps(14,frontCut,axles[0]-arch-.0003,z=>z)
+ xs.push(...steps(75,axles[0]+arch+.0003,axles[1]-arch-.0003,z=>z))
+ xs.push(...steps(21,axles[1]+arch+.0003,rearCut,z=>z))
+ for(const a of axles)xs.push(...steps(60,0,Math.PI,t=>a-(arch-.00001)*Math.cos(t)))
+ for(const z of [start,end]){
+  const near=xs.findIndex(v=>Math.abs(v-z)<.006)
+  if(near<0)xs.push(z)
+  else xs[near]=z
  }
- xs.push(start,end)
  xs.sort((a,b)=>a-b)
- function point(x,y,z){
-  const q=x*x,k=smooth(1.81,rear,Math.abs(z)),a=z>0
-  const bend=a?.092*q+.151*q*q:.125*q+.187*q*q
-  let roll
-  if(a){
-   const tuck=.134*smooth(.55,.965,y)-.126*smooth(.965,1.25,y)
-   roll=suv?.065*smooth(.46,.91,y)+.068*smooth(1.115,1.26,y):tuck*.66
-  }else{
-   const aim=suv?.48:.454
-   const upper=Math.max(0,y-aim)
-   roll=(suv?.068:.085)*smooth(.07,.276,Math.abs(y-aim))+.23*upper*upper-.044*smooth(.088,.184,aim-y)
-   if(!suv)roll-=.044*smooth(.28,.41,y)*(1-smooth(.41,.503,y))
-  }
-  const endCap=k*(bend+roll+(a?.044:.041)+.165*Math.max(0,.49-y))
-  return [x,y,z-Math.sign(z)*endCap]
- }
+ const point=(x,y,z)=>[x,y,z]
  const stop=led(0xff2936,{side:T.DoubleSide}),reflector=std(0x8f0917,.26,.212,{side:T.DoubleSide,emissive:0x3b0307})
  const charge=led(0x52ecff,{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
- const frame={suv,profile,point,front,rear,shell,stop,reflector,charge,silk,seam,m,kit}
+ const frame={suv,profile,frontCut,rearCut,floor,shell,stop,reflector,charge,silk,seam,m,kit}
 
  for(const s of sides){
   const pt=(x,y,z)=>point(x*s,y,z)
@@ -111,17 +103,19 @@ export function tesla(body,m,kit,suv,finish){
    const near=Math.min(...axles.map(a=>Math.abs(a-z)))
    const lower=near<arch?r+Math.sqrt(arch*arch-near*near):floor+.007
    const crisp=smooth(arch,arch+.17,near)*(1-smooth(1.7,2.13,Math.abs(z)))
-   const bulge=smooth(1.72,rear,Math.abs(z))
+   const bulge=smooth(1.72,2.193,Math.abs(z))
    const hi=Math.max(b,lower+.021)
    const foot=(t,tuck)=>{
-    const u=tuck*crisp+(t*t*.041+t*.009)*bulge
-    return pt(w-u,hi*(1-t)+lower*t,z)
+    const line=(1-smooth(.633,.977,Math.abs(z+.086)))*smooth(.38,.717,t)*(1-smooth(.781,.993,t))
+    const u=tuck*crisp+(t*t*.042+t*.009)*bulge+.012*line
+    const crease=.037*(z+.396)*line
+    return pt(w-u,hi*(1-t)+lower*t+crease,z)
    }
    return [pt(v,l,z),pt(mix(v,w,.34),mix(l,f,.735)+.004,z),
     pt(mix(v,w,.67),f+.001,z),pt(mix(v,w,.9),f-(f-hi)*.229,z),
     pt(w-.002,f-(f-hi)*.623,z),pt(w,hi,z),foot(.037,.002),
-    foot(.173,.009),foot(.427,.013),foot(.602,.024),foot(.695,.043),
-    foot(.749,.047),foot(.786,.041),foot(.889,.031),foot(.967,.026),foot(1,.027)]
+    foot(.173,.004),foot(.427,.014),foot(.602,.031),foot(.695,.047),
+    foot(.749,.051),foot(.776,.033),foot(.889,.032),foot(.967,.033),foot(1,.031)]
   }
   function roofAt(z){
    const [,y,glassTop,c,u]=sample(roof,z)
@@ -154,31 +148,36 @@ export function tesla(body,m,kit,suv,finish){
   }
   surf(paint,xs.filter(z=>z<=start).map(deck))
   surf(paint,xs.filter(z=>z>=end).map(deck))
-  for(const z of [front,rear]){
-   const rim=edges(z)
-   const endShape=[...deck(z),...rim.slice(1,6)]
-   const cap=endShape.map(([x,y],i)=>steps(44,0,1,u=>{
-    const t=Math.abs(x)/Math.abs(rim[5][0])
-    const dx=(.041*u*u+.009*u)*t*t*t*t
-    return pt(Math.max(0,Math.abs(x)-dx),mix(y,floor+.007,u),z)
-   }))
-   loft(shell,paint,cap,z>0?s>0:s<0)
-  }
+  const ctx={...frame,pt,line,surf,run,deck,edges,s}
+  const nose=fascia(ctx,false),tail=fascia(ctx,true)
   // Continuous windscreen, dark panoramic glass, rail and individually tinted side panes.
   const cross=suv?-.358:-.402,header=suv?.905:.866
   for(const [a,b,mat] of [[start,cross,glass],[cross,header,roofGlass],[header,end,privacy]]){
    run(mat,a,b,37,z=>roofAt(z).slice(0,6))
   }
-  for(const [a,b,mat] of [[start,-1.013,paint],[-1.013,.23,shade],[.23,windowEnd,privacy],[windowEnd,end,paint]]){
-   run(mat,a,b,38,z=>roofAt(z).slice(9))
+  run(paint,start,-1.013,11,z=>roofAt(z).slice(9))
+  run(paint,windowEnd,end,24,z=>roofAt(z).slice(9))
+  // Both panes share the slanted edge of the B pillar.
+  for(const mat of [shade,privacy]){
+   const from=shell.children.length
+   const pane=steps(40,0,1,t=>[.283,.248,.213,.178].map((edge,j)=>{
+    const z=mat===shade?mix(-1.013,edge,t):mix(edge,windowEnd,t)
+    return roofAt(z)[j+9]
+   }))
+   surf(mat,pane)
+   if(mat===shade){
+    line(silk,trace(12,-1.014,.178,.004,.003),.014)
+    line(metal,trace(12,-.94,.178,.006,-.005),.0035)
+    kit.collectDoor(shell,from,s,'side glass')
+   }
   }
   run(paint,start,end,88,z=>roofAt(z).slice(5,10))
   line(seam,trace(5,start,end,.002,.001),.005)
   for(const z of [start,cross,header,end])line(silk,roofAt(z).slice(0,6),z===header?.005:.01)
   line(silk,trace(9,-1.03,windowEnd,.005),.013)
-  line(silk,trace(12,-1.014,windowEnd,.004,.003),.014)
-  line(metal,trace(12,-.94,windowEnd-.024,.006,-.005),.0035)
-  for(const [top,bottom,width] of [[.283,.178,.058],[1.124,1.089,.029]]){
+  line(silk,trace(12,.178,windowEnd,.004,.003),.014)
+  line(metal,trace(12,.178,windowEnd-.024,.006,-.005),.0035)
+  for(const [top,bottom,width] of [[.283,.178,.058],[1.218,1.145,.031]]){
    const pillar=steps(16,0,1,t=>{
     const z=mix(top,bottom,t)
     const strip=roofAt(z).slice(9),j=Math.min(2,Math.floor(t*3)),u=t*3-j
@@ -195,25 +194,33 @@ export function tesla(body,m,kit,suv,finish){
    const [x,y,u]=row[j].map((v,i)=>mix(v,row[j+1][i],t))
    return [x+push*s,y,u]
   }
-  for(const [a,b,f] of [[-.979,-.957,-.037],[.204,.132,-.019],[1.137,.793,.039]]){
+  for(const [a,b,f] of [[-.979,-.957,-.037],[.204,.132,-.019],[1.365,.781,.054]]){
    const gap=steps(32,0,1,t=>flank(mix(a,b,t*t*(3-2*t))+f*Math.sin(t*Math.PI),14*t,.0023))
    line(seam,gap,.0039)
   }
-  for(const z of [.001,.936]){
+  for(const z of [.005,1.038]){
    const a=steps(11,-.105,.105,u=>{
     const [x,y,q]=flank(z+u,4.84,.006)
     return [x,y+.04*u,q]
    })
-   line(silk,a,.012)
-   line(silk,a.slice(8).map(([x,y,q])=>[x,y+.006,q]),.014)
+   line(silk,a,.0095)
+   line(silk,a.slice(8).map(([x,y,q])=>[x-s*.001,y+.006,q]),.0095)
   }
-  line(seam,steps(35,front+.038,start,z=>deck(z)[7]),.004)
-  const camera=flank(-1.106,6,.007)
+  line(seam,steps(36,frontCut,start,z=>deck(z)[7]),.0031)
+  const camera=flank(-1.114,6,.001)
   const [x,y,z]=camera
-  facet(shell,silk,[[x,y+.016,z+.073],[x,y+.004,z-.093],[x,y-.044,z-.055],[x,y-.031,z+.023]])
-  pod(shell,vent,x+.008*s,y-.005,z+.024,.013,.019,.031)
+  const lens=steps(23,0,1,t=>{
+   const q=z-.098+.193*t,h=.064*Math.sin(Math.PI*t**.517)**.387*(1-.785*t)
+   return [[x+s*.001,y+.007+.022*t,q],[x+s*.009,y+.003+.02*t,q],[x+s*.01,y+.002+.02*t-.58*h,q],
+    [x+s*.012,y+.002+.022*t-h,q],[x-s*.018,y+.008+.022*t-.93*h,q]]
+  })
+  surf(silk,lens)
+  line(metal,lens.map(a=>a[1]),.0021)
+  pod(shell,vent,x+.012*s,y-.015,z-.051,.006,.017,.027)
+  pod(shell,m.glass,x+.015*s,y-.013,z-.042,.006,.011,.016)
   // The mirror has a painted cap, a black lower bezel and a glass insert.
-  const mw=suv?1.0595:1.0395,my=suv?1.102:.997,mz=-.775
+  const mw=suv?1.06:1.04,my=suv?1.102:.997,mz=-.775
+  const mirrorStart=shell.children.length
   strut(shell,silk,[s*(mw-.227),my-.071,mz-.057],[s*(mw-.129),my-.035,mz],.041,.049)
   const mirror=steps(25,0,1,u=>{
    const x=mw-.212+.212*u,h=.057*Math.sin(Math.PI*u)**.372+.004
@@ -224,62 +231,84 @@ export function tesla(body,m,kit,suv,finish){
   surf(paint,mirror.map(row=>row.slice(3)))
   surf(chrome,mirror.map(row=>[row[0],row[6]]))
   line(silk,mirror.map(row=>row[6]),.006)
+  kit.collectDoor(shell,mirrorStart,s,'door mirror')
   // The wheel arch follows the fender width and closes at both ends.
   for(const axle of axles){
    const contour=(d,dx)=>steps(54,0,Math.PI,t=>{
     const z=axle-d*Math.cos(t)
     return pt(sample(profile,z)[1]+dx,r+d*Math.sin(t),z)
    })
-   const lip=contour(arch-.006,.008),upper=contour(arch+(suv?.042:.014),.004)
+   const lip=contour(arch-.006,.001),upper=contour(arch+(suv?.038:.023),-.008)
    for(const row of [lip,upper]){
-    row.unshift([row[0][0],floor+.012,row[0][2]])
-    const [x,,t]=row.at(-1);row.push([x,floor+.012,t])
+    const [a,,b]=row[0],[x,,t]=row.at(-1)
+    for(let i=1;i<=6;i++){
+     const f=i/6,y=mix(r,floor+.004,f)
+     row.unshift([a-s*.009*f,y,b]);row.push([x-s*.009*f,y,t])
+    }
    }
-   surf(suv?trim:paint,lip.map(([x,y,z],i)=>[upper[i],[x,y,z],[x-.042*s,y,z]]))
-   surf(vent,lip.map(([x,y,z])=>[[x-.028*s,y+.006,z],[s*.604,y+.007,z]]))
-   facet(shell,vent,lip.map(([,y,z])=>[s*.606,y,z]))
-   line(suv?trim:paint,lip,.005)
+   const band=lip.map(([x,y,z],i)=>{
+    const [a,b,q]=upper[i]
+    return [[a,b,q],[mix(a,x,.32)+s*.006,mix(b,y,.32),mix(q,z,.32)],
+     [x+s*.004,y,z],[x-s*.006,y,z],[x-.042*s,y,z]]
+   })
+   surf(suv?trim:paint,band)
+   surf(vent,lip.map(([x,y,z])=>[[x-.017*s,y-.002,z],[s*.594,y-.002,z]]))
+   facet(shell,vent,lip.map(([,y,z])=>[s*.598,y,z]))
+   for(const row of [band[0],band.at(-1)])facet(shell,vent,row)
+   line(suv?trim:paint,lip,.0035)
   }
   const sill=z=>{
-   const [,w]=sample(profile,z),k=smooth(1.922,rear,Math.abs(z)),h=floor+.087+.032*k
-   return [pt(w+.005,h,z),pt(w+.008,h-.012,z),pt(w-.002,floor-.001,z),pt(w-.142,floor-.006,z)]
+   const [,u]=sample(profile,z)
+   const dist=Math.min(...axles.map(a=>Math.abs(a-z)))
+   const tip=1-smooth(arch+.023,arch+.19,dist)
+   const end=Math.max(smooth(1.915,2.128,z),1-smooth(-2.094,-1.94,z))
+   const w=u+.017*tip-.011*end
+   const h=floor+(suv?.088:.071)-.017*end
+   return [pt(w-.043,h+.008,z),pt(w-.012,h+.002,z),pt(w-.009,h-.018,z),
+    pt(w-.013,floor+.011,z),pt(w-.039,floor-.002,z),pt(w-.208,floor-.003,z)]
   }
-  run(suv?trim:paint,axles[0]+arch,axles[1]-arch,34,sill)
-  run(trim,front,axles[0]-arch,28,sill)
-  run(trim,axles[1]+arch,rear,28,sill)
-  finish({...frame,pt,line,surf,run,deck,edges,sill,s})
-  // Round each bumper corner into the side cladding. Both boundaries
-  // overlap the skirt to avoid exposing a sliver of the underlying metal.
-  for(const z of [front,rear]){
-   const rearward=z>0,endWidth=(rearward?profile.at(-1):profile[0])[1]
-   const origin=rearward?.731:.697
-   const top=rearward?(suv?.579:.19):suv?.254:.186
-   const sign=rearward?1:-1
-   run(trim,0,1,24,u=>{
-    const h=mix(top,top-.012,u),x=mix(origin,endWidth+.016,Math.sin(u*Math.PI/2))
-    const corner=(y,d)=>{
-     const raw=pt(x,y,z-sign*u**3*.052)
-     return [raw[0],y,raw[2]+d*sign*Math.sqrt(1-u)]
-    }
-    return [corner(h,.043),corner(h-.023,.057),corner(floor+.02,.047),corner(floor-.001,.013),corner(floor-.005,-.04)]
-   })
+  for(const [a,b] of [[axles[0]+arch,axles[1]-arch],[frontCut,axles[0]-arch],[axles[1]+arch,rearCut]]){
+   const rows=steps(42,a,b,sill)
+   surf(trim,rows)
+   for(const row of [rows[0],rows.at(-1)])facet(shell,trim,row)
   }
+  finish({...ctx,nose,tail})
  }
  box(shell,vent,0,floor+.034,0,1.424,.072,4.369)
  bake(shell)
+ rollArches(shell,axles,arch,r,.029)
+ // Pull in only the extremities of the trim, door grips and small cameras.
+ // Keep the measured half-width (excluding the two mirrors) at the arches.
+ const edge=suv?.96:.924
+ const panels=shell.children.filter(o=>o.isMesh&&!o.material.map&&o.position.lengthSq()<.00001)
+ let half=0
+ for(const o of panels){
+  o.geometry.computeBoundingBox()
+  half=Math.max(half,o.geometry.boundingBox.max.x,-o.geometry.boundingBox.min.x)
+ }
+ const correction=half-edge
+ for(const o of panels){
+  const g=o.geometry,p=g.attributes.position
+  if(g.boundingBox.max.x<edge-.067&&g.boundingBox.min.x>-edge+.067)continue
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i)
+   p.setX(i,x-Math.sign(x)*correction*smooth(edge-.067,half,Math.abs(x)))
+  }
+  p.needsUpdate=true;g.computeBoundingBox();g.computeVertexNormals()
+ }
  cabinDetail(body,m,kit,id)
  const drive=roadWheels(body,m,kit,axles.map(z=>[z,track,r,suv?.255:.235,suv?19:18,suv?'255 / 45 R19':'235 / 45 R18']),suv?'y':'3')
  contact(body,false)
- const glows=suv?[bloom(shell,'#ff1426',0,.918,2.432,2.31,.348)]:sides.map(s=>bloom(shell,'#ff1321',s*.646,.845,2.386,.813,.31))
+ const glows=suv?[bloom(shell,'#ff1426',0,1.015,2.369,2.23,.219)]:sides.map(s=>bloom(shell,'#ff1321',s*.646,.888,2.305,.79,.244))
  const high=led('#ff101a',{transparent:true,depthWrite:false})
  const brakeZ=suv?1.47:1.61,brakeY=sample(roof,brakeZ)[1]+.006
  box(shell,high,0,brakeY,brakeZ,.487,.012,.025,.32)
- const jet=bloom(shell,'#32dfff',0,.21,rear+.055,2.318,.29)
+ const jet=bloom(shell,'#32dfff',0,.21,(suv?2.3985:2.36)+.055,2.318,.29)
  return ({dt=0,speed=0,steer=0,brake=false,boost=false,light})=>{
   drive(dt,speed,steer)
   stop.color.set(brake?0xff8279:light==='off'?0x9d0a14:0xff2534)
   high.opacity=brake?1:0
-  for(const glow of glows)glow.opacity=brake?.8:light==='off'?.055:.295
+  for(const glow of glows)glow.opacity=brake?.61:light==='off'?.034:.183
   charge.opacity=boost?.93:0;jet.opacity=boost?.72:0
  }
 }
