@@ -1,4 +1,5 @@
 import {glazing,cabinDetail,roadWheels,sinkCabin} from './automotive.js'
+import {greenhouse,sportMirror} from './coachwork.js'
 import * as T from 'three'
 
 // The graphics follow each flared side panel in body coordinates, including
@@ -42,7 +43,7 @@ export function drift(body,m,kit){
  paint.roughness=.30;paint.metalness=.34
  glass.roughness=.24;glass.envMapIntensity=1.23
  const pearl=std(ice,.19,.32,{side:T.DoubleSide})
- const amber=led('#ffac35'),lens=led('#a20e1e'),stop=led('#ff253b')
+ const amber=led('#904514'),lens=led('#a20e1e'),stop=led('#ff253b')
  const windows=glazing(),frame=new T.Group();body.add(frame)
  const pack=[
   // z, half-width, deck height, shoulder height
@@ -129,15 +130,12 @@ export function drift(body,m,kit){
    door(.485,.214),door(.613,.282),door(.667,.689),door(.65,.809)],.005,40)
   box(frame,trim,s*.956,.733,.476,.015,.04,.165)
   box(frame,chrome,s*.967,.738,.48,.006,.013,.128)
-  strut(frame,trim,p(.83,.826,-.57),p(1.01,.896,-.534),.025,.049)
-  pod(frame,paint,s*1.051,.918,-.519,.132,.063,.083)
-  pod(frame,trim,s*1.056,.916,-.474,.12,.055,.049)
-  pod(frame,chrome,s*1.061,.918,-.435,.096,.042,.018)
-  // A continuous glass shell with actual pillars and a separate painted roof.
-  loft(frame,windows,steps(54,-.81,1.618,z=>roof(z,s)),s<0)
+  sportMirror(frame,kit,s,m,[.87,.816,-.587],[1.038,.897,-.53],[.119,.062,.075])
+  greenhouse(frame,kit,s,windows,m,z=>roof(z,s),-.81,1.618,4,
+   [-.765,-.765,-.765,-.765,-.765],[.54,.558,.611,.647,.647],true)
   loft(frame,paint,steps(20,-.055,.926,z=>roof(z,s).slice(0,5).map(([x,y])=>[x,y+.009,z])),s<0)
   stripe(s,-.055,.926,z=>yRoof(z)+.009)
-  rail(frame,trim,steps(26,-.784,1.575,z=>roof(z,s)[7]),.024)
+  rail(frame,trim,roof(-.767,s).slice(4,8),.018,11)
   rail(frame,paint,steps(33,-.81,1.57,z=>roof(z,s)[3]),.032)
   rail(frame,trim,[roof(.54,s)[4],roof(.558,s)[5],roof(.611,s)[6],roof(.647,s)[7]],.037)
   loft(frame,paint,steps(17,.903,1.589,z=>{
@@ -171,7 +169,10 @@ export function drift(body,m,kit){
    cyl(frame,lens,x*s,.721,2.337,r*.395,r*.395,.006,half)
    cyl(frame,stop,x*s,.721,2.342,r*.19,r*.19,.006,half)
   }
-  box(frame,white,.351*s,.671,2.308,.069,.034,.011)
+  box(frame,metal,.351*s,.671,2.308,.069,.034,.011)
+  const strip=(x,y,z,d)=>[-1,0,1].map(k=>p(x+k*d,y,z))
+  kit.signals(frame,s,strip(.759,.536,-2.304,.074),strip(.351,.754,2.32,.026),
+   strip(.351,.671,2.32,.026),.017)
   box(frame,amber,.351*s,.754,2.308,.069,.036,.011)
   box(frame,trim,.778*s,.442,2.309,.206,.043,.016)
   box(frame,red,.778*s,.442,2.32,.179,.026,.01)

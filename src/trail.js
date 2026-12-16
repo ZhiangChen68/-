@@ -1,4 +1,5 @@
 import {glazing,cabinDetail,tireSidewall,sinkCabin} from './automotive.js'
+import {greenhouse} from './coachwork.js'
 import * as T from 'three'
 
 // RX-4. The same knobbly tyre serves on all four corners and on the swing gate.
@@ -141,9 +142,10 @@ export function trail(body,m,kit){
     bar(metal,s*1.111,.294,-.013,.019,.039,1.814)
     // A wraparound greenhouse with sculpted roof rails and a floating rear quarter.
     const windowPath=(lo,hi,n=24)=>steps(n,lo,hi,z=>windowRow(s,z))
-    plates(windows,windowPath(-1.075,2.149,65),s<0)
+    greenhouse(frame,kit,s,windows,m,z=>windowRow(s,z),-1.075,2.149,3,
+      [-.461,-.524,-.717,-.791,-.791],[.354,.354,.354,.354,.354],true)
     plates(trim,windowPath(-.456,2.055,22).map(r=>r.slice(0,4).map(([x,y,z])=>[x*1.018,y+.015,z])),s<0)
-    edge(trim,windowPath(-1.049,2.135).map(r=>r[6]),.026)
+    edge(trim,windowPath(-1.049,-.79,10).map(r=>r[6]),.026)
     edge(trim,windowPath(-1.026,2.101,39).map(r=>r[3]),.036,40)
     edge(paint,windowPath(-.998,-.401,12).map(r=>r[3]),.024)
     for(const [z,d] of [[.404,.105],[1.285,.122]]){
@@ -176,10 +178,12 @@ export function trail(body,m,kit){
     }
     bar(vent,s*.981,.926,-.678,.044,.184,.123)
     for(let i=0;i<4;i++)bar(metal,s*1.007,.871+i*.039,-.674,.016,.009,.088)
-    rod(trim,side(.895,1.19,-.664),side(1.101,1.301,-.652),.033,.053)
+    const mirror=frame.children.length
+    rod(trim,side(.917,1.151,-.664),side(1.101,1.301,-.652),.033,.053)
     bar(trim,s*1.1,1.296,-.648,.192,.142,.124,-.045,-s*.145)
-    bar(glass,s*1.1,1.296,-.58,.164,.11,.017,-.045,-s*.145)
+    bar(m.chrome,s*1.1,1.296,-.58,.164,.11,.017,-.045,-s*.145)
     bar(signal,s*1.133,1.299,-.713,.124,.013,.011,0,-s*.145)
+    kit.collectDoor(frame,mirror,s,'door mirror')
     edge(trim,steps(15,-2.226,-1.057,z=>side(.687,sample(shell,z)[2]-.034,z)),.008)
     bar(vent,s*.421,1.15,-1.492,.161,.028,.334,-.045,0,0)
     for(let i=0;i<4;i++)bar(metal,s*.421,1.166,-1.61+.071*i,.138,.012,.018)
@@ -243,7 +247,8 @@ export function trail(body,m,kit){
       bar(metal,x+.057*d,.825,-2.369,.098,.093,.018)
       bar(white,x+.057*d,.825,-2.382,.081,.044,.012)
     }
-    bar(signal,s*.853,.829,-2.329,.019,.206,.015)
+    bar(vent,s*.854,.829,-2.344,.026,.206,.027)
+    bar(signal,s*.854,.829,-2.362,.016,.197,.009)
     bar(signal,s*.992,.849,-2.066,.047,.036,.096)
   }
   // Rear glass, wiper arm, hinged hatch, high-mounted stop and four vertical light blades.
@@ -267,7 +272,10 @@ export function trail(body,m,kit){
       bar(signal,x+.046*d,.773,2.229,.04,.035,.014)
     }
     bar(brakeLight,x,1.123,2.229,.12,.024,.015)
-    bar(white,x,.705,2.229,.124,.026,.015)
+    bar(metal,x,.705,2.229,.124,.026,.015)
+    const rear=(y,d)=>[-1,0,1].map(k=>[x+k*d,y,2.244])
+    kit.signals(frame,s,[.737,.829,.92].map(y=>[s*.854,y,-2.37]),
+      rear(.773,.064),rear(.705,.057),.013)
     bar(brakeLight,s*.996,.975,2.083,.024,.32,.035,0,-s*.228)
     halos.push(bloom(frame,'#ff1426',x,.977,2.247,.355,.659))
     for(const y of [.723,1.107]){

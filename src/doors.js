@@ -1,15 +1,16 @@
 // Door edge functions are shared by the exterior cut, jambs and interior trim.
 // Coordinates are in the final body space, including the coupe's roof taper.
 export const teslaOpenings={
- model3:[.891,-.953,.249,.253,.979,1.321,.822,2.319,-2.308],
- modely:[.937,-.955,.268,.261,1.113,1.487,.985,2.337,-2.34]
+ model3:[.891,-.953,.249,.253,.979],
+ modely:[.937,-.955,.268,.261,1.113]
 }
 const clamp=t=>Math.max(0,Math.min(1,t))
 const mix=(a,b,t)=>a+(b-a)*t
-export function doorLayout(id,shape,frameless){
- const [w,z1,z2,sill,belt,top]=shape
+export function doorLayout(id,shape){
+ const [w,z1,z2,sill,belt]=shape
  const gt=id==='porsche',f8=id==='ferrari',tesla=id==='model3'||id==='modely'
- const slope=tesla?.049:f8?.053:gt?.024:0
+ const coupe=id==='gt',drift=id==='drift',trail=id==='trail',ev=id==='electric'
+ const slope=tesla?.049:f8?.053:gt?.024:trail?.011:ev?.056:drift?.032:.034
  const height=z=>belt+slope*z
  const span=belt-sill
  const ends=h=>{
@@ -17,29 +18,33 @@ export function doorLayout(id,shape,frameless){
   if(tesla)return [z1-.016*k-.025*Math.sin(Math.PI*k),z2-.042*(1-k)-.032*Math.sin(Math.PI*k)]
   if(gt)return [z1,z2-.35*(1-Math.sqrt(1-(1-clamp(k/.547))**2))]
   if(f8)return [z1-.021*Math.sin(Math.PI*k),z2-.103*(1-k)+.126*Math.sin(Math.PI*k)]
+  if(drift)return [z1+.018-.026*Math.sin(Math.PI*k),z2-.155*(1-clamp(k/.34))**2+.01*k]
+  if(coupe)return [z1+.011-.026*Math.sin(Math.PI*k),z2-.23*(1-clamp(k/.68))**2-.04*k]
+  if(trail)return [z1-.03*(1-k),z2-.03*(1-k)]
   return [z1,z2]
  }
  // The lower profile follows the tuck of the rocker panel.
- const width=(z,t)=>w-(gt?.023:f8?.029:tesla?.017:.029)*(1-t)**.68-
-  (gt?.036+.011*z:f8?.035+.04*z:tesla?.002:0)-
-  (tesla?.028:f8?.025:.009)*Math.exp(-(((t-.24)/.135)**2))
- const planes=s=>frameless?[
+ const width=(z,t)=>{
+  if(coupe)return .978+.074*z*z+.046*Math.max(z,0)-.032*(1-t)-.017*Math.sin(t*Math.PI)
+  if(drift)return .949+.036*Math.max(-.71-z,z-.475,0)-.014*(1-t)
+  if(trail)return .985+.005*z-.014*(1-clamp((t-.84)/.07))
+  if(ev)return .971+.009*z*z-.031*Math.sin(Math.PI*clamp((1-t)*.91))-.011*(1-t)
+  return w-(gt?.023:f8?.029:.017)*(1-t)**.68-
+   (gt?.036+.011*z:f8?.035+.04*z:.002)-
+   (tesla?.028:f8?.025:.009)*Math.exp(-(((t-.24)/.135)**2))
+ }
+ const planes=s=>[
   p=>p[0]*s-w*.512,p=>p[1]-sill,p=>height(p[2])+.022-p[1],
   p=>p[2]-ends(p[1])[0],p=>ends(p[1])[1]-p[2]
- ]:[
-  p=>p[2]-z1,p=>z2-p[2],p=>p[1]-sill,p=>top-p[1],
-  p=>p[0]*s-w*.576+.07*Math.max(0,p[1]-belt),
-  p=>p[2]-z1-.47*(p[1]-belt)/(top-belt)
  ]
- const inner=s=>frameless?p=>p[0]*s-width(p[2],clamp((p[1]-sill)/span))+.074:
-  p=>p[0]*s-(p[1]>belt?w*.764-.256*(p[1]-belt):w-.131)
- return {planes,inner,ends,height,width,frameless,tesla,gt,f8}
+ const inner=s=>p=>p[0]*s-width(p[2],clamp((p[1]-sill)/span))+.074
+ return {planes,inner,ends,height,width,tesla,gt,f8}
 }
 
 export function doorTrim(s,shape,layout,panel,jamb,m,kit){
  const {box,rail,loft,hoop,cyl,steps,facet,bake}=kit
- const {ends,height,width,frameless,tesla,gt,f8}=layout
- const [w,z1,z2,sill,belt,top]=shape,span=belt-sill
+ const {ends,height,width,tesla,gt,f8}=layout
+ const [,,,sill,belt]=shape,span=belt-sill
  // The two edges curve independently between the threshold and window rail.
  function point(u,t,dx=0,dy=0,dz=0){
   const z=mix(...ends(sill+t*span),u)
@@ -113,10 +118,6 @@ export function doorTrim(s,shape,layout,panel,jamb,m,kit){
  const [lx,ly,lz]=point(.996,.643,.063)
  box(panel,m.vent,lx,ly,lz,.05,.051,.017)
  box(panel,m.chrome,lx,ly,lz+.01,.026,.021,.005)
- if(!frameless){
-  const rim=[[s*(w-.113),belt-.03,z1+.03],[s*w*.699,top-.01,z1+.52],[s*w*.677,top,z2-.02],[s*(w-.11),belt,z2]]
-  rail(panel,m.rubber,rim,.021)
- }
  // Radiused threshold, weather seal and brushed-metal kick plate.
  const floor=steps(32,0,1,u=>[
   point(u,0,.004,-.047),point(u,0,.015,-.009),point(u,0,.039,-.002),

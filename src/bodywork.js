@@ -1,15 +1,15 @@
 import * as T from 'three'
 import {doorLayout,doorTrim,teslaOpenings} from './doors.js'
 
-// Hinge X, front/rear door edges, sill, belt, window top, rear light Y/Z, nose.
-export const outline={
- gt:[.997,-.9,.55,.205,.748,1.182,.669,2.419,-2.37],
- drift:[.954,-.898,.42,.211,.798,1.257,.734,2.337,-2.30],
- trail:[1.014,-.92,.19,.455,1.192,1.845,1.032,2.242,-2.35],
- electric:[.975,-.923,.27,.267,.88,1.354,.87,2.469,-2.43],
+// Hinge X, front and rear door edges, sill, belt.
+const outline={
+ gt:[1.001,-.894,.569,.209,.764],
+ drift:[.952,-.798,.641,.211,.813],
+ trail:[.984,-.793,.37,.458,1.139],
+ electric:[.976,-1.02,.225,.267,.926],
  ...teslaOpenings,
- porsche:[.913,-.705,.527,.181,.784,1.212,.76,2.2,-2.28],
- ferrari:[.934,-.871,.37,.203,.849,1.121,.689,2.294,-2.316]
+ porsche:[.913,-.705,.527,.181,.784],
+ ferrari:[.934,-.871,.37,.203,.849]
 }
 
 // Split the actual baked exterior into hinge pieces on first use. Preserve
@@ -28,38 +28,55 @@ function cutMesh(mesh,planes,innerEdge){
  function emit(poly,buffer){
   for(let i=2;i<poly.length;i++)buffer.push(...poly[0],...poly[i-1],...poly[i])
  }
+ function split(poly,plane){
+  const a=[],b=[]
+  let prev=poly.at(-1),d=plane(prev)
+  for(const pt of poly){
+   const h=plane(pt)
+   if((d<0)!==(h<0)){
+    const v=prev.map((u,j)=>u+(pt[j]-u)*d/(d-h))
+    a.push(v);b.push(v)
+   }
+   ;(h>=0?a:b).push(pt)
+   prev=pt;d=h
+  }
+  return [a,b]
+ }
+ const [lateral,lower,upper,front,rear]=planes
+ function clipEnd(poly){
+  for(const plane of [front,rear]){
+   const [a,b]=split(poly,plane)
+   emit(b,outer)
+   if(a.length<3)return
+   poly=a
+  }
+  // The inner skin stays out of the aperture. Leave the floor and the
+  // dashboard in place while the outer painted surface swings away.
+  cut=true
+  emit(split(poly,innerEdge)[0],inner)
+ }
  for(let i=0,n=ids?ids.length:verts.length/3;i<n;i+=3){
   let poly=[at(i),at(i+1),at(i+2)]
-  for(const plane of planes){
-   const a=[],b=[]
-   let prev=poly[poly.length-1],d=plane(prev)
-   for(const pt of poly){
-    const h=plane(pt)
-    if((d<0)!==(h<0)){
-     const v=prev.map((u,j)=>u+(pt[j]-u)*d/(d-h))
-     a.push(v);b.push(v)
-    }
-    ;(h>=0?a:b).push(pt)
-    prev=pt;d=h
-   }
-   emit(b,outer)
-   poly=a
+  for(const plane of [lateral,lower,upper]){
+   const [a,b]=split(poly,plane)
+   emit(b,outer);poly=a
    if(poly.length<3)break
   }
-  if(poly.length>=3){
-   // Remove the hidden inner skin at the aperture. Only the outer shell
-   // swings with the door, leaving the floor and the dashboard in place.
-   cut=true
-   const skin=[]
-   let prev=poly.at(-1),d=innerEdge(prev)
-   for(const pt of poly){
-    const h=innerEdge(pt)
-    if((d<0)!==(h<0))skin.push(prev.map((u,j)=>u+(pt[j]-u)*d/(d-h)))
-    if(h>=0)skin.push(pt)
-    prev=pt;d=h
+  if(poly.length<3)continue
+  // Sample long polygons in narrow bands near the shut lines. Otherwise a
+  // vertical triangle would turn the rounded lower corner into a diagonal.
+  const y=poly.map(p=>p[1]),lo=Math.min(...y),hi=Math.max(...y)
+  if(hi-lo>.04&&[front,rear].some(plane=>{
+   const d=poly.map(plane)
+   return Math.min(...d)<.048&&Math.max(...d)>-.048
+  })){
+   for(let h=Math.ceil(lo*30)/30;h<hi;h+=1/30){
+    const [above,below]=split(poly,p=>p[1]-h)
+    if(below.length>2)clipEnd(below)
+    poly=above
    }
-   emit(skin,inner)
   }
+  if(poly.length>2)clipEnd(poly)
  }
  if(!cut)return null
  function part(data){
@@ -82,7 +99,7 @@ function makeDoors(frame,shape,m,kit,originals,id,deform){
  const doors=[],hidden=[],openShell=new T.Group()
  frame.add(openShell)
  const parts=frame.children.filter(o=>o.userData.swing)
- const layout=doorLayout(id,shape,parts.length>0)
+ const layout=doorLayout(id,shape)
  for(const s of [-1,1]){
   const joint=new T.Group(),panel=new T.Group()
   joint.name='front door hinge'
@@ -95,7 +112,7 @@ function makeDoors(frame,shape,m,kit,originals,id,deform){
   const planes=layout.planes(s)
   for(const mesh of [...originals,...openShell.children.filter(o=>o.isMesh)]){
    if(!mesh.visible)continue
-   if(mesh.material.name==='glazing'?layout.frameless:mesh.material.transparent)continue
+   if(mesh.material.transparent)continue
    const cut=cutMesh(mesh,planes,layout.inner(s))
    if(!cut)continue
    const [a,b]=cut
@@ -120,52 +137,27 @@ function makeDoors(frame,shape,m,kit,originals,id,deform){
 }
 
 export function bodywork(body,id,m,kit){
- const {bloom,led}=kit,frame=body.children[0],shape=outline[id]
- const [w,,,,,,y,z,front]=shape
+ const frame=body.children[0],shape=outline[id]
+ const [w]=shape
  // A dark arched liner closes the gap above each tyre. It stays fixed to
  // the unsteered body so the wheel can turn or move with the suspension.
  const wells=new T.Group()
  for(const joint of body.children.filter(o=>o.isGroup&&o.position.y>.2&&Math.abs(o.position.x)>.45)){
   const {x,y:r,z:axle}=joint.position,s=Math.sign(x)
-  const rw=r+(id==='trail'?.052:id==='gt'?.063:.041)
-  const lip=id==='trail'?.33:.165
+  const rw=r+(id==='trail'?.052:id==='gt'?.028:.041)
+  const lip=id==='trail'?.33:.165,inner=id==='gt'?.723:w*.615
   const rows=kit.steps(32,0,Math.PI,t=>{
    const h=r+rw*Math.sin(t),d=axle+rw*Math.cos(t)
-   return [[s*w*.94,h,d],[s*w*.615,h,d],[s*w*.615,lip,d]]
+   return [[s*w*.94,h,d],[s*inner,h,d],[s*inner,lip,d]]
   })
   kit.loft(wells,m.vent,rows,s>0)
  }
  kit.bake(wells);frame.add(wells)
  const originals=frame.children.filter(a=>a.isMesh&&(!a.material.map||a.geometry.attributes.position.count>50&&a.position.lengthSq()===0))
- // Project each lamp onto the body instead of guessing a flat bumper depth.
- frame.updateMatrixWorld(true)
- const ray=new T.Raycaster(),skin=originals.filter(a=>!a.material.transparent)
- function surface(x,y,end){
-  const sign=Math.sign(end)
-  for(let off=0;off<.34;off+=.055){
-   ray.set(new T.Vector3(x,y-off,sign*3.4),new T.Vector3(0,0,-sign))
-   const point=ray.intersectObjects(skin,false)[0]?.point
-   if(point&&point.z*sign>1.64)return [x,y-off,point.z+.014*sign]
-  }
-  return [x,y,end]
- }
- const indicators=[],lamp=led('#ffab22'),reverse=led('#eeffff')
- const back=frame.getObjectByName('reverse lamps')||new T.Group()
- if(!back.parent)frame.add(back)
+ // Each model supplies front and rear paths at the actual lens depths.
+ const indicators=frame.children.filter(o=>o.userData.indicator).map(lights=>({side:lights.userData.indicator,lights}))
+ const back=frame.getObjectByName('reverse lamps')
  back.visible=false
- for(const side of [-1,1]){
-  const optic=frame.children.find(o=>o.userData.indicator===side)
-  if(optic){indicators.push({side,lights:optic});continue}
-  const lights=new T.Group();lights.visible=false;frame.add(lights)
-  const strip=(x,h,end,len)=>Array.from({length:4},(_,i)=>surface(side*w*(x+len*(i/3-.5)),h,end))
-  const tail=strip(.733,y,z,.223)
-  kit.rail(lights,lamp,tail,.021)
-  kit.rail(lights,lamp,strip(.727,y-.115,front,.205),.019)
-  const glow=bloom(lights,'#ff8700',tail[1][0],tail[1][1],tail[1][2]+.042,.78,.36)
-  glow.opacity=.95
-  kit.rail(back,reverse,strip(.498,y-.07,z,.134),.018)
-  indicators.push({side,lights})
- }
  let open,wasOpen=0,wasSide=0,prev=0,atBack=false
  const original=new Map(),deform=[...originals]
  // Keep the open shell and the lenses on the same deformation curve as the

@@ -13,11 +13,11 @@ export function meshScreen(kit,frame,color='#36373b',pitch=.0067){
  })
  map.wrapS=map.wrapT=T.RepeatWrapping
  const material=kit.std(0xffffff,.32,.49,{map,side:T.DoubleSide,envMapIntensity:.434})
- return (rows,s)=>{
+ return (rows,s,side=false)=>{
   const obj=kit.loft(frame,material,rows,s<0)
   obj.name='perforated screen'
   const vertices=obj.geometry.attributes.position,uv=[]
-  for(let i=0;i<vertices.count;i++)uv.push(vertices.getX(i)/(4*pitch),vertices.getY(i)/(3.47*pitch))
+  for(let i=0;i<vertices.count;i++)uv.push((side?vertices.getZ(i):vertices.getX(i))/(4*pitch),vertices.getY(i)/(3.47*pitch))
   obj.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   return obj
  }

@@ -78,7 +78,7 @@ export function tesla(body,m,kit,suv,finish){
  const track=suv?.818:.792,r=suv?.355:.334,arch=suv?.431:.397
  const axles=suv?[-1.5025,1.3875]:[-1.492,1.383],windowEnd=suv?1.562:1.526
  const floor=suv?.167:.138
- const opening=teslaOpenings[id],layout=doorLayout(id,opening,true)
+ const opening=teslaOpenings[id],layout=doorLayout(id,opening)
  const post=opening[2],upperPost=post+.108,quarter=suv?1.217:1.249
  // Sample each arch by angle, independently of the longitudinal panels.
  // Keep the two windshield joins on exact stations without near-coincident knots.

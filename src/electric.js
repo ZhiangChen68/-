@@ -1,4 +1,5 @@
 import {glazing,cabinDetail,roadWheels,sinkCabin} from './automotive.js'
+import {greenhouse,sportMirror} from './coachwork.js'
 import * as THREE from 'three'
 
 const sides=[-1,1], axles=[-1.505,1.445], radius=.363, arch=.414
@@ -80,10 +81,11 @@ export function electric(body,m,kit){
     pt(.755*w,h-.094*d,z),pt(.804*w,h-.141*d,z),pt(.855*w,h-.217*d,z),
     pt(.957*w,b+.315*d,z),pt(w,b,z),pt(w,b-.04,z)]
   }
-  loft(frame,windows,steps(64,-1.274,2.13,roof),s<0)
-  const belt=steps(34,-1.063,1.802,z=>roof(z)[7])
-  rail(frame,trim,belt,.029)
-  rail(frame,chrome,belt.map(([x,y,z])=>[x+.022*s,y-.004,z]),.008)
+  greenhouse(frame,kit,s,windows,m,roof,-1.274,2.13,5,
+   [-1.014,-1.014,-1.014,-1.014],[.17,.197,.224,.224])
+  rail(frame,trim,roof(-1.014).slice(5,8),.018)
+  const belt=steps(34,.225,1.802,z=>roof(z)[7])
+  rail(frame,chrome,belt.map(([x,y,z])=>[x+.018*s,y-.004,z]),.005)
   const pillars=steps(51,-1.262,2.12,z=>{
    const arc=roof(z),u=Math.max(0,Math.min(1,(z-1.19)/.62))
    const [x,y]=arc[5],tip=arc[7]
@@ -108,11 +110,7 @@ export function electric(body,m,kit){
    box(frame,trim,w*s,b-.059,z,.013,.028,.169,-.056)
    box(frame,chrome,(w+.007)*s,b-.058,z,.012,.015,.146,-.056)
   }
-  strut(frame,trim,pt(.849,.941,-.795),pt(1.036,1.028,-.72),.021,.032)
-  pod(frame,trim,s*1.058,1.035,-.721,.101,.045,.116)
-  pod(frame,paint,s*1.055,1.056,-.742,.103,.036,.094)
-  pod(frame,chrome,s*1.062,1.035,-.638,.078,.026,.033)
-  rail(frame,blue,[pt(1.081,1.032,-.81),pt(1.128,1.033,-.784),pt(1.15,1.034,-.731)],.005)
+  sportMirror(frame,kit,s,m,[.87,.899,-.795],[1.039,1.016,-.74],[.111,.047,.08],blue)
   const rocker=[pt(.991,.252,-1.087),pt(.983,.217,-.6),pt(.987,.232,.59),pt(1.016,.353,1.027)]
   loft(frame,trim,rocker.map(([x,y,z])=>[[x,y,z],[x+s*.02,.177,z],[x+s*.026,.131,z],[x-s*.221,.127,z]]),s<0)
   rail(frame,blue,rocker.map(([x,y,z])=>[x+.022*s,y-.018,z]),.008)
@@ -159,6 +157,9 @@ export function electric(body,m,kit){
    const x=.477+i*.049
    strut(frame,tail,back(x,.849+.06*x*x,.034),back(x+.021,.895+.05*x*x,.034),.011)
   }
+  kit.signals(frame,s,steps(9,.476,.819,x=>nose(x,.594+.033*x*x,.044)),
+   steps(9,.55,.884,x=>back(x,.821+.068*x*x,.045)),
+   steps(7,.241,.363,x=>back(x,.878+.04*x*x,.038)),.0095)
   rail(frame,trim,steps(28,0,.869,x=>back(x,.993-.016*x*x,.004)),.013,30)
   // Split lower valance with illuminated ceramic air vanes.
   loft(frame,trim,steps(27,0,.909,x=>[

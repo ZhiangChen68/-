@@ -429,3 +429,30 @@ export function grille(parent,m,pt,nx,ny){
  geo.setIndex(indices);geo.computeVertexNormals()
  parent.add(new T.Mesh(geo,m))
 }
+
+// A section can be densely sampled around a wheel opening but sparse above
+// it. Equal weighting of the two tangents keeps the paint highlights smooth
+// across that change of spacing. Duplicate knots still define sharp creases.
+export function panelNormals(mesh,cols){
+ const {position:p,normal:n}=mesh.geometry.attributes
+ const center=new T.Vector3(),before=new T.Vector3(),after=new T.Vector3()
+ const u=new T.Vector3(),v=new T.Vector3(),prior=new T.Vector3()
+ const tangent=(i,step,limitLo,limitHi,out)=>{
+  if(limitLo)before.set(0,0,0)
+  else before.fromBufferAttribute(p,i-step).sub(center).normalize()
+  if(limitHi)after.set(0,0,0)
+  else after.fromBufferAttribute(p,i+step).sub(center).normalize()
+  return out.subVectors(after,before)
+ }
+ for(let i=0;i<p.count;i++){
+  center.fromBufferAttribute(p,i)
+  tangent(i,1,i%cols===0,i%cols===cols-1,u)
+  tangent(i,cols,i<cols,i>=p.count-cols,v)
+  u.cross(v)
+  if(u.lengthSq()<1e-8)continue
+  u.normalize()
+  if(u.dot(prior.fromBufferAttribute(n,i))<0)u.negate()
+  n.setXYZ(i,u.x,u.y,u.z)
+ }
+ return mesh
+}
