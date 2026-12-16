@@ -152,7 +152,8 @@ export function driverBelt(body,root,chest,seat,legs){
     rest.push(...p.applyMatrix4(base).toArray())
     weights.push(weight)
     const edge=Math.abs(offset)
-    shade.set(edge>.927?0x0b0f17:edge>.87&&i%3!==2?0x515760:j%2?0x20252e:0x1d2329)
+    if(seat.redBelt)shade.set(edge>.927?0x690e1b:edge>.87&&i%3!==2?0xed5c62:j%2?0xc7182a:0xba1224)
+    else shade.set(edge>.927?0x0b0f17:edge>.87&&i%3!==2?0x515760:j%2?0x20252e:0x1d2329)
     colors.push(...shade.toArray())
     if(i&&j){
      const w=edges.length
@@ -161,7 +162,8 @@ export function driverBelt(body,root,chest,seat,legs){
    }
   }
  }
- tape([shoulder,[-.189,.526,.116],[-.168,.549,.039],[-.155,.542,-.048],
+ tape([shoulder,seat.guide?mounted(seat.guide):[-.189,.526,.116],
+  [-.168,seat.guide?.566:.549,.039],[-.155,.542,-.048],
   [-.131,.501,-.119],[-.094,.454,-.148],[-.042,.393,-.17],[.014,.325,-.17],
   [.077,.241,-.142],[.137,.172,-.118],[.189,.122,-.093],tongue],
   [[1,0,0],[1,0,0],[1,0,0],[1,.24,0],[1,.48,0],

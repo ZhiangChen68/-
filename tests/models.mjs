@@ -370,7 +370,44 @@ export function checkModels(){
   const belt=driver.getObjectByName('latched seat belt')
   const hanging=frame.getObjectByName('retracted shoulder belt')
   check(belt?.visible&&head.getObjectByName('smoked visor'),'missing belt or helmet')
-  if(fourDoor)check(hanging&&!hanging.visible,'loose second driver belt')
+  const buckets=frame.getObjectByName('sport seats')
+  if(fourDoor||buckets)check(hanging&&!hanging.visible,'loose second driver belt')
+  if(id==='porsche'||id==='ferrari'){
+   const marks=buckets?.children.filter(o=>o.name==='headrest embroidery')
+   check(marks?.length===2&&marks.every(o=>o.material.map&&o.geometry.attributes.uv),'missing headrest embroidery')
+   const ahead=eye.clone().set(0,0,1).transformDirection(frame.matrixWorld)
+   for(const side of [-1,1]){
+    const cast=(x,y)=>{
+     g.cast.set(frame.localToWorld(eye.clone().set(side*.415+x,y,-.055)),ahead)
+     return g.cast.intersectObject(buckets,true)[0]
+    }
+    check(marks.includes(cast(0,id==='porsche'?1.02:.996)?.object),'covered embroidery')
+    for(const dx of [-.079,.079])check(!cast(dx,.815),'blocked shoulder opening '+[side,dx])
+    check(!!cast(0,.815)===(id==='porsche'),'incorrect centre bridge')
+    const leather=cast(.039,.572)?.object.material
+    check(leather?.map,'untextured lumbar cushion')
+    check((cast(0,.572)?.object.material!==leather)===(id==='ferrari'),'misplaced centre stripe')
+   }
+   // Sample the back of the actual helmet and jacket through a full
+   // turn. Cast from the seat towards the driver, then compare both
+   // surfaces in world space, including the suspension transform.
+   const back=eye.clone().set(0,0,1).transformDirection(frame.matrixWorld)
+   const forward=back.clone().negate()
+   for(const steer of [-1,0,1]){
+    vehicle.animate({...view,steer,seated:false,opening:0,rearView:true})
+    body.updateWorldMatrix(true,true)
+    for(const [h,offsets] of [[.994,[-.06,0,.06]],[.655,[-.14,-.067,0,.067,.14]]]){
+     for(const dx of offsets){
+      const start=frame.localToWorld(eye.clone().set(seat.x+dx,h,0))
+      g.cast.set(start,back)
+      const pad=g.cast.intersectObject(buckets,true)[0]
+      g.cast.set(start.clone().addScaledVector(back,.5),forward)
+      const jacket=g.cast.intersectObject(driver,true)[0]
+      check(pad&&jacket&&pad.distance+jacket.distance>.502,'driver through bucket '+[steer,h,dx,pad?.distance,jacket?.distance])
+     }
+    }
+   }
+  }
   const offsets=belt.geometry.attributes.position
   const guide=eye.clone().fromArray(seat.shoulder)
   const resting=eye.clone().fromBufferAttribute(offsets,529)
@@ -850,5 +887,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 4 bucket seats, 48 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
 }

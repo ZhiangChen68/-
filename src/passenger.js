@@ -7,6 +7,8 @@ import {steeringHands} from './driving-gloves.js'
 import {footwell} from './driver-fit.js'
 import {dashPad,mirrorBase} from './cabin-shell.js'
 import {secondRow} from './tesla-seats.js'
+import {sportSeats,sportBelts} from './sport-seats.js'
+import {lockstitch} from './upholstery.js'
 import {horse,crest,teslaLetters} from './insignia.js'
 const pi=Math.PI,tau=2*pi
 const sides=[-1,1]
@@ -29,10 +31,12 @@ export function cabinDetail(body,m,kit,id){
  const shadow=std(0x080b10,.01,.93,ds)
  const satin=std(0x161b21,.16,.49,ds)
  const mat=std(0x17191e,.016,.962,{...ds,envMapIntensity:.15})
- const inlay=std(tesla?0x5f646b:f8?0x382d28:0x3d3f44,.07,.745,ds)
+ const insertColor=tesla?0x5f646b:gt?0x20232b:f8?0x2d343f:0x3d3f44
+ const inlay=std(insertColor,.07,.745,ds)
  const color=tesla?0x89bfff:gt?0xb9ad85:f8?0xf6b51d:0xad4a4d
  const stitch=std(color,.17,.375,ds)
  const red=std(0xb52c29,.14,.366,ds)
+ const sportTrim=gt||f8?sportSeats(main,kit,m,id,{base,dark:satin,inlay,stitch}):null
  const floor=suv?.462:ev?(id==='modely'?.265:.22):id==='drift'?.235:.199
  const dashZ=ev?-.79:-.685
  const inset=(parent,mat,rows)=>{
@@ -108,6 +112,9 @@ export function cabinDetail(body,m,kit,id){
     box(main,satin,r,y-.021,o-.096,.059,.043,.452)
     box(main,m.metal,r,y+.012,o-.114,.039,.018,.474)
    }
+   box(main,satin,x-.24*s,y+.153,o-.018,.038,.092,.064,-.14)
+   box(main,red,x-.24*s,y+.194,o-.027,.029,.016,.045,-.14)
+   if(sportTrim)continue
    inset(main,satin,[[.001,.81,.213],[.017,.96,.238],[.071,1,.244],[.086,.97,.222]]
     .map(([h,w,d])=>ellipse(x,y+h,o-.116,baseW*w,d)))
    // Scalloped pan flanked by high bolsters on the coupe seats.
@@ -183,8 +190,6 @@ export function cabinDetail(body,m,kit,id){
     box(main,m.metal,outer+s*.019,y-.014,o-.163,.012,.019,.078)
     box(main,m.metal,outer+s*.019,y-.006,o-.087,.012,.04,.015,.291)
    }
-   box(main,satin,x-.24*s,y+.153,o-.018,.038,.092,.064,-.14)
-   box(main,red,x-.24*s,y+.194,o-.027,.029,.016,.045,-.14)
   }
  }
  if(gt){
@@ -213,14 +218,6 @@ export function cabinDetail(body,m,kit,id){
    rail(main,shadow,[p(.667,.726,.47),p(.654,.824,.721),p(.623,.845,1.02),p(.527,.826,1.481)],.017,19)
   }
   strut(main,cage,[-.608,.817,.471],[.608,.817,.471],.021)
-  for(const k of [-1,1]){
-   const x=dx+k*.112
-   loft(main,stitch,steps(19,0,1,t=>{
-    const y=.819+.013*Math.sin(pi*t),d=.236+.249*t
-    return [[x-.018,y,d],[x+.018,y,d]]
-   }))
-   box(main,m.metal,x,.836,.386,.04,.009,.017)
-  }
  }
  if(tesla)secondRow(main,m,kit,id,{leather,shadow,satin,mat,stitch,base,floor,height,ellipse,inset})
  else if(!sport){
@@ -239,9 +236,12 @@ export function cabinDetail(body,m,kit,id){
  })
  inset(main,satin,tunnel)
  for(const k of [2,5])rail(main,m.metal,tunnel.map(a=>a[k]),.005,18)
- inset(main,leather,[[-.059,.131,.214],[-.01,.144,.221],[.027,.14,.217],[.045,.123,.197]]
-  .map(([h,w,d])=>ellipse(0,lid+h,.127,w,d)))
- for(const g of sides)rail(main,stitch,[[g*.128,lid+.029,-.058],[g*.129,lid+.041,.047],[g*.129,lid+.041,.242],[g*.121,lid+.031,.292]],.0025,11)
+ const armrest=[[-.059,.13,.214],[-.026,.137,.221],[.013,.137,.217],
+  [.029,.132,.211],[.037,.125,.206],[.043,.113,.194],[.046,.088,.165]]
+  .map(([h,w,d])=>ellipse(0,lid+h,.127,w,d,48))
+ inset(main,leather,armrest)
+ lockstitch(kit,main,stitch,armrest[4],.0053,.00091)
+ rail(main,satin,armrest[1],.0024,56)
  if(ev){
   for(const s of sides){
    cyl(main,shadow,s*.061,lid-.051,-.198,.054,.053,.027)
@@ -407,7 +407,8 @@ export function cabinDetail(body,m,kit,id){
  const sight={model3:.014,modely:-.011,gt:.019,ferrari:.088,porsche:.016,drift:-.024,trail:.06,electric:.006}
  interiorMirror(main,m,kit,new T.Vector3(0,mirrorY,mirrorZ+.018),main.userData.seat,sight[id])
  const seat=main.userData.seat
- if(!tesla){
+ if(sportTrim)sportBelts(main,kit,m,id,seat,{satin,mat,leather,shadow})
+ else if(!tesla){
   // Integrated shoulder guide on the outer bolster of the front bucket.
   main.userData.shoulder=[-.613,base+.554,z+.141]
   box(main,satin,-.613,base+.554,z+.172,.067,.029,.077,.166)
@@ -434,7 +435,8 @@ export function cabinDetail(body,m,kit,id){
   if(last===tint)return
   last=tint
   stitch.color.set([color,0xff3136,0x68d4ff,0xff9f2e][tint])
-  inlay.color.set([tesla?0x5f646b:f8?0x382d28:0x3d3f44,0x733033,0x42616b,0x765332][tint])
+  inlay.color.set([insertColor,0x733033,0x42616b,0x765332][tint])
+  sportTrim?.(tint)
  }
  bake(main)
 }
