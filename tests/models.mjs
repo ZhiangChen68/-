@@ -90,6 +90,21 @@ export function checkModels(){
    const moved=hinge.position.clone().set(x,0,z).add(pane.position).applyQuaternion(hinge.quaternion).add(hinge.position)
    check(Math.abs(moved.x)>1.57,'side glass did not move with door')
   }
+  const lenses=vehicle.reflections.mirrors
+  check(lenses.length===3&&lenses.filter(o=>o.inside).length===1,'mirror count')
+  body.updateWorldMatrix(true,true)
+  for(const lens of lenses){
+   const held=lens.mesh.parent
+   check(Math.abs(lens.axis.length()-1)<1e-5&&lens.axis.z>.841&&lens.mesh.geometry.attributes.normal.array.every(Number.isFinite),'mirror normals')
+   if(lens.inside){
+    check(held.name==='rearview mirror','missing interior mirror')
+   }else{
+    check(held.name==='door mirror'&&hinges.includes(held.parent),'mirror detached')
+    check(lens.axis.x*lens.centre.x<-.22,'mirror faces away from driver')
+    const world=lens.mesh.localToWorld(lens.centre.clone())
+    check(world.distanceTo(frame.localToWorld(lens.centre.clone()))>.075,'fixed mirror on moving door')
+   }
+  }
   const rearHinges=frame.children.filter(o=>o.name==='rear door hinge')
   const fourDoor=id==='modely'||id==='model3'
   if(fourDoor){
@@ -119,6 +134,45 @@ export function checkModels(){
   check(glass.visible&&[...hinges,...rearHinges].every(h=>h.rotation.y===0&&!h.children[0].visible),'door did not latch')
   for(const h of rearHinges){
    check(h.getObjectByName('rear side glass').children.every(o=>o.position.y===0),'rear glass did not seal')
+  }
+  const seat=frame.getObjectByName('passenger compartment').userData.seat
+  const eye=frame.position.clone().set(seat.x,seat.y+.717*seat.scale,seat.z-.041*seat.scale)
+  body.updateWorldMatrix(true,true)
+  for(const lens of lenses){
+   const center=lens.mesh.localToWorld(lens.centre.clone())
+   const origin=frame.localToWorld(eye.clone())
+   const normal=lens.axis.clone().transformDirection(lens.mesh.matrixWorld)
+   const ray=center.clone().sub(origin).normalize().reflect(normal)
+   const local=frame.worldToLocal(ray.add(origin)).sub(eye)
+   check(local.z>.88&&Math.abs(local.y)<.18,'mirror misses road '+local.toArray().join(','))
+   if(lens.inside)check(Math.abs(local.x)<.004,'rearview mirror not centered')
+   else check(local.x*lens.centre.x>0,'door mirror shows opposite lane')
+  }
+  // Inspect the actual GPU pass on one car. A close view should capture
+  // one side, while the low setting should not add a scene render.
+  if(id==='modely'){
+   const cam=g.cam.clone(),r=g.renderer,render=r.render
+   const lens=lenses.find(o=>o.centre.x<-.7)
+   cam.position.copy(frame.localToWorld(eye))
+   cam.lookAt(lens.mesh.localToWorld(lens.centre.clone()))
+   cam.fov=29;cam.near=.02;cam.updateProjectionMatrix()
+   const before=r.getRenderTarget(),visible=body.visible
+   let calls=0,projected=false
+   body.visible=true
+   r.render=function(scene,camera){
+    calls++
+    if(camera===cam)projected=lens.enabled.value>.9&&!!lens.view.value
+    else check(!lens.mesh.parent.visible,'mirror sees its own housing')
+    render.call(r,scene,camera)
+   }
+   try{
+    g.drawMirrors(body.parent,cam,body,0)
+    check(calls===1&&!projected,'unexpected low quality mirror pass')
+    calls=0
+    g.drawMirrors(body.parent,cam,body,2)
+    check(calls===2&&projected,'missing mirror pass '+calls)
+    check(r.getRenderTarget()===before&&lenses.every(o=>o.mesh.parent.visible&&!o.view.value&&!o.enabled.value),'mirror state leaked')
+   }finally{r.render=render;body.visible=visible}
   }
   const turn=frame.children.filter(o=>o.userData.indicator)
   const reverse=frame.getObjectByName('reverse lamps')
@@ -338,5 +392,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 24 mirror sight lines and close reflections, suspension travel, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
 }

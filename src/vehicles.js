@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {coupe} from './gt07.js'
+import {mirrorPane,prepareMirrors} from './door-mirror.js'
 import {reflectiveCoat} from './clearcoat.js'
 import {makeAvatar} from './avatar.js'
 import {makeCosmetics} from './cosmetics.js'
@@ -434,7 +435,7 @@ function flightDeck(cockpit,m) {
 }
 
 const builders={gt:coupe,drift,trail,electric,model3,modely:modelY,porsche,ferrari}
-const kit={collectWing,collectDoor,signals,mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,std,led}
+const kit={mirrorPane,collectWing,collectDoor,signals,mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,std,led}
 
 // Bound the combined lateral/longitudinal compression at the outer wheel.
 // The dampers and occupants move with the shell, the hubs stay on the ground.
@@ -458,6 +459,7 @@ export function makeVehicle(kind,id='gt') {
   const sweep=air?null:makeWiperRig(body.children[0],id,kit)
   const customize=air?null:makeCosmetics(body,id,m,kit)
   const reflections=air?null:reflectiveCoat(body,m)
+  if(!air)reflections.mirrors=prepareMirrors(body,reflections)
   const cabin=body.getObjectByName('passenger compartment'),wheel=cabin?.getObjectByName('steering wheel')
   let occupant
   return {body,cockpit,customize,reflections,animate(state) {

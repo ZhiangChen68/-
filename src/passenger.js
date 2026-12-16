@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {interiorMirror} from './door-mirror.js'
 import {shiftLevel,shiftColor} from './cars.js'
 import {teslaDisplay} from './tesla-display.js'
 import {secondRow} from './tesla-seats.js'
@@ -442,16 +443,23 @@ export function cabinDetail(body,m,kit,id){
   kit.mesh(wheel,revStrip,kit.led(0xffffff,{vertexColors:true})).name='shift lights'
  }
  // Mirror stalk and a separate silvered insert under the windscreen header.
- const mirrorZ=ev?-.541:-.356,headerZ=mirrorZ-.052
+ const mirrorZ=ev?-.541:f8||id==='gt'?-.241:-.356,headerZ=mirrorZ-.052
  const pane=body.children[0].children.filter(o=>o.material?.name==='glazing')
  const ray=new T.Raycaster(new T.Vector3(.013,2.65,headerZ),new T.Vector3(0,-1,0))
  const mountY=(ray.intersectObjects(pane,false)[0]?.point.y??height+.333)-.032
- const mirrorY=mountY-.074
- pod(main,satin,0,mountY,headerZ,.041,.014,.022)
+ const mirrorY=mountY-(suv?.109:.074)
+ // A stepped rubber foot seals the stalk against the curved screen.
+ pod(main,satin,0,mountY+.017,headerZ,.041,.024,.024)
+ loft(main,shadow,steps(20,-1,1,t=>{
+  const x=.042*t,k=1-Math.abs(t)**4
+  return [[x,mountY+.011*k,headerZ-.019*k],[x,mountY+.022*k,headerZ-.019*k],
+   [x,mountY+.034*k,headerZ+.004*k],[x,mountY+.042*k,headerZ+.028*k],
+   [x,mountY+.016*k,headerZ+.024*k],[x,mountY+.011*k,headerZ-.019*k]]
+ }))
  strut(main,satin,[0,mountY,headerZ],[0,mirrorY,mirrorZ],.016,.012)
- box(main,satin,0,mirrorY,mirrorZ,.235,.067,.026)
- box(main,m.metal,0,mirrorY,mirrorZ+.014,.221,.057,.006)
  main.userData.seat={x:dx,y:base+.135,z:z-.032,wheelY:dy,wheelZ:dz,scale:sport?.819:.923}
+ const sight={model3:.014,modely:-.011,gt:.019,ferrari:.023,porsche:.016,drift:-.024,trail:-.03,electric:.006}
+ interiorMirror(main,m,kit,new T.Vector3(0,mirrorY,mirrorZ+.018),main.userData.seat,sight[id])
  let last
  main.userData.update=state=>{
   consoleDisplay?.(state)

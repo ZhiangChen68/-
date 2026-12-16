@@ -179,10 +179,17 @@ export function trail(body,m,kit){
     bar(vent,s*.981,.926,-.678,.044,.184,.123)
     for(let i=0;i<4;i++)bar(metal,s*1.007,.871+i*.039,-.674,.016,.009,.088)
     const mirror=frame.children.length
-    rod(trim,side(.917,1.151,-.664),side(1.101,1.301,-.652),.033,.053)
-    bar(trim,s*1.1,1.296,-.648,.192,.142,.124,-.045,-s*.145)
-    bar(m.chrome,s*1.1,1.296,-.58,.164,.11,.017,-.045,-s*.145)
-    bar(signal,s*1.133,1.299,-.713,.124,.013,.011,0,-s*.145)
+    rod(trim,side(.934,1.085,-.631),side(1.09,1.342,-.564),.033,.042)
+    const span=s<0?.041:.056
+    const shellRows=steps(50,0,Math.PI,a=>{
+      const t=-Math.cos(a),round=Math.pow(1-Math.abs(t)**8,.267)
+      const p=(y,d)=>[s*(1.103+.096*t),1.353+round*y,-.479+span*t+round*d]
+      return [p(-.066,0),p(-.072,-.012),p(-.071,-.093),p(-.061,-.129),
+       p(-.044,-.14),p(.044,-.14),p(.067,-.128),p(.073,-.099),p(.072,-.012),p(.066,0)]
+    })
+    plates(trim,shellRows,s<0)
+    kit.mirrorPane(frame,m,kit,s,shellRows,s<0?.107:.047)
+    plates(signal,shellRows.slice(21,45).map(row=>[row[4],row[5]].map(([x,y,z])=>[x,1.353+(y-1.353)*.154,z-.0012])),s<0)
     kit.collectDoor(frame,mirror,s,'door mirror')
     edge(trim,steps(15,-2.226,-1.057,z=>side(.687,sample(shell,z)[2]-.034,z)),.008)
     bar(vent,s*.421,1.15,-1.492,.161,.028,.334,-.045,0,0)

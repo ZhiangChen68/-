@@ -30,24 +30,22 @@ export function greenhouse(frame,kit,s,windows,m,row,lo,hi,split,left,right,fram
  collectDoor(frame,start,s,'side glass')
 }
 
-// Taper the shell into a swept neck. The glass is planar inside a raised lip,
-// so viewing it from behind no longer shows a second orb floating off the cap.
+// Taper the shell into a swept neck and wrap its edge around the curved glass.
 export function sportMirror(frame,kit,s,m,base,centre,size,accent){
  const {loft,rail,steps,strut,collectDoor}=kit
  const [x,y,z]=centre,[a,b,d]=size,from=frame.children.length
- const pt=(u,h,v)=>[s*(x+u*a),y+h*b+.011*u,z+v*d+.025*u]
+ const pt=(u,h,v)=>[s*(x+u*a),y+h*b+.011*u,z+v*d+(s<0?.312:.458)*a*u]
  const mount=[base[0]*s,base[1],base[2]]
  strut(frame,m.trim,mount,pt(-.45,-.55,0),.022,.038)
- const rows=steps(34,-1,1,t=>{
-  const v=Math.max(0,1-t*t),r=v**.52,w=v**.38
+ const rows=steps(46,0,Math.PI,angle=>{
+  const t=-Math.cos(angle),v=Math.max(0,1-t*t),r=v**.52,w=v**.38
   const p=(h,depth)=>pt(t,h*w,.92-(.92-depth)*r)
   return [p(-.88,.94),p(-.96,.38),p(-.97,-.14),p(-.75,-.62),
    p(-.16,-.93),p(.44,-.89),p(.89,-.47),p(1,.31),p(.94,.94)]
  })
  loft(frame,m.trim,rows.map(r=>r.slice(0,5)),s<0)
  loft(frame,m.paint,rows.map(r=>r.slice(4)),s<0)
- loft(frame,m.chrome,rows.map(r=>[r[0],r.at(-1)]),s>0)
- for(const edge of [0,8])rail(frame,m.trim,rows.map(r=>r[edge]),.005,33)
+ kit.mirrorPane(frame,m,kit,s,rows)
  if(accent)rail(frame,accent,rows.slice(10,-3).map(r=>r[4]),.004,21)
  collectDoor(frame,from,s,'door mirror')
 }

@@ -27,6 +27,7 @@ import {makeTraffic} from './traffic.js'
 import {missions,gates,medals,colors} from './routes.js'
 import {makePhoto} from './photo.js'
 import {roadOcclusion} from './studio-depth.js'
+import {mirrorRender} from './door-mirror.js'
 import {makePaintProbe} from './clearcoat.js'
 import {makeGT} from './gt.js'
 import {makeVehicle} from './vehicles.js'
@@ -80,6 +81,7 @@ function init(){
  const traffic=makeTraffic(scene),showGates=gates(scene),audio=makeAudio()
  const walk=walking(scene,world,traffic)
  const marks=tireMarks(scene),paintProbe=makePaintProbe(),shadeCar=roadOcclusion(renderer)
+ const drawMirrors=mirrorRender(renderer)
  const rain=makeRain(scene,sky.u)
  const fleet=new Map()
  function getCar(spec){
@@ -695,7 +697,8 @@ function init(){
   sky.update(cam,p,first,env);street(p.x,p.z,quality,time,env);city.update(p.x,p.z,quality);circuit(p,m,env)
   rain(p,env,quality,canvas.height,first)
   if(car&&dist(car,p)<130)paintProbe(renderer,scene,car,veh,quality,env,mode==='photo')
-  sky.reflect(renderer,scene,cam,p,quality,env);renderer.render(scene,cam)
+  sky.reflect(renderer,scene,cam,p,quality,env)
+  drawMirrors(scene,cam,car&&veh.body,quality,mode==='photo')
   if(car)shadeCar(veh.body,cam,env,quality,qualityScale,mode==='photo')
   party.project(cam,p,mode==='photo')
   driving.show(p)
@@ -756,7 +759,7 @@ function init(){
   rain(p,env,quality,canvas.height,first)
   if(!first&&!air)paintProbe(renderer,scene,p,veh,mode==='photo'?2:quality,env,mode==='photo')
   sky.reflect(renderer,scene,cam,p,quality,env)
-  renderer.render(scene,cam)
+  drawMirrors(scene,cam,!first&&!air&&veh.body,quality,mode==='photo')
   if(!air&&!first)shadeCar(veh.body,cam,env,quality,qualityScale,mode==='photo')
   party.project(cam,p,mode==='photo')
   if(gt){
@@ -854,7 +857,7 @@ function init(){
   if(fast>7&&qualityScale<1){qualityScale=Math.min(1,qualityScale+.06);fast=0;resize()}
  }
  if(typeof __TESTS__!=='undefined'&&__TESTS__){
-  window.testGame={cast:new T.Raycaster(),party,navigator,property,get collection(){return collection},walk,racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
+  window.testGame={cam,drawMirrors,cast:new T.Raycaster(),party,navigator,property,get collection(){return collection},walk,racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
  }
  setPlayer(initial(),true);tick(performance.now());el('boot').hidden=true
 }

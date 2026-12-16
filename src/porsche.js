@@ -1,3 +1,4 @@
+import {coupeMirrors} from './door-mirror.js'
 import {frontStorage} from './frunk.js'
 import * as T from 'three'
 import {gt3Rear,gt3Script} from './gt3-rear.js'
@@ -11,9 +12,9 @@ const sat=t=>max(0,min(1,t))
 const blend=(a,b,t)=>a+(b-a)*t
 
 export function porsche(body,m,kit){
- const {paint,glass,trim,chrome,metal,vent}=m
+ const {paint,glass,trim,metal,vent}=m
  const lamps=runningLamps(kit)
- const {box,pod,strut,loft,facet,sample,steps,bake,badge,contact,bloom,led}=kit
+ const {box,pod,loft,facet,sample,steps,bake,badge,contact,bloom,led}=kit
  const frame=new T.Group()
  body.add(frame)
  const rail=(mat,pts,r,n=max(8,pts.length))=>kit.rail(frame,mat,pts,r,n)
@@ -176,7 +177,12 @@ export function porsche(body,m,kit){
    const a=pair[i],b=pair[i+1]
    return [blend(a[0],b[0],sat((a[1]-t)/Math.max(.001,a[1]-b[1])))+.002*s,t,z]
   })
-  rail(vent,cut,.0036)
+  // Return both shut lines along the shoulder until they meet the
+  // window rubber. A free end above the shoulder would cast a thin shadow.
+  const backEdge=bodyRow(.527)
+  const seam=(row,first,last)=>row.slice(first,last).map(([x,y,z])=>[x+s*.001,y+.0009,z])
+  rail(vent,[...cut,...seam(backEdge,8,10).reverse(),
+   ...steps(8,.854,.807,x=>top(x,.527-.042*(.854-x)/.047,.001))],.0027,79)
   rail(vent,steps(18,-.714,.177,z=>{
    const row=bodyRow(z)
    return [row.at(-2)[0]+s*.005,.19,z]
@@ -186,25 +192,12 @@ export function porsche(body,m,kit){
    const filler=steps(50,0,PI*2,t=>top(.859+.059*sin(t),-1.063+.096*cos(t),.0032))
    rail(trim,filler,.0021,52)
   }
-  for(const z of [-.706]){
-   const x=sample(hull,z)[1]
-   rail(trim,[[.841*s,.792,z],[x*s,.726,z+.005],...bodyRow(z+.005).slice(12,-1)],.004,19)
-  }
+  const lead=bodyRow(-.705)
+  rail(trim,[top(.775,-.705,.001),...seam(lead,7,16),
+   [lead[15][0],.19,-.705]],.0029,58)
   const gap=sample(hull,.346)[1]
   pod(frame,trim,gap*s,.719,.365,.012,.022,.08)
   pod(frame,paint,(gap+.006)*s,.72,.368,.016,.019,.088)
-  const mirrorStart=frame.children.length
-  strut(frame,trim,[.881*s,.752,-.522],[1.011*s,.894,-.507],.02,.042)
-  const mirror=steps(26,0,1,t=>{
-   const x=.932+t*.218,h=.057*Math.sin(PI*t)**.46
-   const u=(y,z)=>[s*x,.906+y+.029*t,-.531+z+.065*t]
-   return [u(-h,.076),u(-h*.89,-.012),u(-h*.36,-.065),u(h*.32,-.073),u(h*.81,-.05),u(h,.075)]
-  })
-  loft(frame,trim,mirror.map(row=>row.slice(0,4)),s<0)
-  loft(frame,paint,mirror.map(row=>row.slice(3)),s<0)
-  loft(frame,chrome,mirror.map(row=>[row[0],row.at(-1)]),s>0)
-  rail(trim,mirror.map(row=>row.at(-1)),.004)
-  kit.collectDoor(frame,mirrorStart,s,'door mirror')
   const sill=steps(40,axles[0]+arch,axles[1]-arch,z=>{
    const x=sample(hull,z)[1]
    return [pt(x-.036,.182,z),pt(x+.009,.153,z),pt(x+.019,.105,z),pt(x-.29,.122,z)]
@@ -271,6 +264,7 @@ export function porsche(body,m,kit){
  bake(frame)
  rollArches(frame,axles,arch,.38,.044)
  shapeSport(frame,'porsche')
+ coupeMirrors(frame,m,kit,false)
  mountLid()
  cabinDetail(body,m,kit,'porsche')
  const drive=roadWheels(body,m,kit,[[axles[0],.8005,.34325,.255,20,'255 / 35 ZR20'],[axles[1],.7765,.3612,.315,21,'315 / 30 ZR21']],'gt3')

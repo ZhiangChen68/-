@@ -1,3 +1,4 @@
+import {coupeMirrors} from './door-mirror.js'
 import {f8Engine} from './f8-engine.js'
 import * as T from 'three'
 import {horse} from './insignia.js'
@@ -8,7 +9,7 @@ import {roadWheels,cabinDetail,sinkCabin,glazing,shapeSport,rollArches,runningLa
 // F8 Tributo. A single transverse surface runs from the nose to the ducktail.
 // Its curved fenders, side ducts and canopy share section heights at their seams.
 export function ferrari(body,m,kit){
- const {mesh,box,pod,strut,rail,loft,facet,sample,steps,bake,badge,contact,std,led}=kit
+ const {mesh,box,pod,rail,loft,facet,sample,steps,bake,badge,contact,std,led}=kit
  const {paint,trim,chrome,metal}=m
  const shell=new T.Group()
  body.add(shell)
@@ -310,19 +311,6 @@ export function ferrari(body,m,kit){
    const limit=sat(u,.296,.472)
    return [[x,y+.001,u],hood(w*(.855-.032*limit),u,.002),hood(w*(.926-.074*limit),u,.001)]
   }))
-  // Split mirror shell with a raised top and a separate glazed face.
-  const mirrorStart=shell.children.length
-  strut(shell,carbon,P(.879,.746,-.72),P(1.007,.842,-.659),.033,.048)
-  strut(shell,paint,P(.882,.767,-.715),P(1.009,.867,-.659),.032,.043)
-  const mirror=steps(23,0,1,t=>{
-   const x=.928+t*.214,h=.061*Math.sin(pi*t)**.457
-   const pt=(y,z)=>P(x,.864+y+.015*t,-.699+z+.069*t)
-   return [pt(-h,.073),pt(-h*.79,-.039),pt(-h*.16,-.089),pt(h*.81,-.064),pt(h,.006),pt(h*.826,.072)]
-  })
-  surface(carbon,mirror.map(r=>r.slice(0,3)));surface(paint,mirror.map(r=>r.slice(2)))
-  surface(chrome,mirror.map(r=>[r[0],r.at(-1)]))
-  line(trim,mirror.map(r=>r.at(-1)),.005)
-  kit.collectDoor(shell,mirrorStart,s,'door mirror')
 
   const drl=f8Headlights({shell,kit,m,ink,hood,surface,line,mix,running:lamps.guide(s),beam})
   line(carbon,steps(31,0,1,t=>hood(.549+.17*t,-2.235+1.104*t,.003)),.003)
@@ -352,6 +340,7 @@ export function ferrari(body,m,kit){
  bake(shell)
  rollArches(shell,arches,arch,.36,.038)
  shapeSport(shell,'ferrari')
+ coupeMirrors(shell,m,kit,true)
  mountLid()
  cabinDetail(body,m,kit,'ferrari')
  const drive=roadWheels(body,m,kit,[[front,.8385,.33975,.245,20,'245 / 35 ZR20'],[rear,.823,.3455,.305,20,'305 / 30 ZR20']],'f8')

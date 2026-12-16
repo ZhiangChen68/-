@@ -143,7 +143,7 @@ export function coupe(body,m,kit) {
         let j=8;while(j<17&&row[j+1][1]>y)j++
         const a=row[j],b=row[j+1]
         const x=mix(s*a[0],s*b[0],sat((a[1]-y)/Math.max(.0001,a[1]-b[1])))
-        return ext(x+.001,y,z)
+        return ext(x+.001,Math.min(a[1]+.001,y),z)
       })
       rail(frame,vent,seam,.0036,49)
     }
@@ -287,8 +287,8 @@ export function coupe(body,m,kit) {
   // Vented rear engine cover.
   for(let i=0;i<6;i++) {
     const z=1.256+i*.133, y=sample(canopy,z)[2];
-    box(frame,trim,0,y+.005,z,1.02-.034*i,.026,.081,.326);
-    box(frame,metal,0,y+.017,z+.018,.982-.034*i,.012,.014,.326);
+    box(frame,trim,0,y+.005,z,1.02-.034*i,.016,.058,.217);
+    box(frame,metal,0,y+.017,z+.018,.982-.034*i,.01,.012,.217);
   }
   // Recessed rear lamps, diffuser, rear deck and wing.
   const lowerBumper=steps(91,-.942,.942,x=>{

@@ -75,7 +75,6 @@ export function tesla(body,m,kit,suv,finish){
  const headliner=std(0x454449,.051,.873,{side:T.DoubleSide})
  const liner=led(0x080a0e,{side:T.DoubleSide})
  liner.name='wheel arch liner'
- const mirrorGlass=std(0x8d9cac,.74,.073,{side:T.DoubleSide,envMapIntensity:.785})
  const seam=std(0x23242a,.21,.394,{side:T.DoubleSide})
  seam.name='body shut lines'
  const profile=suv?juniper:highland,roof=suv?roofY:roof3
@@ -276,17 +275,21 @@ export function tesla(body,m,kit,suv,finish){
   // cap wraps over the lens and tucks underneath the rear opening.
   const mw=suv?1.064:1.044,my=suv?1.166:1.028,mz=suv?-.708:-.716
   const mirrorStart=shell.children.length
-  const aft=u=>.052+.062*u
+  const aft=u=>.083+(s<0?.062:.091)*(u-.5)
   const stem=steps(18,0,1,u=>{
-   const top=my-.032-.013*u,bottom=my-.063-.025*(1-u)**2
-   const ax=s*(mw-.259+.171*u),w=.1-.058*u
-   return [[ax,top,mz+.023],[ax,top,mz-w-.044],[ax,bottom+.006,mz-w-.038],
-    [ax,bottom,mz-.006],[ax,top,mz+.023]]
+   const top=my-.052+.015*u,bottom=top-.029-.057*(1-u)**3
+   const ax=s*(mw-.219+.136*u),w=.045+.078*(1-u)**1.72
+   const z=mz-.024+.025*u,d=.009+.008*u
+   return [[ax,top-.009,z+d],[ax,top,z],[ax,top-.004,z-w*.862],
+    [ax,top-.011,z-w],[ax,bottom+.013,z-w*.925],[ax,bottom,z-w*.61],
+    [ax,bottom+.002,z-.006],[ax,bottom+.008,z+d*.74],[ax,top-.009,z+d]]
   })
   surf(silk,stem)
   facet(shell,silk,stem[0]);facet(shell,silk,stem.at(-1))
-  const mirror=steps(35,0,1,u=>{
-   const f=Math.sin(Math.PI*u)**.281,h=.068*f+.003
+  line(seam,stem[5],.0017,23)
+  const mirror=steps(52,0,Math.PI,t=>{
+   const u=.5-.5*Math.cos(t)
+   const f=Math.max(0,Math.sin(t))**.602,h=.068*f
    const z=aft(u),l=.152+.036*(1-u)
    const a=(y,d)=>[s*(mw-.203+.203*u),my+.009*u+y,z+mz+d*f]
    return [a(-h*.786,.007),a(-h,-.012),a(-h*1.02,-l*.53),a(-h*.916,-l*.86),
@@ -295,9 +298,7 @@ export function tesla(body,m,kit,suv,finish){
   })
   surf(silk,mirror.map(row=>row.slice(0,6)))
   surf(paint,mirror.map(row=>row.slice(5)))
-  const surround=mirror.map(row=>[row.at(-1),row[0]])
-  surf(mirrorGlass,surround)
-  for(const k of [0,1])line(silk,surround.map(row=>row[k]),.008)
+  kit.mirrorPane(shell,m,kit,s,mirror)
   line(seam,mirror.map(row=>row[5]),.0026)
   kit.collectDoor(shell,mirrorStart,s,'door mirror')
   // The wheel arch follows the fender width and closes at both ends.

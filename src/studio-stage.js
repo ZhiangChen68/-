@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mirrorRender} from './door-mirror.js'
 import {showroom} from './clearcoat.js'
 import {studioOcclusion} from './studio-depth.js'
 
@@ -66,6 +67,7 @@ export function polishedFloor(renderer,studio){
    }
   `
  }))
+ const draw=mirrorRender(renderer,ground)
  ground.rotation.x=-Math.PI/2
  ground.position.y=-.004;ground.visible=false;studio.add(ground)
  return (model,camera,night)=>{
@@ -80,7 +82,7 @@ export function polishedFloor(renderer,studio){
    model.scale.y=scale
    renderer.setRenderTarget(oldTarget)
    ground.visible=true
-   renderer.render(studio,camera)
+   draw(studio,camera,model,2)
    ground.visible=false
    overlay(model,camera,night,size)
   }finally{
