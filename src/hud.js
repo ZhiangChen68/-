@@ -251,7 +251,7 @@ const ctrl=(k,l,id='')=>'<span class="ctrl">'+(id?btn(id,key(k)+l,''):key(k)+l)+
 export function hud(p,m,index,clock,score,ai,station,nearest,tagPos,selectedCar,homeCall=''){
  const gt=el('hud').classList.contains('gt')
  if(!gt){dial(p);compass(p)}
- drawMap(el('radar'),p,m,index,ai,false,gt&&p.car.tesla)
+ drawMap(el('radar'),p,m,index,ai,false,gt&&p.car.cabinMap)
  toHTML('location',icon('location')+zone(p))
  const air=p.kind==='air'
  toHTML('keys',ctrl('WASD',air?'飞行':'驾驶')+ctrl('Space',air?'上升':'手刹')+(air?ctrl('X','下降')+ctrl('Q F','平移'):'')+ctrl('Shift','加速')+ctrl('C',air?'视角':p.car.id==='gt'?'GT 座舱':'驾驶舱','cam')+(m?ctrl('R','重试','retry'):(air?'':ctrl('Q','下车','walk'))+ctrl('E','换乘','swap')))

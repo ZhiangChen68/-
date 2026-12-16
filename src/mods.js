@@ -39,6 +39,7 @@ export function tune(car,mods){
  const {engine,brakes,tyres,nitro,spring,ride,cabin}=mods
  const handling=[1,1.05,1.095,.97][tyres]*[1,.97,1.04,1.085][spring]*[1,1.018,.973][ride]
  return {...car,mods,paint:mods.color||car.paint,stitch:[null,'#ff3136','#68d4ff','#ff9f2e'][mods.trim],tesla:cabin?cabin===2:!!car.tesla,
+  cabinMap:cabin?cabin===2:car.id==='porsche'||!!car.tesla,
   max:car.max*(1+engine*.041+nitro*.014),cruise:car.cruise*(1+engine*.039),
   launch:car.launch*(1+engine*.079),boost:car.boost*(1+nitro*.17),
   braking:car.braking*(1+brakes*.09+[0,.04,.073,.012][tyres]),

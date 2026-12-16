@@ -179,10 +179,11 @@ async function smoke(channel){
   await press('c')
   await cockpit(false)
   await p.keyboard.down('a');await p.waitForTimeout(370);await p.keyboard.up('a')
-  // Cross between the two cockpit styles without changing the camera.
+  // Cross between all four cockpit styles without changing the camera.
   for(const n of [5,7,6,8,3,2,1]){
    await switchCar(n)
    await cockpit(n===5||n===6)
+   await p.waitForFunction(id=>document.getElementById('hud').classList.contains('dashboardMap')===[5,6,7].includes(id),n)
   }
   await p.locator('.backView').click()
   await wait(()=>!document.getElementById('hud').classList.contains('gt'))

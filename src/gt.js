@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {makeTeslaCabin} from './tesla-cabin.js'
+import {makeSportCabin} from './sport-cabin.js'
 import {makeShell} from './gt-shell.js'
 import {makeRack} from './rack.js'
 import {makeGTGauges} from './gt-gauges.js'
@@ -16,6 +17,7 @@ export function makeGT(){
  const shell=makeShell(cabin,light),wheel=makeRack(light,false),gauges=makeGTGauges()
  wheel.position.set(836,-844,205)
  shell.core.add(gauges.group,wheel)
+ const sports=new Map()
  let tesla,previous=0,player=null,aspect=0,shift=0,model=null
  function updateGT(p,time,dt,view,snap,km){
   gauges.update({electric:model.ev,rpm:p.rpm,gear:p.gear,km,charge:p.charge,boost:p.boost,dt:snap?0:dt})
@@ -48,10 +50,14 @@ export function makeGT(){
   key.intensity=2.05-night*1.52
   fill.color.set(0xffe7dd).lerp(light.interiorGlow.value,night*.74)
   player=p
-  shell.stage.visible=!model.tesla
+  const sport=model.shifts&&!model.mods?.cabin
+  shell.stage.visible=!model.tesla&&!sport
+  if(sport&&!sports.has(model.id))sports.set(model.id,makeSportCabin(cabin,shell.rearTexture,light,model.id==='ferrari'))
+  for(const [id,a] of sports)a.group.visible=!!sport&&id===model.id
   if(model.tesla)tesla??=makeTeslaCabin(cabin,shell.rearTexture,light)
   if(tesla)tesla.group.visible=!!model.tesla
   if(model.tesla)tesla.update(p,km,view,time,snap)
+  else if(sport)sports.get(model.id).update(p,km,view,dt,env,snap)
   else updateGT(p,time,dt,view,snap,km)
   const clear=renderer.autoClear
   try{

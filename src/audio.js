@@ -152,12 +152,15 @@ export function makeAudio(){
     set(g.air.level,.021+.24*wind**1.45+.08*boost+(flying ? .045 : 0),.16);
     set(g.air.freq,270+wind*1280+boost*970,.15);
 
-    const rpm=clamp((p.rpm-900)/8200);
+    const rpm=clamp((p.rpm-900)/((p.car?.redline??9100)-900));
     const electric=p.car?.ev,off=flying||p.engine===false;
-    const hz=electric?65+rpm*285:(27+rpm*86+Math.sin(7*elapsed)*.5)*(p.car?.tone??1);
+    // Four-stroke firing frequency. Keep the strongest body resonance
+    // an octave below it, with a brighter pulse from the intake.
+    const firing=p.car?.cylinders?Math.max(900,p.rpm)*p.car.cylinders/120:0
+    const hz=electric?65+rpm*285:firing?firing*.5:(27+rpm*86+Math.sin(7*elapsed)*.5)*(p.car?.tone??1);
     set(g.motor.freq,hz,.075);
     set(g.motor.level,off?0:electric?.019*load+.012*rpm:.072+load*.080+rpm*.04);
-    set(g.intake.freq,hz*4.013,.09);
+    set(g.intake.freq,firing?firing*(p.car.cylinders===8?1.502:2.003):hz*4.013,.075);
     set(g.intake.level,off?0:electric?.009*load+.01*boost:.007+.028*load+.021*boost);
     const skid=flying?0:clamp((v-5)/16)*clamp((turn-.64)*.90+(p.brake ? .46+.36*turn : 0));
     set(g.slide.level,.33*skid,.035);

@@ -91,7 +91,7 @@ void main(){
 }
 `
 
-export function makeTeslaWheel(uniforms){
+export function makeTeslaWheel(uniforms,stalk=false){
  const root=new T.Group()
  root.name='Tesla · steering wheel'
  const pos=[],normal=[],st=[],surface=[],indices=[]
@@ -223,7 +223,11 @@ export function makeTeslaWheel(uniforms){
  }
  for(const s of [-1,1]){
   for(const d of [-1,1])glyph(s*168+d*29,14,[[-d*1.8,-3.1],[d*1.5,0],[-d*1.8,3.1]])
-  glyph(s===1?-223:-219,s===1?31:-8,[[s*8,0],[-s*8,0]],[[s,5],[-s*8,0],[s,-5]])
+  if(!stalk)glyph(s===1?-223:-219,s===1?31:-8,[[s*8,0],[-s*8,0]],[[s,5],[-s*8,0],[s,-5]])
+ }
+ if(stalk){
+  glyph(-223,31,[[-8,-4],[-5,-6],[0,-7],[5,-6],[8,-4],[5,4],[0,3],[-5,4],[-8,-4]],[[0,3],[5,-3]])
+  glyph(-219,-8,[[-8,5],[-3,-6],[2,5],[6,-5]])
  }
  glyph(-168,-16,[[-2,0],[-1,-4],[4,-5],[7,-4],[7,4],[4,5],[-1,4],[-2,0]],
   [[-5,-4],[-10,-4]],[[-5,0],[-10,0]],[[-5,4],[-10,4]])

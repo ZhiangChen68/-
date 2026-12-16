@@ -50,6 +50,21 @@ function transmission(p){
   p.rpm=9400*v/p.car.max
   return
  }
+ const {shifts,redline}=p.car
+ if(shifts){
+  // Dual clutch. Lifting the throttle short-shifts and downshifts use
+  // hysteresis to avoid hunting at a boundary, including when a tune changes.
+  const demand=p.boost?1:p.throttle
+  const shift=.71+demand*.283
+  const ratio=v/p.car.max
+  let i=Math.min(shifts.length-1,Math.max(0,Number(p.gear)-1||0))
+  while(i<shifts.length-1&&ratio>=shifts[i]*shift)i++
+  while(i>0&&ratio<shifts[i-1]*(shift-.117))i--
+  p.gear=v<.4?'N':p.speed<0?'R':String(i+1)
+  const rpm=redline*(p.speed<0?v/16:ratio/shifts[i])
+  p.rpm=clamp(Math.max(rpm,900+Math.min(1250,v*390)*demand),900,redline)
+  return
+ }
  const scaled=v*cars[0].max/p.car.max
  let i=Math.max(0,Number(p.gear)-1||0)
  while(i<5&&scaled>limits[i])i++

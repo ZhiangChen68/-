@@ -1,34 +1,9 @@
 import * as T from 'three'
 import {makeRack} from './rack.js'
 import {el,zone} from './hud.js'
+import {canvasLayer,gradient,fill,stroke,panel,fabric} from './cabin-tools.js'
 
 // The fixed trim is painted once. Steering, rear view and navigation update separately.
-function canvasLayer(parent,w,h,x,y,z,scale=1){
- const canvas=document.createElement('canvas')
- canvas.width=w*scale;canvas.height=h*scale
- const c=canvas.getContext('2d')
- c.scale(scale,scale)
- const texture=new T.CanvasTexture(canvas)
- texture.colorSpace=T.SRGBColorSpace
- const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,alphaTest:.5,toneMapped:false}))
- mesh.position.set(x+w/2,-y-h/2,z);parent.add(mesh)
- return {mesh,c,texture}
-}
-function gradient(c,x,y,u,v,...colors){
- const g=c.createLinearGradient(x,y,u,v)
- colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col))
- return g
-}
-function fill(c,shape,color){
- c.fillStyle=color;c.fill(new Path2D(shape))
-}
-function stroke(c,shape,color,width){
- c.lineWidth=width;c.strokeStyle=color;c.stroke(new Path2D(shape))
-}
-function panel(c,x,y,w,h,r,color){
- c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()
-}
-
 function trim(c){
  const paint=(d,g)=>fill(c,d,g),line=(d,g,w)=>stroke(c,d,g,w)
  const vertical=(a,b,...colors)=>gradient(c,0,a,0,b,...colors)
@@ -75,13 +50,7 @@ function trim(c){
  c.globalCompositeOperation='source-atop';c.fillStyle=shade;c.fillRect(0,480,1672,470)
  c.fillStyle=across('#160f2077','#0e121500','#7d54431a','#ffd7a72b','#311b1d0c')
  c.fillRect(0,0,1672,952);c.globalCompositeOperation='source-over'
- const pixels=c.getImageData(0,0,c.canvas.width,c.canvas.height),data=pixels.data
- for(let i=0;i<data.length;i+=4){
-  if(!data[i+3])continue
-  const noise=(Math.random()-.5)*14
-  data[i]+=noise;data[i+1]+=noise;data[i+2]+=noise
- }
- c.putImageData(pixels,0,0)
+ fabric(c,14)
 }
 function sideMirror(parent,rearTexture){
  const group=new T.Group();parent.add(group)
@@ -115,15 +84,20 @@ function display(c,p,km,dark){
  panel(c,15,15,576,322,9,gradient(c,0,15,0,337,...bg))
  c.clip()
  // Gear and speed above an animated lane guide.
- for(const [i,g] of ['R','N','D'].entries()){
-  const active=p.gear===g
+ for(const [i,g] of ['P','R','N','D'].entries()){
+  const active=p.gear===g||g==='D'&&Number(p.gear)>0
   if(active)panel(c,30+i*28,29,26,26,6,dark?'#168673':'#20262b')
   label(g,43+i*28,43,17,active?'#fff':'#828691',700)
  }
- label(p.car.code,203,43,19,'#41444a',600)
+ label(p.car.code,194,43,p.car.code.length>8?14:18,'#41444a',600)
  label(km,133,102,79,'#191b21',600);label('km/h',133,151,19,'#636770')
  const curve=p.steer*31
  for(const side of [-1,1]){
+  if((p.turn===side||p.turn===2)&&p.blink<.4){
+   c.save();c.translate(133+side*80,153);c.scale(side,1)
+   fill(c,'M-10 -3H1V-9L13 0L1 9V3H-10Z',dark?'#56f7bc':'#0c9158')
+   c.restore()
+  }
   stroke(c,'M'+(133+side*92)+' 293 Q'+(133+side*59)+' 208 '+(133+side*24+curve)+' 175',
    gradient(c,0,175,0,293,'#9da4ad00','#a8aeb7','#fff'),4)
  }
@@ -133,11 +107,21 @@ function display(c,p,km,dark){
  c.shadowColor='#1518298a';c.shadowBlur=11;c.shadowOffsetY=5
  panel(c,-24,-43,48,88,15,'#1d1e22')
  c.shadowColor='transparent'
- const paint=gradient(c,-23,0,23,0,...(y?['#a8aab0','#fbffff','#fff','#c1c3ca']:['#822136','#fc4052','#cc1b32','#7a1021']))
- panel(c,-24,-44,48,87,14,paint)
- panel(c,-20,-25,40,55,12,gradient(c,0,-25,0,30,'#202531','#758597','#252934','#141a22'))
- panel(c,-21,-7,42,2,1,'#181e27')
- panel(c,-19,36,38,y?3:4,2,p.brake?'#ff2417':'#871526')
+ const base=p.car.paint||p.car.tint
+ panel(c,-24,-44,48,87,14,base)
+ panel(c,-24,-44,48,87,14,gradient(c,-23,0,23,0,'#19172870','#ffffff26','#fffcfc17','#0e132b53'))
+ const roof=y?'M-19 -19Q-17 -26 0 -27Q17 -26 19 -19L19 20Q17 33 0 33Q-17 33 -19 20Z':
+  'M-19 -15Q0 -28 19 -15L19 7L16 28Q0 32 -16 28L-19 7Z'
+ fill(c,roof,gradient(c,0,-25,0,30,'#202531','#758597','#252934','#141a22'))
+ if(!y)panel(c,-19,1,38,1.8,.9,'#181e27')
+ for(const s of [-1,1]){
+  c.save();c.translate(21*s,-13);c.rotate(-s*p.opening*.98)
+  panel(c,-2,-2,5,26,2,base);panel(c,s*3-3,-2,7,4,2,base);c.restore()
+  const flash=(p.turn===s||p.turn===2)&&p.blink<.4
+  panel(c,s*14-(y?9:7),36,y?18:14,3.5,1.7,flash?'#ffa511':p.brake?'#ff2417':'#871526')
+  panel(c,s*15-6,-38,12,2,1,flash?'#ffa511':'#e3f5ff')
+ }
+ if(y)panel(c,-8,36,16,3.5,1.5,'#ac1429')
  c.restore()
  const energy=p.boost?'#f78a25':dark?'#5af4d8':'#128d69'
  panel(c,35,306,139,8,4,dark?'#536177':'#aeb6be')
@@ -164,6 +148,15 @@ export function makeTeslaCabin(cabin,rearTexture,light){
  const glow=strip.mesh.material
  glow.alphaTest=0;glow.transparent=true;glow.depthWrite=false;glow.blending=T.AdditiveBlending
  const mirror=sideMirror(shell,rearTexture)
+ const lever=new T.Group();instruments.add(lever)
+ lever.position.set(612,-788,58)
+ const stalk=canvasLayer(lever,396,105,-393,-76,0,1.5)
+ const h=stalk.c
+ fill(h,'M16 20Q9 19 5 31V42Q8 55 18 54L125 54L285 95L374 78L123 24Z',
+  gradient(h,0,15,0,62,'#8b898d','#43444b','#161820','#0d0f14','#21222a','#04060a'))
+ stroke(h,'M19 21L120 25L308 64','#73727a',1.8)
+ stroke(h,'M43 24V51','#040609',2)
+ stroke(h,'M54 36H31M39 31L31 36L39 41M47 31L54 36L47 41','#dedfec',1.5)
  const wheel=makeRack(light,true)
  wheel.position.set(620,-805,205);instruments.add(wheel)
  const screen=canvasLayer(instruments,606,352,989,529,98,1.5)
@@ -183,11 +176,16 @@ export function makeTeslaCabin(cabin,rearTexture,light){
    glow.color.set(p.car.stitch).multiplyScalar(.64+night*.36)
    panels.mesh.material.color.lerp(glow.color,.22)
   }
+  lever.visible=p.car.id==='modely'
+  if(lever.visible){
+   lever.rotation.z=Math.abs(p.turn)===1?-.073*p.turn:0
+   stalk.mesh.material.color.copy(panels.mesh.material.color)
+  }
   wheel.select(p.car)
   wheel.rotation.z=-p.steer*(.4+.12*Math.exp(-km/38))
   if(snap||time>=next){
    display(screen.c,p,km,night>.52)
-   screen.texture.needsUpdate=true;next=time+.035
+   screen.texture.needsUpdate=true;next=time+(snap?0:.035)
   }
  }
  return {group,update}

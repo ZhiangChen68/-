@@ -14,8 +14,11 @@ export const cars=[
  {id:'modely',horn:[374,467],code:'Model Y',label:'纯电 SUV',brand:'特斯拉',ev:true,tesla:true,paint:'#f6fcff',tint:'#c3e4ff',description:'坐姿高，转向平稳，适合沿江巡航。',
   max:64.4,cruise:55,launch:15.3,fade:10,boost:14,braking:24,turn:.96,slide:.29,dirt:.57,eye:1.35,height:1.624,tone:0},
  {id:'porsche',horn:[402,490],code:'911 GT3',brand:'保时捷',label:'赛道跑车',tint:'#35adff',description:'制动有力，转向精准，适合九曲弯道。',
+  // 992.2 PDK ratios scaled to each tune's top speed. F8 shifts below are game targets.
+  redline:9000,shifts:[3.75,2.38,1.72,1.34,1.11,.96,.84].map(n=>.84/n),cylinders:6,
   max:86.1,cruise:72,launch:15,fade:7,boost:19,braking:29,turn:1.12,slide:.37,dirt:1.06,eye:1.075,height:1.279,tone:1.31},
  {id:'ferrari',horn:[458,567],code:'F8 Tributo',brand:'法拉利',label:'中置超跑',tint:'#ffda2d',description:'中置 V8 高转爆发，长直道上全速冲刺。',
+  redline:8000,shifts:[72,111,154,194,238,283,340].map(kph=>kph/340),cylinders:8,
   max:94.4,cruise:78,launch:15.8,fade:6.8,boost:21,braking:27,turn:1.04,slide:.51,dirt:1.1,eye:1.025,height:1.206,tone:1.43}
 ]
 

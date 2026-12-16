@@ -30,3 +30,32 @@ for(const car of cars){
  assert.equal(tune(car,modValues({cabin:2})).tesla,true)
 }
 console.log('Car-specific finishes, reversible upgrades, pricing and instrumented 0–100 km/h times passed')
+
+for(const spec of cars.filter(car=>car.shifts)){
+ const p=spawn('car',-264,650),all=new Set()
+ assert.equal(tune(spec,basic).cabinMap,spec.id==='porsche')
+ assert.equal(tune(spec,modValues({cabin:1})).cabinMap,false)
+ assert.equal(tune(spec,modValues({cabin:2})).cabinMap,true)
+ for(const car of [spec,tune(spec,upgraded)]){
+  p.throttle=1
+  let last=0,rpm=900
+  for(let n=0;n<=500;n++){
+   p.speed=car.max*n/500
+   fitCar(p,car)
+   assert.ok(p.rpm>=900&&p.rpm<=car.redline)
+   const gear=Number(p.gear)||0
+   if(gear)all.add(gear)
+   if(gear!==last&&last>0){
+    assert.equal(gear,last+1)
+    assert.ok(p.rpm<rpm,'RPM must fall on upshift')
+   }
+   last=gear;rpm=p.rpm
+  }
+  assert.deepEqual([...all],[1,2,3,4,5,6,7])
+  p.speed=-5;fitCar(p,car);assert.equal(p.gear,'R')
+  p.speed=0;fitCar(p,car);assert.equal(p.gear,'N')
+  p.engine=false;fitCar(p,car);assert.equal(p.gear,'P');assert.equal(p.rpm,0)
+  p.engine=true;all.clear()
+ }
+}
+console.log('GT3 and F8 instruments, 7-speed shifts, reverse, neutral and parked RPM passed')

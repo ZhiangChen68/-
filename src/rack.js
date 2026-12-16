@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {makeSportWheel} from './sport-wheel.js'
 import {makeGTWheel} from './gt-wheel.js'
 import {makeTeslaWheel} from './tesla-wheel.js'
 
@@ -45,18 +46,25 @@ function sportWheel(){
  group.accent=marker
  return group
 }
-export function makeRack(light,tesla){
+export function makeRack(light,tesla,stock=tesla?2:1){
  const group=new T.Group(),models=new Map()
- group.select=car=>{
-  const i=car.mods?.wheel||(tesla?2:1)
-  if(!models.has(i)){
-   const wheel=i===1?makeGTWheel(light):i===2?makeTeslaWheel(light):sportWheel()
+ group.select=(car,p)=>{
+  const i=car.mods?.wheel||stock
+  const stalk=tesla&&i===2&&car.id==='modely'
+  const key=stalk?'stalk':i
+  if(!models.has(key)){
+   let wheel
+   if(i===1)wheel=makeGTWheel(light)
+   else if(i===2)wheel=makeTeslaWheel(light,stalk)
+   else if(i===3)wheel=sportWheel()
+   else wheel=makeSportWheel(light,i===5)
    const ratio=(tesla?.703:1)*(i===2?1.404:1)
    wheel.scale.set(ratio,ratio,1)
-   models.set(i,wheel);group.add(wheel)
+   models.set(key,wheel);group.add(wheel)
   }
   for(const [k,item] of models){
-   item.visible=k===i
+   item.visible=k===key
+   if(item.visible&&p)item.drive?.(p)
    if(item.accent)item.accent.color.set(car.stitch||'#ffcd35')
   }
  }

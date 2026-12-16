@@ -177,7 +177,7 @@ function init(){
   else{walk.reset();v.parked=walk.car}
   el('hud').classList.toggle('walking',foot)
   if(foot){
-   el('hud').classList.remove('gt','tesla','onTrack','reversing')
+   el('hud').classList.remove('gt','tesla','dashboardMap','onTrack','reversing')
    el('rearCamera').hidden=el('roadInfo').hidden=true
    wasGT=false
   }
@@ -714,6 +714,7 @@ function init(){
   const gt=first&&!air
   if(gt!==wasGT)el('hud').classList.toggle('gt',gt)
   el('hud').classList.toggle('tesla',!!(gt&&p.car.tesla))
+  el('hud').classList.toggle('dashboardMap',!!(gt&&p.car.cabinMap))
   const qt=1-Math.exp(-delta*8)
   yaw+=Math.atan2(Math.sin(p.yaw-yaw),Math.cos(p.yaw-yaw))*qt
   if(!pointer&&time>relax&&(s>1||air||first)){look*=1-qt*.54;elev*=1-qt*.54}

@@ -19,7 +19,7 @@ void main() {
 }`
 const fragmentShader=`
 uniform float cabinNight;
-uniform vec3 interiorGlow;
+uniform vec3 interiorGlow, threadColor;
 varying float f;
 varying vec3 n, p;
 varying vec2 st;
@@ -65,7 +65,7 @@ void main(){
      c*=1.-.49*shadow;
      float stitch=1.-smoothstep(.0011,.0055,e);
      float knot=smoothstep(.0,.19,fract(phase))*(1.-smoothstep(.72,.92,fract(phase)));
-     c=mix(c,vec3(.70,.045,.017)*(.78+.24*knot+grain*.19),stitch*knot);
+     c=mix(c,threadColor*(.78+.24*knot+grain*.19),stitch*knot);
      float join=abs(abs(st.x-.5)-.115);
      c*=.50+.5*smoothstep(.00025,.0025,join);
      c+=.06*bell((join-.0020)*1960.);
@@ -111,9 +111,21 @@ void main(){
    c=col*(.79+.21*sat(N.z))+.52*spec+.19*light;
  }else if(f<14.5){
    c=vec3(.96,.82,.66);
- }else{
+ }else if(f<15.5){
    c=vec3(.116,.08,.06)+spec*.59;
    c+=(brush*.036+sin(p.x*.022)*.06)*soft;
+ }
+ if(f>15.5){
+  // Fine 2x2 twill follows the rim. Rotate the weave along the outside
+  // radius, keep the spokes straight. A thin clear coat catches the sky.
+  vec2 weave=f<16.5?vec2((st.x-.5)*2470.,st.y*245.):p.xy;
+  vec2 w=vec2(weave.x+weave.y,weave.y-weave.x)*.236;
+  float direction=mod(floor(w.x)+floor(w.y),4.);
+  float warp=sin(3.14159*fract(direction<2.?w.x:w.y));
+  float fibre=.35+.65*warp;
+  c=vec3(.024,.022,.026)+vec3(.084,.08,.08)*fibre*(direction<2.?.76:1.3)+.02*grain;
+  c+=sky*.38+spec*(.31+.11*fibre)+sun*pow(sat(.42*N.y+.9*N.z),25.)*.12;
+  c+=vec3(.125,.103,.083)*bell((p.x+p.y*.24-96.)/86.)*fibre;
  }
  // The cockpit is rendered directly over the game in sRGB.
  if(f<11.5||f>13.5){
@@ -123,7 +135,8 @@ void main(){
  gl_FragColor=vec4(max(c,0.),1.);
 }`
 
-export function makeGTWheel(uniforms){
+export function makeGTWheel(light,custom){
+ const uniforms={...light,threadColor:{value:new T.Color(.7,.045,.017)}}
  const root=new T.Group()
  root.name='GT-07 · Steering assembly'
  const pos=[],uv=[],norm=[],parts=[],index=[]
@@ -165,7 +178,7 @@ export function makeGTWheel(uniforms){
  }
  // Each cross section goes from the outboard edge across the face and back.
  // Thickness swells naturally at 10 and 2 o'clock where the thumbs rest.
- function rim(a0,a1,lift,finish,n){
+ function rim(a0,a1,lift,finish,n,flat=.0028){
   const P=[],U=[],I=[],m=36
   for(let i=0;i<=n;i++){
    const t=a0+(a1-a0)*i/n,s=sin(t),c=cos(t)
@@ -179,7 +192,7 @@ export function makeGTWheel(uniforms){
     const q=TAU*j/m
     const r=center+gauge*cos(q),y=r*c
     // The bottom chord flattens below the driver's knees.
-    P.push(r*s,y< -320?y+.0028*(y+320)**2:y,(gauge+1.)*sin(q))
+    P.push(r*s,y< -320?y+flat*(y+320)**2:y,(gauge+1.)*sin(q))
     U.push(.5+t/TAU,j/m)
     const k=i*(m+1)+j
     if(i&&j)I.push(k-m-2,k-m-1,k,k-m-2,k,k-1)
@@ -189,6 +202,19 @@ export function makeGTWheel(uniforms){
   g.setAttribute('position',new T.Float32BufferAttribute(P,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(U,2))
   g.setIndex(I);g.computeVertexNormals();add(g,finish)
+ }
+ function assemble(){
+  const geo=new T.BufferGeometry()
+  for(const [name,v,n] of [['position',pos,3],['normal',norm,3],['uv',uv,2],['finish',parts,1]])geo.setAttribute(name,new T.Float32BufferAttribute(v,n))
+  geo.setIndex(index)
+  const m=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide})
+  root.add(new T.Mesh(geo,m))
+  return root
+ }
+ if(custom){
+  custom({root,uniforms,rim,add,raised,polygon,disc,box,ring,
+   ALCANTARA,GRIP,YELLOW,ANODIZED,RUBBER,BRASS,TITANIUM,VOID,HUB,MARK,SCARLET,PAINT,INLAY})
+  return assemble()
  }
  rim(-PI,PI,0,ALCANTARA,256)
  rim(-.033,.033,1.35,YELLOW,10)
@@ -279,10 +305,5 @@ export function makeGTWheel(uniforms){
   raised(s,VOID,50.1,1,1.4,1,0,-3)
   raised(s,MARK,52.8,1,1.5)
  }
- const geo=new T.BufferGeometry()
- for(const [name,v,n] of [['position',pos,3],['normal',norm,3],['uv',uv,2],['finish',parts,1]])geo.setAttribute(name,new T.Float32BufferAttribute(v,n))
- geo.setIndex(index)
- const m=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide})
- root.add(new T.Mesh(geo,m))
- return root
+ return assemble()
 }
