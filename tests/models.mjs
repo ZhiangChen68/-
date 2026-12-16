@@ -188,7 +188,9 @@ export function checkModels(){
   check(top<roof+.006,'helmet clips roof '+top+' vs '+roof)
   check(front.every(a=>a.rotation.y<0)&&rear.every(a=>!a.rotation.y),'steering pivot')
   check(mounts.every(a=>a.children[0].rotation.x<0),'wheel spin')
-  if(id==='porsche'||id==='ferrari')check(mounts.every(a=>!a.children[1].rotation.x),'caliper spun with wheel')
+  if(['gt','drift','electric','porsche','ferrari'].includes(id)){
+   check(mounts.every(a=>a.children[1].getObjectByName('caliper lettering')&&!a.children[1].rotation.x),'caliper spun with wheel')
+  }
   const hinges=frame.children.filter(o=>o.name==='front door hinge')
   check(hinges.length===2&&hinges.every(h=>Math.sign(h.position.x)*h.rotation.y>.96),'door did not open')
   check(glass.visible,'windscreen moved with door')
@@ -433,6 +435,59 @@ export function checkModels(){
   check(turn.every(o=>o.visible)&&reverse.visible,'hazards or reverse')
   display({blink:.5,turn:2,speed:0})
   check(turn.every(o=>!o.visible)&&!reverse.visible,'lamps did not turn off')
+  if(id==='drift'){
+   const hinges=frame.children.filter(o=>o.name==='headlamp hinge')
+   const lampParts=name=>hinges.map(o=>o.children[0].children.find(obj=>obj.material.name===name))
+   const low=lampParts('retractable low beam'),high=lampParts('retractable high beam')
+   check(hinges.length===2&&low.every(Boolean)&&high.every(Boolean),'retractable reflectors')
+   // Clear the fixed hood and bottom of both pockets at intermediate angles.
+   const vector=body.position.clone(),inverse=frame.matrixWorld.clone()
+   for(let j=0;j<=10;j++){
+    display({light:'low',popup:j/10})
+    body.updateWorldMatrix(true,true);inverse.copy(frame.matrixWorld).invert()
+    for(const hinge of hinges){
+     let floor=10,top=0,minX=8,maxX=0,minZ=5,maxZ=-5
+     for(const o of hinge.children[0].children){
+      const vertices=o.geometry.attributes.position
+      const transform=o.matrixWorld.clone().premultiply(inverse)
+      for(let k=0;k<vertices.count;k++){
+       const p=vector.fromBufferAttribute(vertices,k).applyMatrix4(transform)
+       floor=Math.min(floor,p.y);top=Math.max(top,p.y)
+       minX=Math.min(minX,Math.abs(p.x));maxX=Math.max(maxX,Math.abs(p.x))
+       minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z)
+      }
+     }
+     check(floor>.45&&minX>.407&&maxX<.794&&minZ>-2.19&&maxZ<-1.766,'lamp pocket '+[j,floor,minX,maxX,minZ,maxZ])
+     check(j?j<10||top>.87:top<.744,'cover travel '+[j,top])
+    }
+   }
+   check(low.every(o=>o.material.color.r>.9)&&high.every(o=>o.material.color.r<.2),'low beam')
+   display({light:'high',popup:1});body.updateWorldMatrix(true,true)
+   for(const x of [-.684,-.517,.517,.684]){
+    const start=frame.localToWorld(vector.clone().set(x,.77,-2.75))
+    g.cast.set(start,vector.clone().set(0,0,1).transformDirection(frame.matrixWorld))
+    const hit=g.cast.intersectObject(frame,true).find(o=>!o.object.material.transparent)
+    check(hit&&[...low,...high].includes(hit.object)&&hit.object.material.color.r>.9,'blocked reflector '+x)
+   }
+   // The upper edge of the footwell must stay under the painted bonnet.
+   const floor=frame.getObjectByName('passenger compartment')
+   const bonnet=frame.children.filter(o=>o.material?.name==='DR-86 livery')
+   for(const s of [-1,1])for(const x of [.632,.669,.702,.72])for(const z of [-.936,-.93]){
+    const source=frame.localToWorld(vector.clone().set(x*s,1,z))
+    g.cast.set(source,vector.clone().set(0,-1,0).transformDirection(frame.matrixWorld))
+    const paint=g.cast.intersectObjects(bonnet,false)[0],trim=g.cast.intersectObject(floor,true)[0]
+    check(paint&&trim&&trim.distance-paint.distance>.008,'footwell intersects bonnet '+[s*x,z])
+   }
+   const step=(on,n)=>{
+    for(let j=0;j<n;j++)display({light:on?'low':'off',dt:.0453})
+    check(hinges[0].rotation.x===hinges[1].rotation.x,'pop-up alignment')
+    return hinges[0].rotation.x
+   }
+   check(step(false,11)===0,'lamp did not retract')
+   const partial=step(true,5),back=step(false,2)
+   check(partial>.22&&partial<.28&&back>0&&back<partial&&step(true,8)>.5,'reverse lamp stroke')
+   step(false,11)
+  }
   const frontLens=turn[0].getObjectByName('front indicator'),backLens=turn[0].getObjectByName('rear indicator')
   if(id==='porsche')check(turn.every(side=>side.children.filter(a=>a.name==='front indicator').length===4),'four-point lights')
   frontLens.geometry.computeBoundingBox();backLens.geometry.computeBoundingBox()
@@ -795,5 +850,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
 }

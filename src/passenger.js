@@ -51,7 +51,7 @@ export function cabinDetail(body,m,kit,id){
   const point=(x,h,d)=>[s*x,h,d]
   const foot=steps(12,0,1,t=>{
    const x=.124+.598*t
-   return [point(x,height-.035,-.937),point(x,floor+.156,-.838),point(x,floor+.026,-.621),
+   return [point(x,height-(id==='drift'?.061:.035),-.937),point(x,floor+.156,-.838),point(x,floor+.026,-.621),
     point(x,floor+.021,.381),point(x,floor+.074,sport?.52:1.283)]
   })
   loft(main,shadow,foot)

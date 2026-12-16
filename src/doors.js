@@ -1,5 +1,6 @@
 // Door edge functions are shared by the exterior cut, jambs and interior trim.
 // Coordinates are in the final body space, including the coupe's roof taper.
+export const driftOpening=[.952,-.798,.641,.211,.813]
 export const sportOpenings={
  porsche:[.913,-.683,.478,.233,.865],
  ferrari:[.934,-.871,.271,.224,.869]

@@ -1,6 +1,9 @@
 import {glazing,cabinDetail,roadWheels,sinkCabin} from './automotive.js'
 import {greenhouse,sportMirror} from './coachwork.js'
 import * as T from 'three'
+import {doorLayout,driftOpening} from './doors.js'
+import {driftFascia} from './drift-fascia.js'
+import {lampEdges,lampStations,popUp,lampTravel} from './pop-up.js'
 
 // The graphics follow each flared side panel in body coordinates, including
 // the wheel openings. Reverse only the roundel on the opposite side.
@@ -37,14 +40,16 @@ function sidePaint(paint,texture,s){
 }
 
 export function drift(body,m,kit){
- const {box,cyl,pod,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,std,led}=kit
- const {paint,vent,metal,trim,glass,chrome,white,red}=m
+ const {box,cyl,rail,loft,facet,sample,steps,bake,texture,contact,bloom,std,led}=kit
+ const {paint,vent,metal,trim,glass,chrome}=m
  paint.color.set(blue);paint.emissive.set('#00164c')
  paint.roughness=.30;paint.metalness=.34
  glass.roughness=.24;glass.envMapIntensity=1.23
  const pearl=std(ice,.19,.32,{side:T.DoubleSide})
- const amber=led('#904514'),lens=led('#a20e1e'),stop=led('#ff253b')
+ const ds={side:T.DoubleSide}
+ const amber=led('#a3531e',ds),lens=led('#a20e1e',ds),stop=led('#ff253b',ds)
  const windows=glazing(),frame=new T.Group();body.add(frame)
+ const panels=driftFascia(frame,m,kit,{pearl,stop,amber,lens})
  const pack=[
   // z, half-width, deck height, shoulder height
   [nose,.855,.636,.56],[-2.22,.903,.677,.576],[-2.02,.952,.716,.633],
@@ -82,20 +87,26 @@ export function drift(body,m,kit){
    loft(frame,pearl,steps(26,from,to,z=>[[a*s,height(z)+.004,z],[b*s,height(z)+.004,z]]),s<0)
   }
  }
+ const lamps=[],layout=doorLayout('drift',driftOpening)
  const yDeck=z=>sample(pack,z)[2]
  const yRoof=z=>sample(cabin,z)[2]
  box(frame,vent,0,.214,0,1.61,.188,4.28)
  for(const s of [-1,1]){
   const p=(x,y,z)=>[s*x,y,z]
-  const plate=steps(176,nose,tail,z=>shell(z,s))
-  sinkCabin(plate,-.857,1.16,.798,2)
+  const plate=lampStations(steps(176,nose,tail,z=>z)).map(z=>shell(z,s))
+  sinkCabin(plate,-.81,1.16,.798,2)
+  lampEdges(plate)
   const flank=loft(frame,sidePaint(paint,texture,s),plate,s<0)
   const uv=[]
   for(const row of plate)for(const [,y,z] of row)uv.push((z-nose)/(tail-nose),y)
   flank.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  for(const z of [nose,tail]){
-   facet(frame,paint,[[0,.121,z],...shell(z,s).slice(0,-1)])
-  }
+  // Fold the dark inner skin up to the base of the glass. The outer
+  // livery must not be visible from the passenger compartment.
+  loft(frame,trim,steps(62,-.884,1.565,z=>{
+   const [,w,,belt]=sample(cabin,z)
+   const h=belt-.063*(1-T.MathUtils.smoothstep(z,-.884,-.77))
+   return [p(.728,.158,z),p(.756,h-.083,z),p(w-.061,h-.028,z),p(w-.01,h-.007,z)]
+  }),s<0)
   stripe(s,nose,-.81,yDeck);stripe(s,1.606,tail,yDeck)
   // Bolted-on arch extensions and black inner wheel wells.
   for(const z0 of [front,rear]){
@@ -117,79 +128,99 @@ export function drift(body,m,kit){
   // The low bumper lips wrap around both wheel openings.
   facet(frame,trim,[p(.835,.12,1.737),p(1.001,.12,1.737),
    p(.94,.12,2.218),p(.86,.12,2.336),p(.72,.12,2.336)],.043)
-  facet(frame,trim,[p(.794,.122,-1.759),p(.99,.122,-1.759),
-   p(.992,.122,-2.067),p(.96,.122,-2.359),p(.734,.122,-2.359)],.041)
+  facet(frame,trim,[p(.799,.137,-1.736),p(.999,.133,-1.736),
+   p(.996,.129,-1.964),p(.953,.126,-2.267),p(.903,.125,-2.307),p(.714,.131,-2.32)],.04)
   const edge=(y,z)=>p(sample(pack,z)[1]-.002,y,z)
   for(let i=0;i<2;i++){
    const y=.227+i*.063
    facet(frame,trim,[edge(y,1.897),edge(y+.038,1.897),edge(y+.038,2.123),edge(y+.031,2.123)])
   }
   rail(frame,metal,[edge(.416,1.807),edge(.414,2.134),p(.929,.41,2.254),p(.885,.41,2.3)],.007)
-  const door=(z,y)=>p(sample(pack,z)[1]-.004,y,z)
-  rail(frame,trim,[door(-.775,.773),door(-.81,.374),door(-.77,.224),door(-.24,.21),
-   door(.485,.214),door(.613,.282),door(.667,.689),door(.65,.809)],.005,40)
+  // Sample the same front/rear cuts as the hinges. Continue across
+  // the rolled shoulder instead of ending the seam above the door.
+  function shut(y,j){
+   const z=layout.ends(y)[j],row=shell(z,s)
+   let i=8
+   while(i>2&&y>row[i][1])i--
+   const [x,a]=row[i],[u,b]=row[i+1]
+   return [T.MathUtils.lerp(x,u,(y-a)/(b-a))+.001*s,y,z]
+  }
+  for(let j=0;j<2;j++){
+   const shoulder=shell(layout.ends(.782)[j],s)[6][1]
+   const low=steps(20,.211,shoulder,y=>shut(y,j))
+   const z=layout.ends(shoulder)[j],r=shell(z,s)
+   for(const [x,y] of r.slice(4,6).reverse())low.push([x+.001*s,y+.001,z])
+   const [x,y]=roof(z,s)[7]
+   low.push([x,y-.007,z])
+   rail(frame,trim,low,.0036,86)
+  }
   box(frame,trim,s*.956,.733,.476,.015,.04,.165)
   box(frame,chrome,s*.967,.738,.48,.006,.013,.128)
   sportMirror(frame,kit,s,m,[.87,.816,-.587],[1.038,.897,-.53],[.119,.062,.075])
-  greenhouse(frame,kit,s,windows,m,z=>roof(z,s),-.81,1.618,4,
-   [-.765,-.765,-.765,-.765,-.765],[.54,.558,.611,.647,.647],true)
+  const screen=z=>{
+   const row=roof(z,s)
+   // The opaque pillar covers the glass overlap. Tuck the corners
+   // underneath the moulding as they turn towards the window sill.
+   const foot=1-T.MathUtils.smoothstep(z,-.81,-.748)
+   const sink=.037*foot+.062*T.MathUtils.smoothstep(z,1.468,1.596)
+   for(const k of [3,4]){
+    row[k][0]-=s*sink
+    row[k][1]-=sink*.217
+   }
+   for(const k of [5,6,7,8])row[k][1]-=.052*foot
+   return row
+  }
+  greenhouse(frame,kit,s,windows,m,screen,-.81,1.618,4,
+   [-.746,-.75,-.751,-.763,-.765],[.54,.558,.611,.647,.647],true,1.08)
   loft(frame,paint,steps(20,-.055,.926,z=>roof(z,s).slice(0,5).map(([x,y])=>[x,y+.009,z])),s<0)
   stripe(s,-.055,.926,z=>yRoof(z)+.009)
-  rail(frame,trim,roof(-.767,s).slice(4,8),.018,11)
-  rail(frame,paint,steps(33,-.81,1.57,z=>roof(z,s)[3]),.032)
+  // The two feet of the roof channel are buried in the cowl and rear
+  // deck. Bevel both lips to pick up narrow highlights along the gutter.
+  const channel=steps(97,-.841,1.637,z=>{
+   const [x,h]=roof(T.MathUtils.clamp(z,-.812,1.618),s)[3]
+   const y=h-.061*(1-T.MathUtils.smoothstep(z,-.841,-.742)+T.MathUtils.smoothstep(z,1.491,1.637))
+   return [[-.039,-.027],[-.038,-.006],[-.03,.018],[-.013,.026],[.017,.025],
+    [.032,.016],[.038,-.003],[.033,-.027],[.007,-.041],[-.039,-.027]].map(([u,v])=>[x+u*s,y+v,z])
+  })
+  loft(frame,paint,channel,s<0)
+  for(const row of [channel[0],channel.at(-1)])facet(frame,paint,row.slice(0,-1))
   rail(frame,m.rubber,steps(30,-.782,.972,z=>{
    const [x,y]=roof(z,s)[3]
-   return [x-.018*s,y-.02,z]
+   return [x-.018*s,y-.02-.036*(1-T.MathUtils.smoothstep(z,-.782,-.711)),z]
   }),.032,35)
   rail(frame,trim,[roof(.54,s)[4],roof(.558,s)[5],roof(.611,s)[6],roof(.647,s)[7]],.037)
-  loft(frame,paint,steps(17,.903,1.589,z=>{
+  loft(frame,paint,steps(40,.903,1.61,z=>{
    const a=roof(z,s),u=(z-.903)/.707
-   return [a[2],a[3],a[4],a[5],a[6],a[7]].map(([x,y],i)=>[x+.017*s,y+.011,z+i*.027*(1-u)])
+   const rise=.011-.061*T.MathUtils.smoothstep(z,1.522,1.61)
+   return a.slice(2).map(([x,y],i)=>[x+.017*s,y+rise,z+i*.027*(1-u)])
   }),s<0)
   rail(frame,trim,[roof(.911,s)[4],roof(.95,s)[5],roof(1.002,s)[6],roof(1.041,s)[7]],.02)
-  // Flip-up rectangular headlights, amber corners and hood heat extractors.
-  box(frame,trim,s*.633,.731,-2.129,.422,.17,.101,.111)
-  box(frame,chrome,s*.633,.741,-2.175,.38,.128,.016,.111)
-  box(frame,white,s*.633,.741,-2.186,.343,.107,.015,.111)
-  box(frame,trim,s*.633,.741,-2.2,.018,.118,.01,.111)
-  for(const x of [.421,.845]){
-   facet(frame,trim,[p(x,.668,-2.173),p(x,.826,-2.173),p(x,.731,-1.763),p(x,.697,-1.763)])
-  }
-  box(frame,paint,s*.633,.794,-1.971,.443,.033,.439,.241)
-  rail(frame,trim,steps(10,-1.727,-.813,z=>p(.622,yDeck(z)-.007,z)),.005)
-  box(frame,vent,s*.716,.533,-2.282,.28,.066,.013)
-  box(frame,amber,s*.759,.536,-2.292,.173,.043,.012)
-  box(frame,white,s*.628,.536,-2.292,.073,.043,.012)
+  lamps.push(popUp(frame,s,plate,flank.geometry,m,kit))
+  rail(frame,trim,steps(21,-1.766,-.813,z=>p(.622,yDeck(z)-.008,z)),.0035)
+  const indicator=panels.nose(s,shell(nose,s))
   for(let j=0;j<4;j++){
    const z=-1.325+.077*j
    box(frame,trim,s*.456,yDeck(z)-.001,z,.201,.018,.038,-.05,.137*s)
   }
-  // Black rear garnish with two ring lamps on each side.
-  for(const [x,r] of [[.522,.088],[.763,.101]]){
-   cyl(frame,trim,x*s,.721,2.305,r+.012,r+.012,.019,half)
-   cyl(frame,lens,x*s,.721,2.319,r,r,.012,half)
-   hoop(frame,stop,x*s,.721,2.327,r-.015,.013)
-   cyl(frame,vent,x*s,.721,2.331,r*.49,r*.49,.009,half)
-   cyl(frame,lens,x*s,.721,2.337,r*.395,r*.395,.006,half)
-   cyl(frame,stop,x*s,.721,2.342,r*.19,r*.19,.006,half)
-  }
-  box(frame,metal,.351*s,.671,2.308,.069,.034,.011)
-  const strip=(x,y,z,d)=>[-1,0,1].map(k=>p(x+k*d,y,z))
-  kit.signals(frame,s,strip(.759,.536,-2.304,.074),strip(.351,.754,2.32,.026),
-   strip(.351,.671,2.32,.026),.017)
-  box(frame,amber,.351*s,.754,2.308,.069,.036,.011)
-  box(frame,trim,.778*s,.442,2.309,.206,.043,.016)
-  box(frame,red,.778*s,.442,2.32,.179,.026,.01)
-  facet(frame,trim,[p(.214,.52,2.304),p(.303,.52,2.304),p(.374,.344,2.304),p(.224,.344,2.304)])
-  for(const [x,w] of [[.111,.14],[.221,.026]]){
-   box(frame,pearl,x*s,.46,2.302,w,.214,.006)
-   box(frame,pearl,x*s,.543,-2.278,w,.165,.009)
-  }
+  const [rearSignal,reverse]=panels.tail(s,shell(tail,s))
+  kit.signals(frame,s,indicator,rearSignal,reverse,.015)
   const startWing=frame.children.length
   // Twin pedestal track wing. Its feet sit on the trunk, clear of the glass.
-  box(frame,trim,s*.65,.903,2.006,.107,.025,.237)
-  facet(frame,trim,[p(.65,.91,1.936),p(.65,1.131,2.024),p(.65,1.13,2.176),p(.65,.91,2.082)])
-  strut(frame,metal,p(.65,.909,2.047),p(.65,1.107,2.145),.014)
+  box(frame,trim,s*.65,.885,2.006,.091,.038,.226,.015)
+  box(frame,metal,s*.65,.904,2.006,.079,.009,.212,.015)
+  for(const z of [1.927,2.079])for(const q of [-1,1]){
+   cyl(frame,chrome,(.65+.026*q)*s,.91,z,.006,.006,.006,0,0,6)
+  }
+  const outside=[[.904,1.899],[.949,1.926],[1.109,2.003],[1.124,2.041],
+   [1.124,2.213],[1.076,2.174],[.928,2.076],[.905,2.091]]
+  const inside=[[.943,1.975],[.965,1.977],[1.08,2.036],[1.086,2.053],
+   [1.085,2.125],[1.047,2.101],[.947,2.043],[.943,2.033]]
+  const bracket=outside.map(([y,z],i)=>{
+   const [h,d]=inside[i]
+   return [p(.641,y,z),p(.659,y,z),p(.659,h,d),p(.641,h,d),p(.641,y,z)]
+  })
+  loft(frame,trim,[...bracket,bracket[0]],s<0)
+  for(const z of [2.043,2.182])cyl(frame,chrome,s*.65,1.11,z,.008,.008,.024,0,half,8)
   const profile=[[1.039,1.978],[1.171,1.91],[1.216,2.07],[1.267,2.31],[1.115,2.28]]
   const cap=x=>profile.map(([y,z])=>p(x,y,z))
   facet(frame,paint,cap(.971));facet(frame,paint,cap(1.001))
@@ -202,51 +233,36 @@ export function drift(body,m,kit){
   const z=1.034+j*.068
   rail(frame,metal,[[-.563,yRoof(z)-.004,z],[0,yRoof(z)+.004,z],[.563,yRoof(z)-.004,z]],.0025)
  }
- // Front splitter, recessed grille, exposed intercooler and corner ducts.
- box(frame,vent,0,.538,-2.279,.918,.066,.016)
- box(frame,trim,0,.287,-2.283,1.677,.271,.031)
- box(frame,metal,0,.297,-2.302,.98,.206,.021)
- for(let i=0;i<7;i++)box(frame,vent,0,.211+.029*i,-2.316,.966,.009,.012)
- for(const s of [-1,1]){
-  box(frame,paint,s*.566,.284,-2.314,.081,.285,.073,0,0,-s*.28)
-  box(frame,white,s*.735,.303,-2.31,.151,.061,.02)
-  box(frame,paint,s*.849,.262,-2.267,.086,.329,.12,0,s*.225)
- }
- box(frame,paint,0,.147,-2.311,1.813,.053,.104)
- facet(frame,vent,[[-.933,.123,-2.177],[-.972,.123,-2.327],[-.867,.123,-2.395],[0,.123,-2.447],
-  [.867,.123,-2.395],[.972,.123,-2.327],[.933,.123,-2.177]],.047)
- // Visible rear valance, recessed number plate and single large titanium tip.
- box(frame,trim,0,.721,2.283,1.795,.258,.037)
- box(frame,paint,0,.461,2.281,1.817,.219,.034)
- box(frame,vent,0,.231,2.281,1.7,.226,.063)
- box(frame,trim,0,.435,2.307,.537,.181,.015)
- badge(frame,0,.437,2.319,.498,.145,'PJ  •  86','#f1f9ff','#122755')
- badge(frame,0,.718,2.307,.457,.088,'D R   /   8 6','#101626','#b7d9ff')
- box(frame,trim,0,.118,2.273,1.754,.034,.135)
- box(frame,metal,0,.568,2.301,1.776,.011,.013)
- for(const x of [-.409,-.21,0,.21,.41,.666])box(frame,trim,x,.193,2.249,.03,.138,.231,-.13)
- cyl(frame,chrome,-.69,.223,2.301,.116,.115,.177,half)
- cyl(frame,metal,-.69,.223,2.392,.108,.112,.027,half)
- cyl(frame,vent,-.69,.223,2.407,.095,.095,.009,half)
- hoop(frame,chrome,-.69,.223,2.41,.107,.006)
- hoop(frame,red,.525,.253,2.335,.042,.009)
+ panels.finish()
  const startWing=frame.children.length
- box(frame,trim,0,1.125,2.1,1.975,.054,.265,-.09)
- box(frame,metal,0,1.148,2.229,1.959,.033,.021,-.09)
+ const wing=steps(48,-.982,.982,x=>{
+  const surface=(t,s)=>{
+   const z=1.946+.057*x*x+t*(.314-.056*x*x)
+   const h=1.118+.028*t+.006*t**11-.007*x*x
+   const dy=.013*Math.sin(Math.PI*t)**.57*(1.619-t)
+   return [x,h+dy*s,z]
+  }
+  return [...steps(22,0,1,t=>surface(t,1)),...steps(22,1,0,t=>surface(t,-1))]
+ })
+ loft(frame,trim,wing)
+ rail(frame,metal,wing.map(row=>row[22]),.0034,56)
  kit.collectWing(frame,startWing)
- box(frame,stop,0,.862,2.281,.42,.018,.012)
  bake(frame)
- const halos=[-.649,.649].map(x=>bloom(body,'#ff1122',x,.719,2.36,.814,.394))
+ const halos=[-.631,.631].map(x=>bloom(frame,'#ff1122',x,.705,2.379,.742,.382))
  const flame=led('#55dfff',{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
- const jet=cyl(body,flame,-.69,.223,2.55,.013,.098,.317,half)
+ const jet=cyl(body,flame,-.68,.222,2.55,.013,.098,.317,half)
  cabinDetail(body,m,kit,'drift')
  const drive=roadWheels(body,m,kit,[[front,.866,.344,.254,19,'255 / 40 R19'],[rear,.883,.344,.284,19,'285 / 35 R19']],'drift')
  contact(body,false)
- return ({dt,speed,steer,brake,boost,time=0})=>{
+ let stroke
+ return ({dt,speed,steer,brake,boost,time=0,light='off',popup})=>{
+  const on=light!=='off'
+  if(popup==null)stroke=stroke==null?+on:lampTravel(stroke,on,dt||0)
+  for(const lamp of lamps)lamp(popup??stroke,light)
   drive(dt,speed,steer)
-  stop.color.set(brake?'#ffd6a9':'#ff2942')
+  stop.color.set(brake?'#ffb3ac':on?'#ff253f':'#d51925')
   lens.color.set(brake?'#ff1426':'#991226')
-  for(const h of halos)h.opacity=brake?.83:.32
+  for(const h of halos)h.opacity=brake?.83:on?.31:.042
   jet.visible=!!boost
   if(boost){jet.scale.y=1+.22*Math.sin(time*45);jet.position.z=2.405+.154*jet.scale.y}
  }

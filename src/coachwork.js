@@ -1,13 +1,13 @@
 // Keep the screen, roof and rear window in the monocoque. The free edge
 // of a winding front window and the fixed quarterlight use the same curve.
-export function greenhouse(frame,kit,s,windows,m,row,lo,hi,split,left,right,framed=false){
+export function greenhouse(frame,kit,s,windows,m,row,lo,hi,split,left,right,framed=false,quarterEnd=hi){
  const {loft,steps,rail,collectDoor}=kit
  const span=steps(94,lo,hi,z=>row(z).slice(0,split+1))
  loft(frame,windows,span,s<0)
  const band=(a,b,n)=>steps(n,0,1,t=>a.map((z,j)=>row(z+(b[j]-z)*t)[j+split]))
  const column=(edges,t)=>edges.map((z,j)=>row(z+t)[j+split])
  loft(frame,windows,band(left.map(()=>lo),left,14),s<0)
- const rear=band(right,right.map(()=>hi),46)
+ const rear=band(right,right.map(()=>quarterEnd),46)
  loft(frame,windows,rear,s<0)
  // Black ceramic edging on the quarterlight and on the windscreen header.
  rail(frame,m.trim,column(right,.01).slice(0,-1),framed?.025:.02,12)

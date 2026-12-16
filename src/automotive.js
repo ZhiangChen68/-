@@ -198,7 +198,7 @@ export function roadWheels(body,m,kit,axles,style){
  const {loft,bake,cyl,hoop,box,facet,steps,std}=kit
  const ds={side:T.DoubleSide},parts=[]
  const crossover=style==='y',cap=crossover||style==='3'
- const f8=style==='f8',forged=f8||style==='gt3'
+ const f8=style==='f8',forged=f8||style==='gt3',drift=style==='drift'
  const insignia=forged?std(0xffffff,.16,.4,{alphaTest:.2,map:kit.texture(192,192,c=>{
   if(f8){
    c.translate(96,96);c.scale(1.81,2.26);horse(c)
@@ -207,10 +207,10 @@ export function roadWheels(body,m,kit,axles,style){
    gt3Letters(c,'#e2e3e5')
   }
  })}):null
- const brand=forged?kit.led('#ffffff',{alphaTest:.21,map:kit.texture(384,96,c=>{
-  c.font=f8?'bold 80px Georgia':'bold italic 68px Arial';c.fillStyle='#201b19'
+ const brand=!cap?kit.led('#ffffff',{alphaTest:.21,map:kit.texture(384,96,c=>{
+  c.font=f8?'bold 80px Georgia':'bold italic 68px Arial';c.fillStyle=forged?'#201b19':'#f8f9f9'
   c.textAlign='center';c.textBaseline='middle'
-  c.fillText(f8?'Ferrari':'PORSCHE',192,53,374)
+  c.fillText(f8?'Ferrari':forged?'PORSCHE':'PUJIANG',192,53,374)
  })}):null
  const alloy=std(cap?0x44464b:style==='gt3'?0xb29465:style==='f8'?0xc9ccd2:0xa0a6af,.62,.244,ds)
  const dark=std(cap?0x181a20:0x292c31,.46,.27,ds),machined=std(cap?0x74777f:0xd2d4d6,.72,.213,ds)
@@ -255,6 +255,19 @@ export function roadWheels(body,m,kit,axles,style){
    }else if(style==='gt3'){
     ring(alloy,h+.001,edge-.01,.006)
     loft(hub,alloy,steps(60,0,tau,t=>[[h+.002,edge-.012],[h-.016,edge-.015],[h-.055,edge-.018]].map(([x,r])=>polar(x,r,t))))
+   }else if(drift){
+    // A polished stepped barrel with a row of exposed fasteners.
+    const barrel=steps(72,0,tau,t=>[
+     [h-.054,edge-.034],[h-.018,edge-.029],[h-.009,edge-.025],[h-.006,edge-.024],
+     [h-.006,edge-.012],[h+.005,edge-.011],[h+.008,edge-.007],[h+.007,edge-.002]
+    ].map(([x,r])=>polar(x,r,t)))
+    loft(hub,machined,barrel)
+    ring(alloy,h-.005,edge-.026,.0024)
+    for(let j=0;j<32;j++){
+     const t=(j+.5)*tau/32
+     cyl(hub,dark,...polar(h-.004,edge-.018,t),.0049,.0049,.002,0,pi/2,12)
+     cyl(hub,machined,...polar(h-.002,edge-.018,t),.0038,.0038,.0036,0,pi/2,6)
+    }
    }else if(style==='3'){
     ring(dark,h+.0003,edge-.005,.0044)
     ring(alloy,h+.001,edge-.0008,.0026)
@@ -285,9 +298,20 @@ export function roadWheels(body,m,kit,axles,style){
      rib(m.paint,a,blade)
      rib(m.metal,a,blade.map(([len,t,,x])=>[len,t-.045,t+.025,x,.003]))
      rib(machined,a,blade.map(([len,,t,x,d])=>[len,t,t+.067,x+d,-.007]))
-    }else if(style==='drift'){
-     rib(machined,a,[[.162,-.214,.215,h-.017,0],[.386,-.16,.162,h-.002,.002],[.936,-.086,.09,h+.006,.002],[.98,-.148,.15,h+.007,.002]])
-     rib(dark,a,[[.16,.19,.225,h-.018,-.046],[.981,.089,.133,h+.007,-.041]])
+    }else if(drift){
+     // Cast spokes roll down at the edges and dish back into the rim.
+     const arm=[[.195,.329,-.007],[.247,.333,.002],[.294,.299,.006],[.329,.246,.009],
+      [.409,.19,.011],[.521,.134,.012],[.674,.097,.011],[.785,.078,.008],
+      [.842,.087,.004],[.868,.106,-.001],[.884,.151,-.005],[.907,.176,-.013]]
+     const rows=arm.map(([r,w,d])=>{
+      const v=(t,k)=>polar(h+d+k,r*edge,a+t*w)
+      return [v(-.961,-.037),v(-1,-.012),v(-.953,-.005),v(-.818,-.002),v(-.602,0),
+       v(0,.0017),v(.602,0),v(.818,-.002),v(.953,-.005),v(1,-.012),v(.961,-.037)]
+     })
+     loft(hub,alloy,rows.map(r=>r.slice(1,-1)),s<0)
+     for(const i of [0,9])loft(hub,dark,rows.map(r=>[r[i],r[i+1]]),s<0)
+     loft(hub,dark,rows.map(r=>[r[0],r.at(-1)]),s<0)
+     facet(hub,alloy,rows.at(-1))
     }else if(style==='f8'){
      // Five cast spokes. Each web rises towards the shoulder of a long
      // opening, then blends into the outer rim over a radiused saddle.
@@ -383,7 +407,7 @@ export function roadWheels(body,m,kit,axles,style){
    bake(hub)
   }
   joint.add(hub)
-  if(forged){
+  if(!cap){
    const brake=new T.Group()
    // Fixed calipers follow the steering knuckle, independently of wheel spin.
    // Each end cap rolls off into a curved backing plate behind the spokes.

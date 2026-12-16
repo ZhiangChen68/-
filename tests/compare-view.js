@@ -4,6 +4,7 @@ import {makeVehicle as newCar} from '../src/vehicles.js'
 import {cars} from '../src/cars.js'
 import {modValues} from '../src/mods.js'
 import {lightStudio,polishedFloor,backdrop,studioExposure} from '../src/studio-stage.js'
+import {lampTravel} from '../src/pop-up.js'
 import {cargoMotion} from '../src/cargo-motion.js'
 import {downloadPNG} from '../src/download.js'
 
@@ -57,7 +58,7 @@ function start(){
  renderer.toneMapping=T.NeutralToneMapping
  const registry=[new Map(),new Map()]
  let selected=order[0],yaw=0,tilt=0,zoom=1,reference=3,panScale=1
- let view='whole',mode='compare',split=50,night=false,light=true,open=false,opening=0,spin=false
+ let view='whole',mode='compare',split=50,night=false,light=true,popup=1,open=false,opening=0,spin=false
  const luggage=cargoMotion(),target=new T.Vector3()
  const hasRear=()=>selected.id==='model3'||selected.id==='modely'
  let raised=false,lift=0
@@ -129,7 +130,7 @@ function start(){
  }
  function select(car){
   if(!car)return
-  selected=car;lift=0;luggage.reset()
+  selected=car;lift=0;popup=+light;luggage.reset()
   $('brand').textContent=brand[car.id]||'PUJIANG'
   $('name').textContent=car.code
   $('count').textContent=makeCode(order.indexOf(car)+1)+' / '+makeCode(order.length)
@@ -140,7 +141,7 @@ function start(){
  function present(vehicle,isThumb=false){
   const {v,spec}=vehicle
   v.animate({car:spec,hatch:isThumb?0:luggage.hatch,cargoFloor:isThumb?0:luggage.board,
-   lift:isThumb?0:lift,opening:isThumb?0:opening,light:isThumb||light?'low':'off',
+   lift:isThumb?0:lift,popup:isThumb?1:popup,opening:isThumb?0:opening,light:isThumb||light?'low':'off',
    speed:0,steer:0,brake:false,time:0,boost:false,dt:0,occupied:false})
   studio.add(v.body)
   try{
@@ -197,10 +198,11 @@ function start(){
   if(opening!==+open)opening=open?Math.min(1,opening+dt*3):Math.max(0,opening-dt*3)
   if(lift!==+raised)lift=raised?Math.min(1,lift+dt*1.644):Math.max(0,lift-dt*1.644)
   luggage.step(dt)
+  if(selected.id==='drift')popup=lampTravel(popup,light,dt)
   if(spin)yaw+=dt*.285
   if(dirty)render()
   dirty=false
-  if(spin||opening!==+open||lift!==+raised||luggage.moving)schedule()
+  if(spin||opening!==+open||lift!==+raised||luggage.moving||selected.id==='drift'&&popup!==+light)schedule()
   else stage.setAttribute('aria-busy','false')
  }
  function thumb(car){

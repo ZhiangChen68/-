@@ -28,11 +28,13 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
    ctx.drawImage(source,0,0,96,54)
    const data=ctx.getImageData(0,0,96,54).data
    if(check==='store')source.initial=data
-   if(check==='reset'){
-    // Edge can round a single channel up or down by one when re-rendering.
+   if(check==='reset'||check==='relit'){
+    // Reflections on the thin lens ribs can round up/down by one across
+    // frames. Verify every channel, allowing only sparse 8-bit rounding.
+    const limit=check==='relit'?32:4
     let changed=0
     for(let i=0;i<data.length;i++)if(data[i]!==source.initial[i]){
-     if(Math.abs(data[i]-source.initial[i])>1||++changed>4)return false
+     if(Math.abs(data[i]-source.initial[i])>1||++changed>limit)return false
     }
     return true
    }
@@ -61,6 +63,13 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
    const pixels=await digest();assert.notEqual(pixels[0],pixels[1],car)
   }
   const finishMotion=()=>p.waitForSelector('#stage[aria-busy="false"]',{timeout:24000})
+  await key('2');await select('front');await finishMotion()
+  await digest('store')
+  await key('L');await finishMotion()
+  assert.equal((await digest('relit'))[1],false,'DR-86 headlamps close')
+  await key('L');await finishMotion()
+  assert.equal((await digest('relit'))[1],true,'DR-86 headlamps reopen')
+  await key('8')
   await key('H');assert(await active('bay'))
   assert.equal(await button('bay').getAttribute('aria-label'),'机舱')
   await finishMotion()

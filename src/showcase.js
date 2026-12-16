@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lampTravel} from './pop-up.js'
 import {driverPreview,pedalsPanel} from './driver-preview.js'
 import {cargoMotion} from './cargo-motion.js'
 import {icon} from './hud.js'
@@ -42,7 +43,7 @@ const chrome='<div class="showcaseTools">'+
 // Expanded inspection borrows the existing car and renderer. None of these
 // controls change the road camera, save data, engine or parked vehicle state.
 export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
- let root,menu,tools,active=false,night=false,lamps=true,open=false,opening=0
+ let root,menu,tools,active=false,night=false,lamps=true,popup=1,open=false,opening=0
  const luggage=cargoMotion(),driver=driverPreview()
  let secondRow=false,lookingBack=false
  let bayName='俯视',canLift=false,raised=false,lift=0,sweep=0
@@ -85,6 +86,10 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   tools.classList.toggle('sixSwitches',secondRow&&!inside&&!cargo&&view!=='dash')
   button('turn').hidden=!inside
   button('turn').lastChild.textContent=lookingBack?'向前':'回看'
+  const flip=model?.id==='drift'
+  button('light').lastChild.textContent=flip?'跳灯':'车灯'
+  button('light').title=flip?'开合跳灯 L':'车灯 L'
+  button('light').setAttribute('aria-label',button('light').title)
   button('door').lastChild.textContent=inside?'后门':'车门'
   button('row').hidden=!secondRow
   button('seats').textContent=secondRow?'前排':'内饰'
@@ -94,7 +99,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   tools.querySelector('output').textContent=Math.round(zoom*100)+'%'
  }
  function select(index,car,label,count){
-  model=car
+  model=car;popup=+lamps
   secondRow=car.id==='modely'||car.id==='model3'
   if(view==='row'&&!secondRow)view='seats'
   if(view==='trunk'&&!secondRow)view='rear'
@@ -163,7 +168,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function activate(value){
   active=value;menu.classList.toggle('inspecting',active)
   menu.scrollTop=0;drag=pinch=null;pointers.clear()
-  night=false;open=false;opening=0;lamps=true;lift=0;raised=false;sweep=0
+  night=false;open=false;opening=0;lamps=true;popup=1;lift=0;raised=false;sweep=0
   driver.set()
   luggage.reset()
   if(active){
@@ -252,6 +257,10 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function tick(dt){
   if(!active)return
   if(driver.tick(dt))dirty=true
+  if(model.id==='drift'&&popup!==+lamps){
+   popup=lampTravel(popup,lamps,dt)
+   dirty=true
+  }
   if(sweep){
    sweep+=clamp(dt,0,.12)/1.48
    if(sweep>=1){
@@ -411,6 +420,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   get hatch(){return active?luggage.hatch:0},
   get cargoFloor(){return active?luggage.board:0},
   get doorSide(){return view==='seats'?-1:0},
+  get popup(){return popup},
   get light(){return lamps?'low':'off'}
  }
 }

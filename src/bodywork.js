@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {crumple} from './crumple.js'
 import {rearStorage} from './tesla-luggage.js'
-import {doorLayout,doorTrim,rearDoor,teslaOpenings,sportOpenings} from './doors.js'
+import {doorLayout,doorTrim,rearDoor,teslaOpenings,sportOpenings,driftOpening} from './doors.js'
 
 // Hinge X, front and rear door edges, sill, belt.
 const outline={
  gt:[1.001,-.894,.569,.209,.764],
- drift:[.952,-.798,.641,.211,.813],
+ drift:driftOpening,
  trail:[.984,-.793,.37,.458,1.139],
  electric:[.976,-1.02,.225,.267,.926],
  ...teslaOpenings,
@@ -173,6 +173,7 @@ export function bodywork(body,id,m,kit){
  const lid=frame.getObjectByName('deck lid')
  const groups=[...indicators.map(a=>a.lights),back,...frame.children.filter(o=>o.userData.section||o.name==='stockWing'||o.userData.rearAccessory)]
  if(lid)groups.push(lid)
+ if(id==='drift')for(const hinge of frame.children.filter(o=>o.name==='headlamp hinge'))groups.push(hinge.children[0])
  const {deform,dent}=crumple(frame,groups,id)
  function animate(state){
   for(const {side,lights} of indicators)lights.visible=(state.turn===side||state.turn===2)&&state.blink<.4
