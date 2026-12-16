@@ -43,6 +43,7 @@ const figures={
   7:'M0 3 H21 V6 L8 35',
   8:'M9 17 Q3 17 3 25 Q3 33 9 33 H15 Q21 33 21 25 Q21 17 15 17 H9 Q3 17 3 10 Q3 3 9 3 H15 Q21 3 21 10 Q21 17 15 17',
   9:'M3 27 Q3 33 9 33 H13 Q21 33 21 23 V11 Q21 3 15 3 H9 Q3 3 3 11 V13 Q3 20 9 20 H14 Q21 20 21 13',
+  D:'M3 3 H11 Q21 3 21 15 V21 Q21 33 11 33 H3 Z',
   N:'M3 36 V3 H4 L20 33 H21 V0',
   R:'M3 36 V3 H15 Q21 3 21 11 Q21 19 15 19 H3 M12 19 L22 35',
 }
@@ -201,7 +202,7 @@ export function makeGTGauges(){
   needle.obj.position.set(cx,-cy,13)
   const gearPlate=layer(group,'Gear',779,613,19,92,101,2)
   let previousSpeed=-1,previousGear='',previousLevel=-1,previousLights=-1,displayRpm=0
-  function update({rpm=900,gear='N',km=0,charge=1,boost=false,dt=0}){
+  function update({rpm=900,gear='N',km=0,charge=1,boost=false,dt=0,electric=false}){
     const target=clamp(rpm,0,10000)
     displayRpm=displayRpm&&dt>0?THREE.MathUtils.damp(displayRpm,target,20,dt):target
     needle.obj.rotation.z=-sweep(displayRpm/1000)
@@ -226,18 +227,18 @@ export function makeGTGauges(){
       c.restore()
       gearPlate.map.needsUpdate=true;previousGear=gear
     }
-    const level=Math.ceil(clamp(charge,0,1)*12),state=level+(boost?16:0)
+    const level=Math.ceil(clamp(charge,0,1)*12),state=level+(boost?16:0)+(electric?32:0)
     if(previousLevel!==state){
       const c=energy.c;c.clearRect(586,579,116,96)
-      const col=boost?'#fff89f':'#ffd19b'
-      label(c,'N₂O',645,607,19,col)
+      const col=electric?'#8bffff':boost?'#fff89f':'#ffd19b'
+      label(c,electric?'EV':'N₂O',645,607,19,col)
       c.save();c.translate(610,624);c.transform(1,0,-.18,1,0,0)
       for(let i=0;i<12;i++){
         const x=6.2*i,lit=i<level
-        rect(c,x,0,4.5,17,.9,lit?vertical(c,0,17,col,boost?'#ff4014':'#da7c37'):'#44372c')
+        rect(c,x,0,4.5,17,.9,lit?vertical(c,0,17,col,electric?'#089efe':boost?'#ff4014':'#da7c37'):'#44372c')
       }
       c.restore()
-      label(c,boost?'BOOST':'NITRO',645,654,10,boost?'#ff925d':'#bf977e',1.1)
+      label(c,boost?'BOOST':electric?'POWER':'NITRO',645,654,10,boost?'#ff925d':'#bf977e',1.1)
       energy.map.needsUpdate=true;previousLevel=state
     }
   }

@@ -1,3 +1,4 @@
+import {cars,acceleration} from './cars.js'
 import {H,overBridge,byBridge,smoothRoad,stations} from './roads.js'
 const {abs,sin,cos,sign,hypot,min,max,floor}=Math
 export const clamp=(v,l,r)=>min(r,max(l,v))
@@ -29,7 +30,7 @@ export function solids(){
  return {addBox,near,blocks,inside,cameraSafe}
 }
 export function spawn(kind,x,z,yaw=0,y=.055){
- return {kind,x,z,yaw,y,speed:0,steer:0,brake:false,throttle:0,boost:false,
+ return {kind,car:kind==='car'?cars[0]:null,x,z,yaw,y,speed:0,steer:0,brake:false,throttle:0,boost:false,
   gear:'N',rpm:900,charge:1,roll:0,pitch:0,strafe:0,vy:0,vx:0,vz:0,landed:kind==='car'||y<=.23,
   deck:overBridge(x,z)&&H(x)<1,hitDelay:0}
 }
@@ -40,14 +41,31 @@ export function swapStation(p){
 const limits=[13,23,35,48,62,75]
 function transmission(p){
  const v=abs(p.speed)
+ if(p.car.id==='electric'){
+  p.gear=v<.4?'N':p.speed<0?'R':'D'
+  p.rpm=9400*v/p.car.max
+  return
+ }
+ const scaled=v*cars[0].max/p.car.max
  let i=Math.max(0,Number(p.gear)-1||0)
- while(i<5&&v>limits[i])i++
- while(i>0&&v<limits[i-1]*.80)i--
+ while(i<5&&scaled>limits[i])i++
+ while(i>0&&scaled<limits[i-1]*.80)i--
  p.gear=v<.4?'N':p.speed<0?'R':String(i+1)
- const ratio=v/(p.speed<0?15:limits[i])
+ const ratio=p.speed<0?v/15:scaled/limits[i]
  p.rpm=clamp(900+ratio*7630+510*p.throttle+(p.boost?420:0),900,9600)
 }
+// Switching keeps position, motion, steering, charge and mission progress.
+export function fitCar(p,car){
+ if(p.kind!=='car')return
+ p.car=car
+ if(p.speed>car.max){
+  const ratio=car.max/p.speed
+  p.vx*=ratio;p.vz*=ratio;p.strafe*=ratio;p.speed=car.max
+ }
+ transmission(p)
+}
 function drive(p,i,dt){
+ const car=p.car
  let v=p.speed
  const s=abs(v),dir=(+i('KeyD'))-(+i('KeyA')),gas=i('KeyW'),reverse=i('KeyS')
  const drift=i('Space')
@@ -56,17 +74,18 @@ function drive(p,i,dt){
  p.charge=clamp(p.charge+dt*(p.boost?-.27:.055),0,1)
  p.throttle=mix(p.throttle,gas||reverse?.95:0,dt*9)
  p.brake=(reverse&&v>0)||(gas&&v<-.5)||drift
- if(p.brake&&(!drift||reverse)){v=sign(v)*max(0,s-23*dt)}
- else if(gas)v+=dt*(13.2-7.1*clamp(s/68,0,1)+(p.boost?16:0))
+ if(p.brake&&(!drift||reverse)){v=sign(v)*max(0,s-car.braking*dt)}
+ else if(gas)v+=dt*(acceleration(car,s)+(p.boost?car.boost:0))
  else if(reverse)v-=8*dt
  const edge=smoothRoad(p.x,p.z)
  const off=min(...edge)>13.5
- v=sign(v)*max(0,abs(v)-dt*((gas||reverse?.22:1.9)+s*.028+(drift?10:0)+(off?(.14*s+2):0)))
- if(v>64&&!p.boost)v=max(64,v-dt*15)
- p.speed=clamp(v,-14,p.boost?72.2:74)
- const yawSpeed=p.steer*clamp(s*.16,0,1)*sign(v)*(1.84/(1+s*.034))*(drift?1.45:1)
+ const rolling=gas||reverse?.22:car.id==='electric'?4.6:1.9
+ v=sign(v)*max(0,abs(v)-dt*(rolling+s*.028+(drift?10:0)+(off?(.14*s+2)*car.dirt:0)))
+ if(v>car.cruise&&!p.boost)v=max(car.cruise,v-dt*15)
+ p.speed=v=clamp(v,-14,car.max)
+ const yawSpeed=p.steer*clamp(s*.16,0,1)*sign(v)*(1.84*car.turn/(1+s*.034))*(drift?1.45:1)
  p.yaw-=yawSpeed*dt
- p.strafe=mix(p.strafe,-yawSpeed*s*(drift?.46:.072),1-Math.exp(-dt*(drift?3.8:8)))
+ p.strafe=mix(p.strafe,-yawSpeed*s*(drift?car.slide:.072),1-Math.exp(-dt*(drift?3.8:8)))
  p.vx=-sin(p.yaw)*v+cos(p.yaw)*p.strafe;p.vz=-cos(p.yaw)*v-sin(p.yaw)*p.strafe
  p.roll=mix(p.roll,yawSpeed*s*.0026,dt*7)
 }
@@ -95,7 +114,7 @@ export function move(p,i,dt,world,cars,bump){
  let x=p.x+p.vx*dt,z=p.z+p.vz*dt,y=p.y+p.vy*dt
  let hit=false
  const radius=air?3.85:1.39
- const high=air?3.05:1.28
+ const high=air?3.05:p.car.height
  const oldX=p.x,oldZ=p.z
  const pad=abs(abs(x)-310)<26&&abs(abs(z)-360)<26
  let base=pad?.19:.056

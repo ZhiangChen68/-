@@ -53,13 +53,13 @@ function dial(p){
   line(c,Math.cos(a)*r,Math.sin(a)*r,101*Math.cos(a),101*Math.sin(a),j>33?'#ff945d':j%5?'#ffffff8f':'white',j%5?1.25:2.1)
   if(!air&&j%4===0)text(c,j/4,Math.cos(a)*81,Math.sin(a)*81,'bold 11px',j>33?'#ff9d74':'#dae3eb')
  }
- text(c,air?'EV   /   X4':'GT   /   07',0,-49,'italic bold 13px',color)
+ text(c,air?'EV   /   X4':p.car.code,0,-49,'italic bold 13px',color)
  c.save();c.scale(.87,1);text(c,String(sp).padStart(3,'0'),0,-3,'italic 900 79px');c.restore()
  text(c,'KM/H',air?0:-12,44,'italic bold 14px','#ecf4f8')
  if(!air){c.fillStyle='#79f3dc';c.beginPath();c.roundRect(19,32,24,23,6);c.fill();text(c,gear,31,45,'italic 900 16px','#0e1a2a')}
  if(air)text(c,'ALT  '+Math.round(p.y)+' m',0,78,'bold 20px',color)
  else{
-  text(c,p.boost?'BOOST':'N₂O',0,82,'italic bold 14px',p.boost?orange:color)
+  text(c,p.boost?'BOOST':p.car.id==='electric'?'POWER':'N₂O',0,82,'italic bold 14px',p.boost?orange:color)
   c.transform(1,0,-.31,1,0,0)
   for(let j=0;j<18;j++){c.fillStyle=j/18<p.charge?(p.boost?orange:color):'#ffffff40';c.fillRect(j*8-40,98,6,6)}
  }
@@ -152,16 +152,16 @@ export function drawMap(canvas,p,m,index,ai,large=false){
 }
 const toHTML=(id,v)=>{if(el(id)._markup!==v){el(id).innerHTML=v;el(id)._markup=v}}
 const ctrl=(k,l,id='')=>'<span class="ctrl">'+(id?btn(id,key(k)+l,''):key(k)+l)+'</span>'
-export function hud(p,m,index,clock,score,ai,station,nearest,tagPos){
+export function hud(p,m,index,clock,score,ai,station,nearest,tagPos,selectedCar){
  const gt=el('hud').classList.contains('gt')
  if(!gt){dial(p);compass(p)}
  drawMap(el('radar'),p,m,index,ai)
  toHTML('location',icon('location')+zone(p))
  const air=p.kind==='air'
- toHTML('keys',ctrl('WASD',air?'飞行':'驾驶')+ctrl('Space',air?'上升':'手刹')+(air?ctrl('X','下降')+ctrl('Q F','平移'):'')+ctrl('Shift','加速')+ctrl('C',air?'视角':'GT 座舱','cam')+(m?ctrl('R','重试','retry'):ctrl('E','换乘','swap')))
+ toHTML('keys',ctrl('WASD',air?'飞行':'驾驶')+ctrl('Space',air?'上升':'手刹')+(air?ctrl('X','下降')+ctrl('Q F','平移'):'')+ctrl('Shift','加速')+ctrl('C',air?'视角':p.car.id==='gt'?'GT 座舱':'驾驶舱','cam')+(m?ctrl('R','重试','retry'):ctrl('E','换乘','swap')))
  let v=''
  if(m)v=''
- else if(station>=0)v=btn('swap',key('E')+' '+stations[station].name+' · 换乘'+(air?'跑车':'飞行器'),'')
+ else if(station>=0)v=btn('swap',key('E')+' '+stations[station].name+' · 换乘'+(air?selectedCar.code+' '+selectedCar.label:'飞行器'),'')
  else if(nearest>=0)v=btn('enter'+nearest,key('Enter')+' '+missions[nearest].name,'')
  else if(air&&p.landed)v=btn('lift',key('Space')+' 垂直起飞','')
  toHTML('call',v)

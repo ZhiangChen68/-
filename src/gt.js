@@ -14,16 +14,17 @@ export function makeGT(){
  const shell=makeShell(cabin),wheel=makeGTWheel(),gauges=makeGTGauges()
  wheel.position.set(836,-844,205)
  shell.core.add(gauges.group,wheel)
- let previous=0,player=null,aspect=0,shift=0
+ let previous=0,player=null,aspect=0,shift=0,model=null
  return function render(renderer,scene,p,time,dt,quality,view,enter){
-  const snap=enter||player!==p
+  const snap=enter||player!==p||model!==p.car
+  model=p.car
   if(view!==aspect){
    camera.left=-470.5*view;camera.right=-camera.left
    camera.updateProjectionMatrix();aspect=view
   }
   shell.mirror(renderer,scene,p,time,quality,view,snap)
   const km=Math.round(Math.hypot(p.speed,p.strafe)*3.6)
-  gauges.update({rpm:p.rpm,gear:p.gear,km,charge:p.charge,boost:p.boost,dt:snap?0:dt})
+  gauges.update({electric:model.id==='electric',rpm:p.rpm,gear:p.gear,km,charge:p.charge,boost:p.boost,dt:snap?0:dt})
   const gear=Number(p.gear)||0
   if(snap)shift=0
   else if(gear&&previous&&gear!==previous)shift=gear>previous?1:-1

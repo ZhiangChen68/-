@@ -91,6 +91,22 @@ export function makeShell(scene){
   (x,y)=>[x/W,1-(y<440?(y+39)/(1+39/440):y)/H])
  const glassTrim=basic('#151015',{side:T.DoubleSide})
  const fender=basic(0xffffff,{map:texture,side:T.DoubleSide})
+ // Only the red pigment changes. Retain highlights, shadows and the original black trim.
+ function repaint(mat){
+  const pigment={value:new T.Color()}
+  mat.onBeforeCompile=shader=>{
+   shader.uniforms.paintColor=pigment
+   shader.fragmentShader='uniform vec3 paintColor;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    #include <map_fragment>
+    vec3 base=diffuseColor.rgb;
+    float red=max(0.,base.r-max(base.g*2.0,base.b*1.4));
+    diffuseColor.rgb=base+red*(paintColor-vec3(1.,0.,0.));
+   `)
+  }
+  return pigment.value
+ }
+ const stitching=repaint(surface),bodyTint=repaint(fender)
+ let model
  // Painted front arches, separated from the cowl by a narrow seal.
  const nose=new T.Group();shell.add(nose)
  patch(nose,[[356,477],[388,465],[425,458],[462,457],[499,460],[541,469],[571,480],[531,490],[493,496],[408,504],[373,504]],fender,-135)
@@ -127,7 +143,7 @@ export function makeShell(scene){
   if(!force&&time<hold)return
   hold=time+1/[8,13,22][q]
   const angle=p.yaw,dx=Math.cos(angle),dz=-Math.sin(angle)
-  camera.position.set(p.x-1.12*dx,p.y+1.22,p.z-1.12*dz)
+  camera.position.set(p.x-1.12*dx,p.y+p.car.eye+.13,p.z-1.12*dz)
   camera.rotation.set(-p.pitch-.046,angle+Math.PI-.126,-p.roll*.35,'YXZ')
   renderer.setRenderTarget(target)
   renderer.render(world,camera)
@@ -135,6 +151,11 @@ export function makeShell(scene){
  }
  function pose(p,view,time,load){
   // The outer trim reaches ultrawide edges. Instruments always keep their aspect ratio.
+  if(model!==p.car){
+   model=p.car
+   stitching.set(model.id==='gt'?'#ff0000':model.tint)
+   bodyTint.set(model.id==='electric'?'#f6fcff':model.id==='drift'?'#2368ff':stitching)
+  }
   const w=Math.max(.74,view*H/W),k=Math.min(w,1.04)
   sides.scale.x=w
   casing.scale.x=w/k

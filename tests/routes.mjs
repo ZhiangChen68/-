@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 import fs from 'node:fs';
 // Real simulation with a deterministic keyboard driver on all six courses.
 const game = await build({entryPoints:['src/game.js'],write:false,format:'iife',bundle:true,loader:{".png":"dataurl"},target:'es2020',define:{__TESTS__:'true'}});
-const html=fs.readFileSync('src/screen.html','utf8').replace('/*STYLE*/',()=>fs.readFileSync('src/theme.css','utf8')).replace('/*GAME*/',()=>('window.requestAnimationFrame=()=>{};'+game.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')));
+const html=fs.readFileSync('src/screen.html','utf8').replace('/*STYLE*/',()=>fs.readFileSync('src/theme.css','utf8')+'\n'+fs.readFileSync('src/garage.css','utf8')).replace('/*GAME*/',()=>('window.requestAnimationFrame=()=>{};'+game.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')));
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',headless:true,args:['--enable-unsafe-swiftshader','--mute-audio']});
 const page=await browser.newPage({viewport:{width:720,height:400}});
 page.on('pageerror',e=>console.error(String(e)));
@@ -11,6 +11,18 @@ page.on('console',m=>{if(m.type()==='error') console.log(m.text())});
 await page.setContent(html);
 const res=await page.evaluate((opts)=>{
  const g=window.testGame, out=[];
+ // A hot swap and retry keep the race and the selected model.
+ const key=code=>window.dispatchEvent(new KeyboardEvent('keydown',{code}))
+ g.action('enter0')
+ g.keys.add('KeyW')
+ for(let j=0;j<75;j++)g.simulate(1/90)
+ const before=()=>[g.p.x,g.p.z,g.p.speed,g.p.charge,g.run.index,g.run.clock,g.run.m?.id].join(',')
+ const racing=before()
+ key('Digit2')
+ if(g.p.car.id!=='drift'||before()!==racing)throw Error('Race restarted when switching cars')
+ g.action('retry')
+ if(g.p.car.id!=='drift'||g.run.clock!==0)throw Error('Retry lost selected car')
+ key('Digit1')
  let sec=0;
  for(const id of opts){
   g.action('enter'+id);

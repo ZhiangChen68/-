@@ -116,11 +116,12 @@ export function makeAudio(){
     set(g.air.freq,270+wind*1280+boost*970,.15);
 
     const rpm=clamp((p.rpm-900)/8200);
-    const hz=27+rpm*86+Math.sin(7*elapsed)*.5;
+    const electric=p.car?.id==='electric';
+    const hz=electric?65+rpm*285:(27+rpm*86+Math.sin(7*elapsed)*.5)*(p.car?.tone??1);
     set(g.motor.freq,hz,.075);
-    set(g.motor.level,flying?0:.072+load*.080+rpm*.04);
+    set(g.motor.level,flying?0:electric?.019*load+.012*rpm:.072+load*.080+rpm*.04);
     set(g.intake.freq,hz*4.013,.09);
-    set(g.intake.level,flying?0:.007+.028*load+.021*boost);
+    set(g.intake.level,flying?0:electric?.009*load+.01*boost:.007+.028*load+.021*boost);
     const skid=flying?0:clamp((v-5)/16)*clamp((turn-.64)*.90+(p.brake ? .46+.36*turn : 0));
     set(g.slide.level,.33*skid,.035);
     set(g.rubber.level,.026*skid*skid,.044);
@@ -134,7 +135,7 @@ export function makeAudio(){
     set(g.rotor.level,power*(.085+lift*.04));
     set(g.hub.level,power*.068);
     set(g.rumble.freq,flying?365+wind*220:102+rpm*115);
-    set(g.rumble.level,flying ? .38*power : .095+load*.25);
+    set(g.rumble.level,flying ? .38*power : electric?.04*wind+.055*load:.095+load*.25);
     set(g.flutter.freq,rpmAir*.38);
     set(g.flutter.level,power*.19);
   }

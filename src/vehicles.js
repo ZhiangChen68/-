@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import {drift} from './drift.js'
+import {trail} from './trail.js'
+import {electric} from './electric.js'
 
 // Geometry is built in metres. Both vehicles rest at y=0 and drive down local -Z.
 const V = THREE.Vector3, tau = Math.PI * 2, halfPi = Math.PI / 2;
@@ -153,7 +156,7 @@ function finishes(air) {
   };
 }
 
-function wheels(body,m) {
+function wheels(body,m,{front=-1.407,rear=1.442,track=.90,backTrack=.93,radius=.36}={}) {
   const assembly=[];
   // Reuse the turning wheel assembly per axle.
   for(const s of sides) {
@@ -179,9 +182,10 @@ function wheels(body,m) {
     }
     disk(m.trim,.182,.064,.022);disk(m.paint,.193,.026,.011);
     bake(hub);
-    for(const z of [-1.407,1.442]) {
+    for(const z of [front,rear]) {
       const joint=new THREE.Group();body.add(joint);
-      joint.position.set(s*(z<0?.90:.93),.36,z);
+      joint.position.set(s*(z<0?track:backTrack),radius,z);
+      joint.scale.setScalar(radius/.36);
       const wheel=z<0?hub:hub.clone();joint.add(wheel);
       box(joint,m.paint,s*.168,0,.161,.014,.157,.065,.07);
       assembly.push({joint,wheel,front:z<0});
@@ -190,7 +194,7 @@ function wheels(body,m) {
   return (dt,speed,steer)=>{
     for(const {joint,wheel,front} of assembly) {
       if(front) joint.rotation.y=-steer*.44;
-      wheel.rotation.x=(wheel.rotation.x-speed*dt/.36)%tau;
+      wheel.rotation.x=(wheel.rotation.x-speed*dt/radius)%tau;
     }
   };
 }
@@ -521,10 +525,13 @@ function flightDeck(cockpit,m) {
   return render;
 }
 
-export function makeVehicle(kind) {
+const builders={gt:coupe,drift,trail,electric}
+const kit={mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,wheels,std,led}
+
+export function makeVehicle(kind,id='gt') {
   const air=kind==='air',m=finishes(air);
   const body=new THREE.Group(),cockpit=new THREE.Group();
-  body.name=air?'PJ-X4':'PJ-07';cockpit.name=body.name+' interior';
-  const exterior=air?tiltRotor(body,m):coupe(body,m),inside=air?flightDeck(cockpit,m):()=>{};
+  body.name=air?'PJ-X4':id;cockpit.name=body.name+' interior';
+  const exterior=air?tiltRotor(body,m):builders[id](body,m,kit),inside=air?flightDeck(cockpit,m):()=>{};
   return {body,cockpit,animate(state) { exterior(state);inside(state); }};
 }
