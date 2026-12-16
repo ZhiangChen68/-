@@ -1,11 +1,11 @@
 {
   "name":"pujiang-drive",
   "private":true,
-  "version":"2.0.0-beta.44",
+  "version":"2.0.0-beta.45",
   "type":"module",
   "scripts": {
     "build":"node build.mjs",
-    "test":"node tests/peer.mjs && node tests/climate.mjs && node tests/traffic.mjs && node tests/mods.mjs && node tests/check.cjs && node tests/routes.mjs && node tests/orders.mjs && node tests/circuit.mjs && node tests/explore.mjs && node tests/region.mjs && node tests/navigation.mjs",
+    "test":"node tests/peer.mjs && node tests/climate.mjs && node tests/traffic.mjs && node tests/mods.mjs && node tests/check.cjs && node tests/routes.mjs && node tests/orders.mjs && node tests/circuit.mjs && node tests/explore.mjs && node tests/region.mjs && node tests/navigation.mjs && node tests/paint.mjs",
     "test:lan":"node tests/convoy.mjs && node tests/convoy.mjs --inspect",
     "compare":"node tests/compare-build.mjs",
     "test:compare":"npm run compare && node tests/compare-check.mjs",

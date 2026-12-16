@@ -137,8 +137,9 @@ export function popUp(frame,s,rows,geometry,m,kit){
   const rim=(w,h,d)=>rounded(w,h,d,offset,44)
   loft(lamp,chrome,[rim(.082,.059,.018),rim(.081,.056,-.003),rim(.076,.052,-.005),rim(.074,.05,.004)])
   const bowl=[rim(.074,.05,.002),rim(.064,.046,.029),rim(.047,.033,.052),rim(.024,.016,.068)]
-  loft(lamp,ribs,bowl)
-  for(let j=0;j<44;j+=2)loft(lamp,chrome,bowl.map(row=>[row[j],row[j+1]]))
+  // Adjacent reflector facets meet along a common edge. Duplicating the
+  // underlying bowl would leave two metals competing at the same depth.
+  for(let j=0;j<44;j++)loft(lamp,j%2?ribs:chrome,bowl.map(row=>[row[j],row[j+1]]))
   const lens=[rim(.075,.051,.001),rim(.073,.049,-.006),rim(.047,.034,-.01),rim(.019,.012,-.012)]
   loft(lamp,glass,lens);facet(lamp,glass,lens.at(-1))
   const hot=rim(.049,.031,.031)

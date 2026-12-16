@@ -24,14 +24,13 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
   const digest=(check='')=>p.evaluate(check=>['left','right'].map(id=>{
    const source=document.getElementById(id),c=document.createElement('canvas')
    c.width=96;c.height=54
-   const ctx=c.getContext('2d')
+   // Read back with a consistent canvas backend even when the GPU is busy.
+   const ctx=c.getContext('2d',{willReadFrequently:true})
    ctx.drawImage(source,0,0,96,54)
    const data=ctx.getImageData(0,0,96,54).data
    if(check==='store')source.initial=data
-   if(check==='reset'||check==='relit'){
-    // Reflections on the thin lens ribs can round up/down by one across
-    // frames. Verify every channel, allowing only sparse 8-bit rounding.
-    const limit=check==='relit'?32:4
+   if(check==='reset'){
+    const limit=4
     let changed=0
     for(let i=0;i<data.length;i++)if(data[i]!==source.initial[i]){
      if(Math.abs(data[i]-source.initial[i])>1||++changed>limit)return false
@@ -63,12 +62,33 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
    const pixels=await digest();assert.notEqual(pixels[0],pixels[1],car)
   }
   const finishMotion=()=>p.waitForSelector('#stage[aria-busy="false"]',{timeout:24000})
+  // Inspect both lamp buckets at the native resolution. Sparse differences
+  // at the subpixel edges of a lens rib can be amplified by downsampling.
+  const lamps=store=>p.evaluate(store=>{
+   const canvas=document.getElementById('right'),{width:w,height:h}=canvas
+   const ctx=canvas.getContext('2d')
+   if(store)canvas.lamps=[]
+   return [.29,.71].map((x,j)=>{
+    const data=ctx.getImageData((x-.124)*w,.387*h,.248*w,.242*h).data
+    if(store){canvas.lamps.push(data);return}
+    const ref=canvas.lamps[j]
+    let sum=0,peak=0,lit=0
+    for(let i=0;i<ref.length;i++){
+     const delta=Math.abs(ref[i]-data[i])
+     sum+=delta;peak=Math.max(peak,delta)
+     if(delta>48)lit++
+    }
+    return {peak,error:sum/data.length,contrast:lit/data.length}
+   })
+  },store)
   await key('2');await select('front');await finishMotion()
-  await digest('store')
+  await lamps(true)
   await key('L');await finishMotion()
-  assert.equal((await digest('relit'))[1],false,'DR-86 headlamps close')
+  const shut=await lamps(false)
+  assert(!await active('light')&&shut.every(v=>v.contrast>.01),'both lamps close '+JSON.stringify(shut))
   await key('L');await finishMotion()
-  assert.equal((await digest('relit'))[1],true,'DR-86 headlamps reopen')
+  const reopened=await lamps(false)
+  assert(await active('light')&&reopened.every(v=>v.peak<=12&&v.error<.005),'both lamps reopen '+JSON.stringify(reopened))
   await key('8')
   await key('H');assert(await active('bay'))
   assert.equal(await button('bay').getAttribute('aria-label'),'机舱')

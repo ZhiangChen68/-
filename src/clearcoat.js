@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {paintFinish} from './paint-finish.js'
 import {laminate} from './screen-print.js'
 import {rainSurface,surfaceUpdate,addWetSurface} from './wet-coat.js'
 
@@ -18,7 +19,10 @@ export function showroom(){
   const t=y/side,u=z/side
   let panel
   if(y<0){
-   panel=.041+.194*ramp(-y,.04,.706)+.348*band(t,-.36,-.216,.281)*band(u,-2.31,1.94,.625)
+   // Soft bounce from the long white floor next to the plinth.
+   const floorLight=band(t,-.492,-.277,.122)*band(u,-3.,2.65,.672)
+   const kick=band(t,-.151,-.12,.05)*band(u,-1.248,1.191,.228)
+   panel=.018+.267*ramp(-y,.05,.693)+.584*floorLight+.168*kick
   }else{
    const a=side/(y+.00001),b=end/(y+.00001),q=x/end,r=y/end
    const wall=band(u,-4.1,4.1,.472)*band(t,.008,1.25,.109)
@@ -31,7 +35,9 @@ export function showroom(){
    const strip=band(Math.abs(q),.32,.469,.018)*band(r,.096,1.57,.349)
    const corner=band(t,.827,1.37,.095)*band(u,-1.16,1.126,.25)
    const sill=band(t,.028,.071,.034)*band(u,-3.2,2.34,.663)
-   panel=fill+1.35*ceiling+.66*edge+corner*2.74+flag*2.735+horizon*.862+strip*1.82+sill*.373
+   const softbox=band(t,.104,.232,.088)*band(u,-2.15,1.75,.622)
+   const endLight=band(r,.413,1.409,.393)*band(q,-1.,1.,.263)
+   panel=fill*.74+1.236*ceiling+.679*edge+corner*2.63+flag*2.11+horizon*.78+strip*1.84+sill*.512+softbox*1.88+.146*endLight
   }
   const k=(j*w+i)*4
   pixels[k]=half(panel*(.957+.064*z));pixels[k+1]=half(panel*.968);pixels[k+2]=half(panel*(1.026-.061*z));pixels[k+3]=half(1)
@@ -144,6 +150,7 @@ export function reflectiveCoat(body,m){
     #include <opaque_fragment>
    `)
    if(pane)laminate(s,printed,uniforms.tint)
+   if(!glass)paintFinish(s)
   }
  }
  return uniforms
