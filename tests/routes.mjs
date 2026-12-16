@@ -1,22 +1,8 @@
 import {checkModels} from './models.mjs'
-import {styles} from '../styles.mjs'
-import { chromium } from 'playwright-core';
-import { build } from 'esbuild';
-import fs from 'node:fs';
+import {launch} from './harness.mjs'
 // Real simulation with a deterministic keyboard driver on all six courses.
-const game = await build({entryPoints:['src/game.js'],write:false,format:'iife',bundle:true,loader:{".png":"dataurl"},target:'es2020',define:{__TESTS__:'true'}});
-const html=fs.readFileSync('src/screen.html','utf8').replace('/*STYLE*/',styles).replace('/*GAME*/',()=>('window.requestAnimationFrame=()=>{};'+game.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')));
-const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',headless:true,args:['--enable-unsafe-swiftshader','--mute-audio']});
-const page=await browser.newPage({viewport:{width:720,height:400}});
-page.on('pageerror',e=>console.error(String(e)));
-page.on('console',m=>{if(m.type()==='error') console.log(m.text())});
-await page.setContent(html);
+const {page,finish}=await launch()
 console.log(await page.evaluate(checkModels))
-if(process.env.WEATHER)await page.evaluate(value=>{
- const climate=window.testGame.climate
- climate.set('weather',value)
- climate.update(0,false,true)
-},process.env.WEATHER);
 const res=await page.evaluate((opts)=>{
  const g=window.testGame, out=[];
  // A hot swap and retry keep the race and the selected model.
@@ -96,4 +82,4 @@ for(const x of res){
   process.exitCode=1
  }
 }
-await browser.close();
+await finish()

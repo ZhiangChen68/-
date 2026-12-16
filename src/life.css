@@ -1,0 +1,92 @@
+#cityHub{color:#96ffec;border-color:#b9fff366;background:#113640e0}
+#cityHub .rankBadge{display:none}
+#cityHub.active .rankBadge{display:inline;color:var(--o);font-weight:bold;font-size:11px}
+#hud.gt #cityHub{color:#ffe0a9;border-color:#ffd18360}
+#menu.hub{width:min(870px,94%);padding:24px 31px 28px;background:radial-gradient(circle at 87% 9%,#1b4e567f,transparent 43%),linear-gradient(150deg,#132a41fb,#101a2cfa)}
+.careerBanner{width:100%;background:linear-gradient(98deg,#12424f,#168984);border-radius:16px;position:relative;overflow:hidden;margin-top:15px;padding:16px 24px;border:1px solid #c2fff747}
+.careerBanner>div{position:relative;z-index:1;width:max-content;max-width:100%}
+.careerBanner small{color:#a4f5e2;font-weight:bold;letter-spacing:.11em}
+.careerBanner h3{font-size:26px;letter-spacing:.05em}
+.careerBanner p{color:#e1fdf8;font-size:13px}
+.careerBanner button{padding:7px 14px;font-size:13px;margin-top:11px}
+.panorama{position:absolute;right:0;bottom:0;height:100%;width:auto;mask-image:linear-gradient(90deg,transparent 4%,black 47%)}
+.rankLine,.lifeStats,.hubCard,.ledger li,.settle{display:flex;align-items:center}
+.rankLine{gap:14px}
+.rankLine>div{height:5px;width:145px;border-radius:4px;background:#0b1e2a59;overflow:hidden}
+.rankLine i{display:block;background:var(--a);height:100%}
+.rankLine small{font-size:11px}
+.lifeStats{justify-content:space-between;margin:17px 0;gap:8px}
+.lifeStats>div{min-width:0;flex:1;text-align:center}
+.lifeStats>div+div{border-left:1px solid var(--line)}
+.lifeStats strong{font:italic 800 clamp(16px,2.4vw,25px)/1.4 Arial,sans-serif;white-space:nowrap}
+.lifeStats small,.hubCard small,.ledger small{display:block;font-size:12px;color:#bcd1de}
+.hubCards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.hubCard{min-width:0;border:1px solid #ecffff25;background:#ecfaff0b;padding:12px;gap:10px;border-radius:13px;text-align:left;transition:background .16s,border-color .16s}
+.hubCard svg{width:25px;height:25px;color:var(--a);flex-shrink:0}
+.hubCard:hover,.hubCard:focus-visible{border-color:#69dfc7;background:#69dfc71f}
+.hubCard .chev{margin-left:auto;color:#6dd9c4;font:24px Arial}
+.hubCard b{font-size:15px}
+.hubCard small{font-size:11px;margin-top:2px}
+.hubCard:first-child svg,.hubCard:first-child .chev{color:var(--o)}
+.hubCard:first-child{background:#72441d47;border-color:#ffd39766}
+.hubCard:first-child:hover{background:#78502c7d;border-color:var(--o)}
+.ledger{padding:0;max-height:38vh;overflow:auto}
+.ledger li{gap:16px;padding:9px 10px 9px 3px;border-bottom:1px solid var(--line)}
+.ledger b{margin-left:auto}
+.ledger .income,.settle b{color:var(--a)}
+.ledger .outgoing{color:var(--o)}
+.modeDesc{line-height:1.85;color:#e5f3fb;margin:16px 0}
+.settle{margin:15px 0;gap:5px 12px;padding:8px 15px;background:#65ebcd13;border-radius:10px;flex-wrap:wrap}
+.settle small{color:#c9eae5}
+.orders .tile>.muted{flex:1}
+#racebox .urgent{color:#ff8c77}
+#racebox.jobs{white-space:normal;min-width:min(310px,90vw);max-width:min(465px,90vw)}
+#racebox.jobs i{white-space:normal;line-height:1.45}
+@media(max-width:1450px){#cityHub.active .rankBadge{display:none}}
+@media(min-width:1261px) and (max-width:1450px){#hud:not(.gt) nav button{padding:0 7px}}
+@media(max-width:1370px){#hud.gt #upper{top:max(8%,50px)}}
+@media(max-width:1180px){#compass{display:none}#hud:not(.gt) #upper{top:max(12%,68px)}}
+@media(max-width:900px){
+ .hubCards{grid-template-columns:repeat(2,1fr)}
+ #menu.hub{padding:19px 24px}
+ .careerBanner{padding:12px 18px}
+ .careerBanner h3{font-size:23px}
+ .panorama{max-width:57%;height:auto}
+ .hubCard{padding:9px 12px}
+}
+@media(max-height:650px){
+ #menu.hub{padding:16px 23px}
+ .tiles.orders{margin-top:11px;gap:8px}
+ .orders .tile{padding:9px 13px;gap:2px}
+ .orders .tile .stat{margin-top:3px}
+ .orders+.flex{margin-top:12px}
+ #menu.hub h2{font-size:24px}
+ .careerBanner{margin-top:8px;padding:11px 17px}
+ .careerBanner button{margin-top:7px}
+ .lifeStats{margin:10px 0}
+ .hubCard{padding:8px 10px}
+ #hud:not(.gt) #upper{top:max(11%,58px)}
+}
+@media(max-width:600px){
+ #menu.hub{padding:16px}
+ .careerBanner{padding:12px}
+ .panorama{opacity:.33}
+ .hubCards{gap:7px}
+ .hubCard{gap:8px;padding:9px 8px}
+ .hubCard svg{width:18px}
+ .hubCard b{font-size:14px}
+ .hubCard small,.hubCard .chev{display:none}
+ .lifeStats{flex-wrap:wrap}
+ .lifeStats>div{min-width:40%;padding:2px 0}
+ .lifeStats>div:nth-child(3){border-left:none}
+ .lifeStats small{font-size:11px}
+ .rankLine{gap:7px}
+ .rankLine>div{width:108px}
+ header{left:10px;right:10px}
+ #hud nav{gap:3px}
+ #hud nav button{min-width:31px;height:33px;padding:0 6px}
+ #hud.gt .backView{left:8px}
+ #racebox{font-size:13px}
+ #racebox i{font-size:12px}
+}
+@media(max-width:385px){.brand>svg{display:none}#hud.gt .backView{font-size:11px}#hud.gt .backView kbd{display:none}}

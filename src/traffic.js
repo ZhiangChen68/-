@@ -294,11 +294,11 @@ function gradient(light){
 
 export function makeTraffic(scene){
   const nodes=new Map(), fleet=[],cars=[]
-  let density=2,peak=false
+  let density=2,peak=false,closed=false
   function setDensity(amount,hour=12){
     density=amount
     peak=(hour>=7&&hour<9.5)||(hour>=17&&hour<19.5)
-    const wanted=[0,24,64,128,peak?148:44][density]??64
+    const wanted=closed?0:([0,24,64,128,peak?148:44][density]??64)
     if(cars.length===wanted)return
     for(let i=wanted;i<cars.length;i++){
       const a=cars[i]
@@ -474,5 +474,7 @@ export function makeTraffic(scene){
     glow.flush()
   }
   update(0,0,null);
-  return {update,cars,crossing,honk,setDensity,get peak(){return peak}};
+  return {update,cars,crossing,honk,setDensity,
+    closeRoad(on,hour=12){closed=on;setDensity(density,hour)},
+    get peak(){return peak}};
 }

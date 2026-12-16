@@ -41,11 +41,17 @@ export function gates(scene){
    const mat=i===index?gold:next
    const obj=new T.Group()
    obj.position.copy(v);obj.rotation.y=Math.atan2(v.x-prev.x,v.z-prev.z)
-   if(m.air){
+   if(v.stop){
+    const r=v.radius||14
+    obj.rotation.set(-Math.PI/2,0,0)
+    obj.position.y=v.transfer?.27:.126
+    obj.add(mk(ringGeo,mat,0,0,0,r,r,r))
+    if(i===index)obj.add(mk(ringGeo,glow,0,0,0,r-1,r-1,r))
+   }else if(v.air??m.air){
     const landing=m.landing&&i===m.points.length-1
     const r=landing?20:m.id===4?11:19
     obj.position.y+=landing?.55:1.5
-    if(landing)obj.rotation.set(-Math.PI/2,0,0)
+    if(landing||v.x===prev.x&&v.z===prev.z)obj.rotation.set(-Math.PI/2,0,0)
     obj.add(mk(ringGeo,mat,0,0,0,r,r,r))
     if(i===index){
      obj.add(mk(ringGeo,glow,0,0,0,r*.943,r*.943,r))

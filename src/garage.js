@@ -109,7 +109,7 @@ export function makeGarage(getCar,effective,env,access){
  function open(node,car,flying){
   root=node;current=car;air=flying;angle=-1.02
   root.innerHTML=
-   '<div class="garageTitle">'+icon('car')+'我的车库<span>PUJIANG　/　GARAGE</span></div>'+
+   '<div class="garageTitle">'+icon('car')+'我的车库<span>'+(access.career?'生涯余额 ¥ '+access.cash.toLocaleString():'PUJIANG　/　GARAGE')+'</span></div>'+
    '<div class="showFloor"><div class="spec" aria-live="polite"></div><div class="studio"><span>↔　拖动旋转</span></div></div>'+
    '<div class="carList">'+cars.map((v,i)=>
     '<button class="carOption" style="--swatch:'+(effective(v).mods.color||v.tint)+'" data-action="pick'+i+'" aria-label="'+v.name+'">'+

@@ -1,8 +1,13 @@
 import {stations,bridges,overBridge} from './roads.js'
 import {dist,clamp,swapStation} from './physics.js'
+import {jobHint} from './jobs.js'
 import {missions} from './routes.js'
 export const el=id=>document.getElementById(id)
 const paths={
+ hub:'M3 21V9H9V4H15V12H21V21ZM9 9V21M15 12V21M12 8V9M12 13V14M12 17V18M6 12V13M6 17V18M18 16V17',
+ briefcase:'M3 7H21V20H3ZM8 7V4H16V7M3 11Q12 16 21 11M12 12V15',
+ wheel:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM2 11Q12 7 22 11M12 12V22M3 12Q10 13 10 21M21 12Q14 13 14 21',
+ ledger:'M4 4H20V21L16 18 12 21 8 18 4 21ZM8 9H16M8 13H13',
  sun:'M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6.5 6.5M17.5 17.5L19 19M5 19L6.5 17.5M17.5 6.5L19 5M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12Z',
  moon:'M20.8 14A9 9 0 0 1 10 3.2A9 9 0 1 0 20.8 14ZM17 3V8M14.5 5.5H19.5',
  dawn:'M2 17H22M5 21H19M7 17A5 5 0 0 1 17 17M12 8V2M9.5 4.5L12 2L14.5 4.5M3.5 9.5L5 11M19 11L20.5 9.5',
@@ -173,13 +178,17 @@ export function hud(p,m,index,clock,score,ai,station,nearest,tagPos,selectedCar)
  const air=p.kind==='air'
  toHTML('keys',ctrl('WASD',air?'飞行':'驾驶')+ctrl('Space',air?'上升':'手刹')+(air?ctrl('X','下降')+ctrl('Q F','平移'):'')+ctrl('Shift','加速')+ctrl('C',air?'视角':p.car.id==='gt'?'GT 座舱':'驾驶舱','cam')+(m?ctrl('R','重试','retry'):ctrl('E','换乘','swap')))
  let v=''
- if(m)v=''
+ if(m)v=m.points[index]?.transfer&&station===0?btn('swap',key('E')+' 换乘 EV-X4',''):''
  else if(station>=0)v=btn('swap',key('E')+' '+stations[station].name+' · 换乘'+(air?selectedCar.name:'飞行器'),'')
  else if(nearest>=0)v=btn('enter'+nearest,key('Enter')+' '+missions[nearest].name,'')
  else if(air&&p.landed)v=btn('lift',key('Space')+' 垂直起飞','')
  toHTML('call',v)
  el('racebox').hidden=!m
- if(m)toHTML('racebox',m.name+'　'+Math.min(index+1,m.points.length)+' / '+m.points.length+'<em>'+m.fmt(m.id===1?score:clock)+'</em><i>'+(clock===0?(m.landing?'按住空格起飞，升至 75 米':air?'按 W 或空格开始':'按 W 开始'):m.landing&&index===2?'落在 H 区内 · X 下降':m.air?'目标高度 '+Math.round(m.points[index].y)+' m':m.brief)+'</i>')
+ el('racebox').classList.toggle('jobs',m?.job!=null)
+ if(m?.job!=null){
+  const remaining=Math.max(0,m.limit-clock)
+  toHTML('racebox',m.name+'　'+(index+1)+' / '+m.points.length+'<em class="'+(remaining<12?'urgent':'')+'">剩余 '+remaining.toFixed(1)+' s</em><i>'+(clock?jobHint(m,index,p):air?'按 W 或空格开始 · '+m.brief:'按 W 开始 · '+m.brief)+'</i>')
+ }else if(m)toHTML('racebox',m.name+'　'+Math.min(index+1,m.points.length)+' / '+m.points.length+'<em>'+m.fmt(m.id===1?score:clock)+'</em><i>'+(clock===0?(m.landing?'按住空格起飞，升至 75 米':air?'按 W 或空格开始':'按 W 开始'):m.landing&&index===2?'落在 H 区内 · X 下降':m.air?'目标高度 '+Math.round(m.points[index].y)+' m':m.brief)+'</i>')
  const way=el('way')
  way.hidden=!tagPos
  if(tagPos){

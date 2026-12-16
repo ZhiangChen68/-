@@ -43,13 +43,13 @@ export function makeDriving(saved,traffic,env,audio,save,notify){
   else return false
   save();return true
  }
- function panel(p,repairCost=0){
+ function panel(p,repairCost=0,career=false){
   const toggle=(name,label)=>btn(name,label+'　'+(data[name]?'开':'关'),'soft'+(data[name]?' active':''))
   return heading('ON THE ROAD　/　DRIVING','驾驶设置')
    +'<div class="flex"><b>车流</b>'+densities.map((n,i)=>btn('density'+i,n,'soft'+(data.density===i?' active':''))).join('')+'</div>'
    +'<p class="muted">当前全城 '+traffic.cars.length+' 辆车'+(data.density===4&&traffic.peak?'，正值高峰':'')+'。高峰时段为游戏内 07:00–09:30 和 17:00–19:30。</p>'
    +'<div class="sep"></div><div class="flex">'+toggle('law','交通执法')+toggle('collision','碰撞车损')+toggle('reverse','倒车影像')+'</div>'
-   +'<p class="muted">游戏规则为市区限速 60 km/h，高架 100 km/h。持续超速记 2 分，闯红灯记 6 分。比赛和挑战中暂停执法。罚单只在游戏内模拟记账。</p>'
+   +'<p class="muted">游戏规则为市区限速 60 km/h，高架 100 km/h。持续超速记 2 分，闯红灯记 6 分。比赛和挑战中暂停执法。'+(career?'生涯罚款从余额扣除。':'自由模式的罚单只做记录。')+'</p>'
    +'<div class="roadLedger"><span>累计记分 <b>'+data.points+'</b></span><span>累计罚单 <b>¥ '+data.fines.toLocaleString()+'</b></span>'
    +(p.kind==='car'?'<span>车况 <b>'+Math.round((1-p.damage)*100)+'%</b></span>':'')+'</div>'
    +'<div class="flex">'+btn('close','继续游戏','strong')+btn('help','操作说明')+(p.kind==='car'&&p.damage>0?btn('repair',repairCost?'维修 ¥ '+repairCost:'免费维修'):'')+'</div>'
