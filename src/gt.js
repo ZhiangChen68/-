@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {makeTeslaCabin} from './tesla-cabin.js'
 import {makeShell} from './gt-shell.js'
-import {makeGTWheel} from './gt-wheel.js'
+import {makeRack} from './rack.js'
 import {makeGTGauges} from './gt-gauges.js'
 
 // Use a separate projection to keep instrumentation physically steady as the road FOV changes.
@@ -13,7 +13,7 @@ export function makeGT(){
  key.position.set(.66,.75,-.3);fill.position.set(-.34,.28,.6)
  cabin.add(new T.HemisphereLight(0xffeadd,0x8d8fa8,1.33),key,fill)
  const light={cabinNight:{value:0},interiorGlow:{value:new T.Color(0)}}
- const shell=makeShell(cabin,light),wheel=makeGTWheel(light),gauges=makeGTGauges()
+ const shell=makeShell(cabin,light),wheel=makeRack(light,false),gauges=makeGTGauges()
  wheel.position.set(836,-844,205)
  shell.core.add(gauges.group,wheel)
  let tesla,previous=0,player=null,aspect=0,shift=0,model=null
@@ -28,6 +28,7 @@ export function makeGT(){
    const pull=Math.max(0,shift*(i?1:-1))
    paddle.rotation.x=pull*.21;paddle.position.z=79+pull*19
   }
+  wheel.select(model)
   wheel.rotation.z=-p.steer*(.337+.047*Math.exp(-km/38))
   shell.pose(p,view,time,p.throttle)
   const bounce=Math.sin(time*32)*Math.min(1.1,km/180)

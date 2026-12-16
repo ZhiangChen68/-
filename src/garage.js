@@ -1,10 +1,13 @@
 import * as T from 'three'
 import {cars,sprint} from './cars.js'
+import {makeGT} from './gt.js'
+import {spawn} from './physics.js'
 import {key,icon} from './hud.js'
 
 // The garage has a single reusable drawing surface. Render on changes only.
-// Preview clones share geometry with the cars on the street.
-export function makeGarage(environment,getCar){
+// Borrow the parked model so added wheels, wings and material changes are
+// always identical to what the driver will see on the street.
+export function makeGarage(environment,getCar,effective,env,access){
  const studio=new T.Scene()
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
  const canvas=renderer.domElement
@@ -20,7 +23,7 @@ export function makeGarage(environment,getCar){
  lamp(-4,7,-2,0xffefd7,2.04)
  lamp(4,3,5,0x80d8ff,3.1)
  lamp(-1,2,6,0xffc08e,1.35)
- const models=new Map(),pictures=new Map()
+ const pictures=new Map()
  const platform=new T.Group()
  studio.add(platform)
  function ring(size,width,color,opacity,arc=Math.PI*2,start=0){
@@ -32,19 +35,26 @@ export function makeGarage(environment,getCar){
  ring(2.81,.009,0xe8faff,.11)
  const sweep=ring(3.013,.031,0x74ffe1,.95,1.4,1.85)
  const back=ring(3.013,.031,0x74ffe1,.76,1.4,5)
+ let draft=null,interior=false,cabin
  let root,selected=0,current,air,angle=-1.02,drag=null
  function draw(i,width,height,thumb=false){
   if(!width||!height)return
   const car=cars[i],rise=Math.max(0,car.height-1.5)
   const source=getCar(car)
-  source.animate({dt:0,speed:0,steer:0,time:0,brake:false,boost:false})
-  if(!models.has(car)){
-   const model=source.body.clone()
-   model.position.set(0,0,0);model.rotation.set(0,0,0)
-   models.set(car,model);studio.add(model)
+  const tuned=draft||effective(car),tone=tuned.mods.color||car.tint
+  source.animate({dt:0,speed:0,steer:0,time:0,brake:false,boost:false,car:tuned})
+  if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
+  if(interior){
+   cabin??=makeGT()
+   const visitor=spawn('car',0,0);visitor.car=tuned;visitor.rpm=3580;visitor.gear=tuned.ev?'D':'3';visitor.speed=25
+   renderer.clear()
+   cabin(renderer,studio,visitor,0,0,1,width/height,true,env)
+   return
   }
-  for(const [ref,obj] of models)obj.visible=ref===car
-  sweep.color.set(car.tint);back.color.set(car.tint)
+  const model=source.body,parent=model.parent,pos=model.position.clone(),rot=model.rotation.clone(),visible=model.visible
+  studio.add(model);model.visible=true
+  model.position.set(0,0,0);model.rotation.set(0,0,0)
+  sweep.color.set(tone);back.color.set(tone)
   platform.visible=!thumb
   const aspect=width/height,heading=thumb?-1.16:angle
   const span=Math.max(2.98+.73*rise,(thumb?5.91:6.52)/aspect)
@@ -52,8 +62,10 @@ export function makeGarage(environment,getCar){
   const target=(thumb?.7:.53)+.43*rise
   camera.position.set(dist*Math.sin(heading),target+dist*(thumb?.16:.166),-dist*Math.cos(heading))
   camera.aspect=aspect;camera.lookAt(0,target,0);camera.updateProjectionMatrix()
-  if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
-  renderer.render(studio,camera)
+  try{renderer.render(studio,camera)}finally{
+   studio.remove(model);parent?.add(model)
+   model.position.copy(pos);model.rotation.copy(rot);model.visible=visible
+  }
  }
  function preview(){
   if(!root)return
@@ -64,20 +76,33 @@ export function makeGarage(environment,getCar){
  const observer=new ResizeObserver(preview)
  function pick(index){
   selected=(index+cars.length)%cars.length
-  const spec=cars[selected],same=spec===current
-  root.style.setProperty('--paint',spec.tint)
+  const spec=effective(cars[selected]),same=cars[selected]===current
+  root.style.setProperty('--paint',spec.mods.color||spec.tint)
   root.querySelectorAll('.carOption').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)))
   root.querySelector('.spec').innerHTML=
    '<div class="carType"><i></i>'+(spec.brand?spec.brand+' · ':'')+spec.label+'</div><h2 class="'+(spec.code.length>7?'long':spec.code.length>5?'medium':'')+'">'+spec.code+'</h2><p>'+spec.description+'</p>'+
    '<div class="metrics"><div><small>游戏极速</small><strong>'+Math.round(spec.max*3.6)+'</strong> km/h</div>'+
    '<div><small title="铺装路面，未使用额外加速">0–100 km/h</small><strong>'+sprint(spec)+'</strong> s</div></div>'
-  root.querySelector('.driveBtn').innerHTML=(same?air?'继续飞行':'继续驾驶':air?'预选 '+spec.code:'驾驶 '+spec.code)+key('Enter')
+  const locked=access.cost(cars[selected])
+  root.querySelector('.tuneBtn').disabled=!!locked
+  root.querySelector('.driveBtn').innerHTML=locked?'购买 ¥ '+locked.toLocaleString():(same?air?'继续飞行':'继续驾驶':air?'预选 '+spec.code:'驾驶 '+spec.code)+key('Enter')
   preview()
  }
  function close(){
   observer.disconnect()
   if(drag&&canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id)
-  drag=null;root=null
+  if(draft)getCar(cars[selected]).customize(effective(cars[selected]).mods)
+  draft=null;interior=false;drag=null;root=null
+ }
+ function begin(node,car,model){
+  root=node;selected=cars.indexOf(car);angle=2.36;draft=model
+  const slot=root.querySelector('.studio');slot.appendChild(canvas)
+  observer.observe(slot)
+ }
+ function refresh(model,inside=false,view){
+  draft=model;interior=inside
+  if(view!=null)angle=view
+  preview()
  }
  function open(node,car,flying){
   root=node;current=car;air=flying;angle=-1.02
@@ -85,18 +110,18 @@ export function makeGarage(environment,getCar){
    '<div class="garageTitle">'+icon('car')+'我的车库<span>PUJIANG　/　GARAGE</span></div>'+
    '<div class="showFloor"><div class="spec" aria-live="polite"></div><div class="studio"><span>↔　拖动旋转</span></div></div>'+
    '<div class="carList">'+cars.map((v,i)=>
-    '<button class="carOption" style="--swatch:'+v.tint+'" data-action="pick'+i+'" aria-label="'+v.name+'">'+
-    '<span class="cardTop">'+key(i+1)+(v===car?'<em>'+(air?'已预选':'当前')+'</em>':'')+'</span>'+
+    '<button class="carOption" style="--swatch:'+(effective(v).mods.color||v.tint)+'" data-action="pick'+i+'" aria-label="'+v.name+'">'+
+    '<span class="cardTop">'+key(i+1)+(access.cost(v)?'<em class="price">¥ '+access.cost(v).toLocaleString()+'</em>':v===car?'<em>'+(air?'已预选':'当前')+'</em>':'')+'</span>'+
     '<span class="cardBottom"><strong>'+v.code+'</strong><span>'+(v.brand||v.label)+'</span></span></button>'
    ).join('')+'</div><div class="garageFoot"><div>'+key('←')+key('→')+' 选车　'+key('Esc')+' 返回</div>'+
-   '<small>'+(air?'在换乘站落稳后按 E 换车':'驾驶中按 1–8 快速换车')+'</small>'+
+   '<button class="soft tuneBtn" data-action="workshop">改装工坊</button>'+
    '<button class="driveBtn" data-action="useCar"></button></div>'
   root.querySelectorAll('.carOption').forEach((button,i)=>{
-   if(!pictures.has(i)){
+   if(!pictures.has(i)||pictures.get(i).mods!==effective(cars[i]).mods){
     draw(i,400,166,true)
     const pic=document.createElement('canvas');pic.width=400;pic.height=166
     pic.getContext('2d').drawImage(canvas,0,0)
-    pictures.set(i,pic)
+    pic.mods=effective(cars[i]).mods;pictures.set(i,pic)
    }
    button.insertBefore(pictures.get(i),button.lastChild)
   })
@@ -105,6 +130,7 @@ export function makeGarage(environment,getCar){
   pick(cars.indexOf(car));observer.observe(slot)
  }
  canvas.addEventListener('pointerdown',e=>{
+  if(interior)return
   canvas.setPointerCapture(e.pointerId)
   drag={id:e.pointerId,x:e.clientX,a:angle}
  })
@@ -114,5 +140,5 @@ export function makeGarage(environment,getCar){
   preview()
  })
  canvas.addEventListener('lostpointercapture',()=>{drag=null})
- return {open,close,pick,step:dir=>pick(selected+dir),get choice(){return cars[selected]}}
+ return {open,close,pick,begin,refresh,step:dir=>pick(selected+dir),get choice(){return cars[selected]}}
 }

@@ -264,6 +264,7 @@ export function porsche(body,m,kit){
   cyl(frame,chrome,.103*s,.265,2.405,.091,.091,.021,PI/2)
   cyl(frame,vent,.103*s,.265,2.363,.082,.082,.125,PI/2)
   cyl(frame,flame,.103*s,.265,2.577,.017,.069,.31,PI/2)
+  const startWing=frame.children.length
   // Swan neck: mount climbs ahead of the wing, hooking back onto its upper skin.
   const mount=[[1.895,.859],[1.998,.857],[1.978,1.107],[1.99,1.146],[2.048,1.17],[2.113,1.176],
    [2.092,1.202],[1.976,1.204],[1.946,1.191],[1.924,1.166],[1.903,1.094]]
@@ -281,6 +282,7 @@ export function porsche(body,m,kit){
   const plate=[[1.977,1.21],[1.999,1.26],[2.147,1.251],[2.313,1.268],[2.294,1.154],[2.201,1.142],[2.048,1.157]]
   for(const side of sides)facet(frame,paint,plate.map(([z,y])=>[s*.932+side*.009,y,z]))
   loft(frame,paint,[...plate,plate[0]].map(([z,y])=>sides.map(t=>[s*.932+t*.009,y,z])),s>0)
+  kit.collectWing(frame,startWing)
  }
  box(frame,vent,0,.17,0,1.50,.103,4.35)
  // Shield, script and recessed number plate.

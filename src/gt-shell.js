@@ -164,7 +164,7 @@ export function makeShell(scene,light){
   // The outer trim reaches ultrawide edges. Instruments always keep their aspect ratio.
   if(model!==p.car){
    model=p.car
-   stitching.set(model.id==='gt'?'#ff0000':model.tint)
+   stitching.set(model.stitch||(model.id==='gt'?'#ff0000':model.tint))
    bodyTint.set(model.paint??stitching)
   }
   const w=Math.max(.74,view*H/W),k=Math.min(w,1.04)

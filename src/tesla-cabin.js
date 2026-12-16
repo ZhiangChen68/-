@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {makeTeslaWheel} from './tesla-wheel.js'
+import {makeRack} from './rack.js'
 import {el,zone} from './hud.js'
 
 // The fixed trim is painted once. Steering, rear view and navigation update separately.
@@ -164,7 +164,7 @@ export function makeTeslaCabin(cabin,rearTexture,light){
  const glow=strip.mesh.material
  glow.alphaTest=0;glow.transparent=true;glow.depthWrite=false;glow.blending=T.AdditiveBlending
  const mirror=sideMirror(shell,rearTexture)
- const wheel=makeTeslaWheel(light)
+ const wheel=makeRack(light,true)
  wheel.position.set(620,-805,205);instruments.add(wheel)
  const screen=canvasLayer(instruments,606,352,989,529,98,1.5)
  screen.mesh.rotation.z=-.011
@@ -179,6 +179,11 @@ export function makeTeslaCabin(cabin,rearTexture,light){
   mirror.visible=view>=1.12
   instruments.scale.set(k,k,1)
   instruments.position.set(-836*k,-705*(1-k)+(p.brake?2:0)-2*p.throttle,0)
+  if(p.car.stitch){
+   glow.color.set(p.car.stitch).multiplyScalar(.64+night*.36)
+   panels.mesh.material.color.lerp(glow.color,.22)
+  }
+  wheel.select(p.car)
   wheel.rotation.z=-p.steer*(.4+.12*Math.exp(-km/38))
   if(snap||time>=next){
    display(screen.c,p,km,night>.52)

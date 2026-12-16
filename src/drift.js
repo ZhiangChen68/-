@@ -30,7 +30,7 @@ function sidePaint(paint,texture,s){
   c.restore()
  })
  const m=paint.clone()
- m.map=map;m.color.set(0xffffff)
+ m.name='DR-86 livery';m.map=map;m.color.set(0xffffff)
  return m
 }
 
@@ -178,6 +178,7 @@ export function drift(body,m,kit){
    box(frame,pearl,x*s,.46,2.302,w,.214,.006)
    box(frame,pearl,x*s,.543,-2.278,w,.165,.009)
   }
+  const startWing=frame.children.length
   // Twin pedestal track wing. Its feet sit on the trunk, clear of the glass.
   box(frame,trim,s*.65,.903,2.006,.107,.025,.237)
   facet(frame,trim,[p(.65,.91,1.936),p(.65,1.131,2.024),p(.65,1.13,2.176),p(.65,.91,2.082)])
@@ -188,6 +189,7 @@ export function drift(body,m,kit){
   loft(frame,paint,[...profile,profile[0]].map(([y,z])=>[p(.971,y,z),p(1.001,y,z)]),s<0)
   facet(frame,pearl,[p(1.003,1.167,1.941),p(1.003,1.168,2.004),p(1.003,1.238,2.287),p(1.003,1.201,2.266)])
   for(const z of [2.034,2.182])cyl(frame,chrome,s*1.004,1.127,z,.011,.011,.009,0,half,8)
+  kit.collectWing(frame,startWing)
  }
  for(let j=0;j<7;j++){
   const z=1.034+j*.068
@@ -221,8 +223,10 @@ export function drift(body,m,kit){
  cyl(frame,vent,-.69,.223,2.407,.095,.095,.009,half)
  hoop(frame,chrome,-.69,.223,2.41,.107,.006)
  hoop(frame,red,.525,.253,2.335,.042,.009)
+ const startWing=frame.children.length
  box(frame,trim,0,1.125,2.1,1.975,.054,.265,-.09)
  box(frame,metal,0,1.148,2.229,1.959,.033,.021,-.09)
+ kit.collectWing(frame,startWing)
  box(frame,stop,0,.862,2.281,.42,.018,.012)
  bake(frame)
  const halos=[-.649,.649].map(x=>bloom(body,'#ff1122',x,.719,2.36,.814,.394))

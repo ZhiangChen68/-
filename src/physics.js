@@ -68,6 +68,7 @@ export function fitCar(p,car){
 }
 function drive(p,i,dt,wet){
  const car=p.car
+ wet*=car.wetGrip??1
  if(p.park||!p.engine||p.opening>.08){
   p.speed=p.strafe=p.vx=p.vz=p.throttle=0
   p.steer*=Math.exp(-dt*12);p.roll*=Math.exp(-dt*8)
@@ -80,7 +81,7 @@ function drive(p,i,dt,wet){
  const drift=i('Space')
  p.steer=mix(p.steer,dir,1-Math.exp(-dt*(dir?8:11)))
  p.boost=i('ShiftLeft')&&gas&&p.charge>.005&&v>4
- p.charge=clamp(p.charge+dt*(p.boost?-.27:.055),0,1)
+ p.charge=clamp(p.charge+dt*(p.boost?-.27/(car.capacity??1):.055),0,1)
  p.throttle=mix(p.throttle,gas||reverse?.95:0,dt*9)
  p.brake=(reverse&&v>0)||(gas&&v<-.5)||drift
  if(p.brake&&(!drift||reverse)){v=sign(v)*max(0,s-car.braking*dt*(1-.16*wet))}
@@ -96,7 +97,7 @@ function drive(p,i,dt,wet){
  p.yaw-=yawSpeed*dt
  p.strafe=mix(p.strafe,-yawSpeed*s*(drift?car.slide:.072)*(1+.28*wet),1-Math.exp(-dt*(drift?3.8:8)*(1-.12*wet)))
  p.vx=-sin(p.yaw)*v+cos(p.yaw)*p.strafe;p.vz=-cos(p.yaw)*v-sin(p.yaw)*p.strafe
- p.roll=mix(p.roll,yawSpeed*s*.0026,dt*7)
+ p.roll=mix(p.roll,yawSpeed*s*.0026*(car.rollRate??1),dt*7)
 }
 function fly(p,i,dt){
  const dir=(+i('KeyD'))-(+i('KeyA')),gas=(+i('KeyW'))-(+i('KeyS'))

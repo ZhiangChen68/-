@@ -1,0 +1,39 @@
+.garageFoot .tuneBtn{margin-left:auto}
+button:disabled{opacity:.38;cursor:not-allowed}
+.cardTop .price{color:var(--o)}
+.tuningBody{margin-top:18px;display:grid;grid-template-columns:55fr 45fr;gap:clamp(15px,2.35vw,34px)}
+.tuneDisplay{min-width:0;display:flex;flex-direction:column;justify-content:space-between;border-radius:17px;background:radial-gradient(ellipse at 60% 52%,color-mix(in srgb,var(--paint) 25%,transparent),transparent 68%),linear-gradient(179deg,#0b1526 8%,#1b2a41 54%,#0f1c2f 54.3%,#0c1728 70%);border:1px solid #ffffff1c;overflow:hidden}
+.tuneHead{padding:17px 22px 0}
+.tuneHead small{color:var(--paint);font:800 11px Arial;letter-spacing:.15em;filter:brightness(1.25)}
+.tuneHead h2{font:italic 900 40px/1.1 Arial;letter-spacing:-.04em;margin-top:4px}
+.tuneDisplay .studio{height:min(33vh,24vw);min-height:185px}
+.tuneDisplay .studio span{right:14px}
+.tuneDisplay.inside .studio{height:auto;flex:1}
+.inside .studio span{display:none}
+.inside .studio canvas{cursor:default}
+.tuneReadout{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:10px;padding:16px 22px 18px;border-top:1px solid #ffffff1c;background:#08142975;font:600 13px Arial;color:#a5b4cb}
+.tuneReadout small,.tuneReadout em{display:block;margin:3px 0;font:12px 'Microsoft YaHei UI',sans-serif}
+.tuneReadout em{color:var(--a);font-size:11px}
+.tuneReadout strong{color:white;font:italic bold 26px Arial}
+.workTabs,.choices,.modRow,.plateInput{display:flex;align-items:center;gap:6px}
+.workControls{min-width:0}
+.workTabs{border-bottom:1px solid var(--line);justify-content:space-between}
+.workTabs button{position:relative;background:none;padding:13px 3px;color:#b9c6d8;font-size:clamp(12px,1.4vw,15px);font-weight:bold}
+.workTabs button.on{color:var(--a)}
+.workTabs .on:after{content:'';position:absolute;height:3px;width:100%;bottom:-2px;background:currentColor}
+#workFields{margin:21px 0;display:grid;gap:16px}
+.modRow>label{font-size:13px;flex:0 0 56px;letter-spacing:.01em;color:#e6ecf4}
+.choices{flex-wrap:wrap;flex:1}
+.choices button{padding:9px 12px;border-radius:8px;font-size:13px;color:#b3c5d8;border:1px solid #a9c4ed30;background:#accced08}
+.choices button:hover,.workTabs button:hover{color:white;border-color:#adfff0}
+.choices button.on{color:var(--a);background:#50ffe50e;border-color:#74ebddb5}
+.swatches button,.swatches input{width:33px;height:33px;padding:0;cursor:pointer;box-shadow:inset 0 0 0 2px #111d30;background:var(--swatch);border:1.5px solid transparent}
+.swatches button.on{box-shadow:inset 0 0 0 3px #132039;border-color:#fff;background:var(--swatch)}
+.swatches button:first-child{font-size:11px;color:white;text-shadow:0 1px 3px #071222}
+.swatches input{border:1px dashed #adc4d5;border-radius:8px;background:#162539;padding:2px}
+.plateInput{background:#0c1727;border:1px solid #7188a070;border-radius:9px;padding:7px 10px;max-width:175px;color:var(--a)}
+.plateInput input{border:0;border-left:1px solid #6f8a9c6e;color:white;padding-left:12px;background:none;width:120px;font:bold 18px Arial;letter-spacing:.11em;user-select:text}
+#explain,#cost{color:#93a9be;font-size:13px;line-height:1.7}
+#cost{margin-left:auto;color:var(--a)}
+@media(max-width:980px){.tuningBody{grid-template-columns:1fr 1fr}.choices button:not(.swatches button){padding:7px 8px;font-size:12px}.tuneReadout{padding:12px}.tuneReadout strong{font-size:21px}.tuneReadout{font-size:11px}.tuneHead h2{font-size:30px}#workFields{gap:10px}.tuneFoot{gap:8px}}
+@media(max-width:740px){.tuningBody{grid-template-columns:1fr;gap:9px}.tuneHead{display:none}.tuneDisplay .studio{min-height:160px;height:min(28vh,230px)}.tuneDisplay.inside .studio{flex:auto;height:min(46vw,250px)}.tuneReadout{padding:7px 15px}.tuneReadout strong{font-size:19px}#workFields{margin:12px 0}.tuneFoot{flex-wrap:wrap}.garageFoot .tuneBtn{margin:0}.tuneFoot button.soft{font-size:12px;padding:8px}#cost{font-size:11px}.tuneFoot .driveBtn{width:100%}}

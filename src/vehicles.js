@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {makeCosmetics} from './cosmetics.js'
 import {bodywork} from './bodywork.js'
 import {drift} from './drift.js'
 import {trail} from './trail.js'
@@ -123,7 +124,9 @@ function badge(p,x,y,z,w,h,label,bg,fg,ry=0) {
     c.font='bold 82px Arial, sans-serif';c.textAlign='center';c.textBaseline='middle';
     c.fillText(label,256,70,475);
   });
-  return mesh(p,new THREE.PlaneGeometry(w,h),led('white',{map}),x,y,z,0,ry);
+  const sign=mesh(p,new THREE.PlaneGeometry(w,h),led('white',{map}),x,y,z,0,ry)
+  if(/^P\s*J\s*•/.test(label))sign.name='license'
+  return sign
 }
 function contact(p,air) {
   const map=texture(128,128,c=>{
@@ -204,6 +207,12 @@ function wheels(body,m,{front=-1.407,rear=1.442,track=.90,backTrack=.93,radius=.
   };
 }
 
+function collectWing(frame,from){
+  let wing=frame.children.find(o=>o.name==='stockWing')
+  const pieces=frame.children.slice(from)
+  if(!wing){wing=new THREE.Group();wing.name='stockWing';frame.add(wing)}
+  wing.add(...pieces)
+}
 function coupe(body,m) {
   const {paint,trim,glass,chrome,rubber,vent,metal,red,white}=m;
   const lamps=led('#ff3739'),boost=led('#45e5ff',{transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
@@ -314,11 +323,13 @@ function coupe(body,m) {
     rail(frame,lamps,L,.025);
     rail(frame,red,L.map(([x,y,z])=>[x,y-.052,z]),.01);
     rail(frame,lamps,[[s*.521,.617,2.399],[s*.704,.617,2.399],[s*.857,.664,2.399]],.014);
+    const start=frame.children.length
     strut(frame,trim,[s*.522,.822,2.045],[s*.589,.996,2.158],.031,.042);
     rail(frame,trim,[[0,.992,2.15],[s*.69,.997,2.155],[s*.998,1.043,2.179]],.025);
     facet(frame,trim,[[0,.998,2.032],[s*.754,1.015,2.026],[s*1.009,1.048,2.125],
       [s*1.002,1.05,2.271],[s*.612,1.025,2.228],[0,1.017,2.227]],.033);
     box(frame,paint,s*.995,1.038,2.19,.033,.11,.239,-.104);
+    collectWing(frame,start)
     box(frame,metal,s*.583,.367,2.407,.412,.027,.031,0,0,-s*.058);
     box(frame,trim,s*.824,.403,2.388,.069,.239,.04,0,0,-s*.727);
     for(const x of [.471,.661]) {
@@ -531,15 +542,19 @@ function flightDeck(cockpit,m) {
 }
 
 const builders={gt:coupe,drift,trail,electric,model3,modely:modelY,porsche,ferrari}
-const kit={mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,wheels,std,led}
+const kit={collectWing,mesh,box,pod,cyl,hoop,strut,rail,loft,facet,sample,steps,bake,texture,badge,contact,bloom,wheels,std,led}
 
 export function makeVehicle(kind,id='gt') {
   const air=kind==='air',m=finishes(air);
   const body=new THREE.Group(),cockpit=new THREE.Group();
   body.name=air?'PJ-X4':id;cockpit.name=body.name+' interior';
   const exterior=air?tiltRotor(body,m):builders[id](body,m,kit),inside=air?flightDeck(cockpit,m):()=>{};
+  const wing=body.getObjectByName('stockWing')
+  if(wing)bake(wing)
   const parts=air?null:bodywork(body,id,m,kit)
-  return {body,cockpit,animate(state) {
+  const customize=air?null:makeCosmetics(body,id,m,kit)
+  return {body,cockpit,customize,animate(state) {
+    if(!air)customize(state.car?.mods)
     parts?.(state)
     if(!air)m.white.color.set(state.light==='off'?0x718398:state.light==='high'?0xffffff:0xe7fbff);
     exterior(state);inside(state);

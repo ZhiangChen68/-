@@ -14,6 +14,8 @@ import {missions,gates,medals,colors} from './routes.js'
 import {makeGT} from './gt.js'
 import {makeVehicle} from './vehicles.js'
 import {cars} from './cars.js'
+import {makeWorkshop} from './workshop.js'
+import {modBook,tune} from './mods.js'
 import {makeGarage} from './garage.js'
 import {tireMarks} from './effects.js'
 import {makeAudio} from './audio.js'
@@ -28,10 +30,20 @@ function init(){
  try{saved=JSON.parse(localStorage.getItem(storage)||'{}')}catch{}
  const records=Array.from({length:6},(_,i)=>Number.isFinite(saved?.best?.[i])?saved.best[i]:null)
  let selectedCar=cars.find(car=>car.id===saved?.car)||cars[0]
+ const mods=modBook(saved?.mods)
+ const effective=car=>tune(car,mods[car.id])
+ const access={
+  cost:()=>0,career:false,cash:0,
+  install(car,draft){
+   mods[car.id]=draft
+   if(car===selectedCar)fitCar(p,effective(car))
+   save();return true
+  }
+ }
  let quality=[0,1,2].includes(saved?.quality)?saved.quality:1
  let sound=false,first=false,savedSound=!!saved?.sound
  const climate=makeClimate(saved?.climate),env=climate.env
- function save(){try{localStorage.setItem(storage,JSON.stringify({quality,sound:sound||savedSound,best:records,car:selectedCar.id,climate:climate.data,driving:driving.data}))}catch{}}
+ function save(){try{localStorage.setItem(storage,JSON.stringify({quality,sound:sound||savedSound,best:records,mods,car:selectedCar.id,climate:climate.data,driving:driving.data}))}catch{}}
  const sky=mood(scene),world=solids(),city=buildCity(scene,world.addBox,sky.u),street=roads(scene,world.addBox,world.blocks,sky.u)
  makePlan(world.blocks)
  const traffic=makeTraffic(scene),showGates=gates(scene),audio=makeAudio()
@@ -45,7 +57,7 @@ function init(){
  const vehicles={car:getCar(selectedCar),air:makeVehicle('air')}
  for(const a of Object.values(vehicles)){scene.add(a.body);a.body.visible=a.cockpit.visible=false}
  cam.add(vehicles.air.cockpit)
- let garage
+ let garage,workshop
  function selectCar(spec){
   if(!spec)return
   if(spec!==selectedCar){
@@ -55,7 +67,7 @@ function init(){
    vehicles.car.body.visible=false
    scene.add(vehicles.car.body)
    selectedCar=spec
-   fitCar(p,spec)
+   fitCar(p,effective(spec))
    driving.reset(p)
    hudTick=1;save();audio.ping('mode')
   }
@@ -110,7 +122,7 @@ function init(){
  }
  function setPlayer(v,intro=false){
   stopHorn();hornButton.hidden=v.kind!=='car'
-  marks(null);p=v;fitCar(p,selectedCar);driving.reset(p);lastSafe={...p};yaw=p.yaw;look=intro?-.29:0;elev=intro?.045:0
+  marks(null);p=v;fitCar(p,effective(selectedCar));driving.reset(p);lastSafe={...p};yaw=p.yaw;look=intro?-.29:0;elev=intro?.045:0
   shake=0;landingView=0;liftTime=0;keys.clear();pointer=null;relax=0
   hudTick=1
  }
@@ -152,12 +164,13 @@ function init(){
  }
  function hot(a,b){return '<div>'+a.split(' ').map(key).join(' ')+'</div><label>'+b+'</label>'}
  function menu(next){
-  if(mode==='garage')garage.close()
+  const fromShop=mode==='workshop'
+  if(mode==='garage'||fromShop)garage.close()
   if(mode==='climate')weatherPanel.close()
   stopHorn();mode=next;keys.clear();pointer=null;liftTime=0;lag=0;hudTick=1
   const menuEl=el('menu')
   el('overlay').hidden=!mode;el('hud').hidden=!!mode
-  menuEl.classList.toggle('garage',mode==='garage')
+  menuEl.classList.toggle('garage',mode==='garage'||mode==='workshop')
   menuEl.classList.toggle('climate',mode==='climate')
   el('overlay').classList.toggle('climate',mode==='climate')
   if(!mode){lastFrame=performance.now();el('racebox').hidden=!m;return}
@@ -168,9 +181,16 @@ function init(){
    menuEl.scrollTop=0
    return
   }
-  if(mode==='garage'){
-   garage??=makeGarage(sky.day,getCar)
-   garage.open(el('content'),selectedCar,p.kind==='air')
+  if(mode==='garage'||mode==='workshop'){
+   garage??=makeGarage(sky.day,getCar,effective,env,access)
+   const choice=garage.choice
+   if(mode==='workshop'){
+    workshop??=makeWorkshop(garage,effective,access)
+    workshop.open(el('content'),choice)
+   }else{
+    garage.open(el('content'),selectedCar,p.kind==='air')
+    if(fromShop)garage.pick(cars.indexOf(choice))
+   }
    menuEl.scrollTop=0
    return
   }
@@ -219,6 +239,15 @@ function init(){
   if(mode==='map')drawMap(el('large'),p,m,index,traffic.cars,true)
  }
  function action(k){
+  if(mode==='workshop'){
+   const outcome=workshop.handle(k)
+   if(k==='close'||outcome){
+    menu('garage')
+    if(outcome==='saved')audio.ping('gate')
+   }
+   return
+  }
+  if(k==='workshop'&&mode==='garage'&&!access.cost(garage.choice)){menu(k);return}
   if(k==='road')k='driving'
   if(driving.control(k,p))return
   if(mode==='driving'&&driving.settings(k)){menu(mode);return}
@@ -265,6 +294,7 @@ function init(){
  addEventListener('keydown',e=>{
   const k=arrow[e.code]||e.code
   if(e.metaKey||e.altKey||e.ctrlKey&&!['ControlLeft','ControlRight'].includes(k))return
+  if(mode==='workshop'&&e.target.matches('input')&&k!=='Escape')return
   if(mode==='climate'&&e.target.matches('input')&&!bound[k])return
   if(k==='KeyJ'||(e.target===hornButton&&(k==='Enter'||k==='Space'))){
    e.preventDefault()
