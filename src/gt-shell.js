@@ -59,7 +59,8 @@ function cluster(core){
  skin(cabin,frame,dark,-16)
  const shape=contour.slice(2,-2)
  tube(cabin,shape.map(([x,y])=>[x,y,-24]),8,bronze)
- tube(cabin,shape.map(([x,y])=>[x,y-8,-20]),2,basic('#e8bc88'))
+ const rim=basic('#e8bc88')
+ tube(cabin,shape.map(([x,y])=>[x,y-8,-20]),2,rim)
  tube(cabin,frame.map(([x,y])=>[x,y,-10]),8,bronze,true)
  tube(cabin,frame.map(([x,y])=>[x,y,-4]),4,basic('#171414'),true)
  for(const s of [-1,1]){
@@ -72,14 +73,14 @@ function cluster(core){
  }
  // Behind the steering boss.
  place(cabin,new T.CylinderGeometry(152,172,52,48),dark,ax,850,30).rotation.x=Math.PI/2
- return {casing,paddles:[paddle(-1,core),paddle(1,core)]}
+ return {casing,rim,paddles:[paddle(-1,core),paddle(1,core)]}
 }
 
 // Start decoding with the city so the panels are ready when C is first pressed.
 const texture=new T.TextureLoader().load(atlasURL)
 texture.colorSpace=T.SRGBColorSpace
 texture.anisotropy=4
-export function makeShell(scene){
+export function makeShell(scene,light){
  const surface=basic(0xffffff,{map:texture,side:T.DoubleSide})
  const stage=new T.Group(),shell=new T.Group(),core=new T.Group()
  scene.add(stage)
@@ -96,11 +97,20 @@ export function makeShell(scene){
   const pigment={value:new T.Color()}
   mat.onBeforeCompile=shader=>{
    shader.uniforms.paintColor=pigment
-   shader.fragmentShader='uniform vec3 paintColor;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   Object.assign(shader.uniforms,light)
+   shader.fragmentShader='uniform vec3 paintColor,interiorGlow; uniform float cabinNight;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
     vec3 base=diffuseColor.rgb;
     float red=max(0.,base.r-max(base.g*2.0,base.b*1.4));
     diffuseColor.rgb=base+red*(paintColor-vec3(1.,0.,0.));
+    vec2 px=vec2(vMapUv.x*1672.,(1.-vMapUv.y)*941.);
+    float vent=abs(length(px-vec2(1525.,594.))-76.);
+    float door=abs(px.y-(710.-px.x*(.369-.00019*px.x)))+max(0.,px.x-275.);
+    float dash=abs(px.y-687.-(px.x-1520.)*.388)+max(0.,1522.-px.x);
+    float distanceToTrim=min(vent,min(door,dash));
+    float glow=.68*exp(-distanceToTrim*.68)+.066*exp(-distanceToTrim*.064);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.23,.326,.514),cabinNight);
+    diffuseColor.rgb+=interiorGlow*(glow+.045*red);
    `)
   }
   return pigment.value
@@ -132,7 +142,7 @@ export function makeShell(scene){
  patch(shell,glass,mirrorMat,28,(x,y)=>[1-x/115,(510-y)/118])
  tube(shell,glass.map(([x,y])=>[x,y,30]),2.6,basic('#251d22'),true)
  // Slim lip at the top of the lowered dash.
- const {casing,paddles}=cluster(core)
+ const {casing,paddles,rim}=cluster(core)
  const surround=basic(0x151014,{side:T.DoubleSide})
  patch(shell,[[-110,534],[-110,1030],[1810,1030],[1810,489],[1669,510],[1669,939],[2,939],[2,531]],surround,6)
  const camera=new T.PerspectiveCamera(57,1.24,.33,2700)
@@ -150,6 +160,7 @@ export function makeShell(scene){
   renderer.setRenderTarget(null)
  }
  function pose(p,view,time,load){
+  rim.color.set('#e8bc88').multiplyScalar(1.-light.cabinNight.value*.9).add(light.interiorGlow.value)
   // The outer trim reaches ultrawide edges. Instruments always keep their aspect ratio.
   if(model!==p.car){
    model=p.car
@@ -161,9 +172,9 @@ export function makeShell(scene){
   casing.scale.x=w/k
   inner.scale.set(k,k,1)
   inner.position.y=-(1-k)*490
-  const light=.78+.22*Math.max(0,.485*-Math.sin(p.yaw)+.875*Math.cos(p.yaw))
+  const exposure=.78+.22*Math.max(0,.485*-Math.sin(p.yaw)+.875*Math.cos(p.yaw))
   const shadow=p.y<15&&Math.abs(p.z-Math.round(p.z/960)*960)<14&&Math.abs(p.x)<570&&Math.abs(p.z)<986
-  chrome.setRGB(light,light*.985,light*.97).multiplyScalar(shadow?.64:1)
+  chrome.setRGB(exposure,exposure*.985,exposure*.97).multiplyScalar(shadow?.64:1)
   surface.color.lerp(chrome,.18)
   fender.color.copy(surface.color)
   nose.position.y=.9*Math.sin(time*9)*load

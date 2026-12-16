@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {atmosphere,headlights,reflection,halos} from './lighting.js'
 export const stations=[
  {x:-310,z:360,name:'外滩西岸'},{x:310,z:360,name:'东港公园'},
  {x:310,z:-360,name:'浦东中心'},{x:-310,z:-360,name:'北岸码头'}
@@ -8,7 +9,7 @@ export const H=(x)=>{const t=T.MathUtils.clamp((700-Math.abs(x))/460,0,1);return
 export const byBridge=(z)=>Math.round(z/960)*960
 export const overBridge=(x,z)=>Math.abs(x)<700&&Math.abs(z)<985&&Math.abs(z-byBridge(z))<14.5
 export const smoothRoad = (x,z)=>[Math.abs((Math.abs(x)-264)-240*Math.round((Math.abs(x)-264)/240)),Math.abs(z-240*Math.round(z/240))]
-export function surface(scene,blocks){
+export function surface(scene,blocks,uniforms){
  // Project the static skyline once. Sun shadows need no extra scene pass per frame.
  const atlas=document.createElement('canvas');atlas.width=atlas.height=2048
  const ctx=atlas.getContext('2d')
@@ -29,12 +30,27 @@ export function surface(scene,blocks){
  }
  const atlasMap=new T.CanvasTexture(atlas);atlasMap.flipY=false
  const ground=new T.ShaderMaterial({
- uniforms:{shadows:{value:atlasMap}},
+ uniforms:{...uniforms,shadows:{value:atlasMap}},
  vertexShader:`varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
  fragmentShader:`varying vec3 w;uniform sampler2D shadows;
+ ${atmosphere}
+ ${headlights}
+ ${reflection}
+ uniform float uBrake;
  float rand(vec2 a){vec3 p=fract(vec3(a.xyx)*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
  float n(vec2 p){vec2 u=fract(p);u=u*u*(3.-2.*u);vec2 i=floor(p);return mix(mix(rand(i),rand(i+vec2(1,0)),u.x),mix(rand(i+vec2(0,1)),rand(i+1.),u.x),u.y);}
  float line(float offset,float width,float aa){return 1.-smoothstep(width,width+aa,abs(offset));}
+ // The pool locations match the lamp poles below, including the wider bridge spacing.
+ float pool(vec2 dist){
+  vec2 d=dist/vec2(10.,15.);
+  return exp(-dot(d,d))+.32*exp(-3.6*dot(d,d));
+ }
+ float drops(vec2 p){
+  vec2 grid=floor(p);
+  float age=fract(uTime*1.76+rand(grid));
+  float r=length(fract(p)-.5)-age*.42;
+  return (1.-smoothstep(.003,.037,abs(r)))*(1.-age)*step(.45,rand(grid+1.));
+ }
  void main(){
  vec2 p=w.xz; float dist=distance(w,cameraPosition);
  vec2 d=abs(mod(vec2(abs(p.x)-264.,p.y)+120.,240.)-120.);
@@ -44,8 +60,10 @@ export function surface(scene,blocks){
  float noise=(n(p*.12)-.5)*.055+(rand(floor(p*18.))-.5)*.078*(1.-smoothstep(12.,70.,dist))+(n(p*1.52)-.5)*.042;
  vec3 col=vec3(.214,.222,.267)+noise;
  col+=vec3(.07,.048,.04)*(1.-smoothstep(.24,1.7,abs(mod(a+3.,6.)-3.)));
- col+=vec3(.20,.09,.04)*pow(max(0.,dot(normalize(p-cameraPosition.xz),normalize(vec2(.48,-.85)))),8.)*smoothstep(8.,46.,dist);
- bool bridge=w.y>.1;
+ float facing=dot(normalize(p-cameraPosition.xz),normalize(uSun.xz));
+ col+=mix(vec3(.106,.134,.148),vec3(.20,.09,.04),uDusk)*uSunlight*pow(max(0.,facing),8.)*smoothstep(8.,46.,dist);
+ bool bridge=w.y>.051;
+ bool paved=bridge||a<=13.;
  if(a>13.&&(!bridge||d.y>13.)){
   vec2 seam=abs(fract(p*.65)-.5);
   col=vec3(.545,.5,.52)+noise-(1.-smoothstep(.01,.03,min(seam.x,seam.y)))*.095*(1.-smoothstep(20.,110.,dist));
@@ -79,9 +97,49 @@ export function surface(scene,blocks){
  }
  if(w.y<.051){
   float light=texture2D(shadows,p/4096.+.5).r;
-  col*=mix(vec3(.50,.60,.77),vec3(1.),light);
+  col*=mix(vec3(.50,.60,.77),vec3(1.),1.-(1.-light)*uSunlight);
  }
- col=mix(col,vec3(.977,.714,.588),1.-exp(-dist*dist*.00000074));
+ // Diffuse sky, warm sodium pools and retroreflective lane paint.
+ float marking=paved?smoothstep(.485,.88,col.r):0.;
+ vec3 natural=col*mix(vec3(1.),vec3(.76,.816,.935),uCloud);
+ vec3 asphalt=col*vec3(.305,.4,.579);
+ asphalt+=vec3(.084,.098,.115)*marking;
+ col=mix(natural,asphalt,uNight);
+ float alongX=mod(abs(p.x)-264.,60.)-30.;
+ float alongZ=mod(p.y,60.)-30.;
+ float lamps=bridge?pool(vec2(d.y-10.85,mod(p.x+25.,50.)-25.)):
+   max(pool(vec2(d.x-11.75,alongZ)),pool(vec2(d.y-11.75,alongX))*step(264.,abs(p.x)));
+ vec3 sodium=vec3(.261,.161,.069)*lamps*uLit;
+ if(!paved&&abs(p.x)<220.)sodium+=vec3(.19,.11,.05)*uLit*(1.-smoothstep(0.,8.,abs(abs(p.x)-211.5)));
+ float beam=beamAt(w);
+ float sparkle=1.+noise*2.3;
+ col+=(sodium+vec3(.532,.625,.72)*beam*(.76+.55*marking))*sparkle;
+ if(uWet>.003 && dist<470.){
+  float flow=n(vec2(p.x*.44,p.y*2.8)+.02*uTime)-.5;
+  float ripple=n(p*5.1+uTime*.14)-.5;
+  float wave=flow*.55+ripple*.47+noise*1.4;
+  float film=smoothstep(.215,.70,n(p*.35)+flow*.2);
+  float fres=1.-smoothstep(.02,.82,abs((w.y-cameraPosition.y)/max(.1,dist)));
+  float gloss=uWet*(paved?1.:.25)*(.59+.41*film)*(1.-smoothstep(200.,470.,dist));
+  vec2 wobble=vec2(wave*.006,(flow+ripple)*.034)*(1.3-film*.63);
+  vec3 sky=uFog;
+  if(uReflect>.5)sky=reflectedColor(w,wobble);
+  float damp=gloss*(.235+.47*fres)*(1.-.47*marking);
+  col=mix(col,sky*vec3(.7,.756,.86)*sparkle,damp);
+  col+=gloss*(sodium*.38+vec3(.091,.164,.246)*beam);
+  if(paved&&dist<32.&&uRain>.01){
+   float ring=drops(p*1.95)+.67*drops(p*3.3+4.71);
+   col+=vec3(.115,.153,.174)*ring*uRain*(1.-smoothstep(6.,32.,dist));
+  }
+ }
+ if(uBrake>0.){
+  vec2 rel=p-uDriver.xy;
+  float behind=-dot(rel,uDriver.zw);
+  float side=abs(dot(rel,vec2(-uDriver.w,uDriver.z)));
+  vec2 tail=vec2((side-.72)*1.48,(behind-2.81)*.82);
+  col+=vec3(.58,.026,.044)*exp(-dot(tail,tail))*uBrake*step(1.,behind);
+ }
+ col=mix(col,uFog,fogMix(dist));
  gl_FragColor=vec4(col,1.);
  }`})
  for(const side of [-1,1]){
@@ -95,7 +153,8 @@ export function surface(scene,blocks){
   const deck=new T.Mesh(g,ground);deck.position.z=z;scene.add(deck)
  }
 }
-export function roads(scene,addBox,blocks){
+export function roads(scene,addBox,blocks,uniforms){
+ const glow=halos(scene,850),lights=[]
  const groups=new Map(), prims={
   block:new T.BoxGeometry(),crown:new T.DodecahedronGeometry(.5,0),pole:new T.CylinderGeometry(.5,.5,1,6),pine:new T.ConeGeometry(.5,1,7),arc:new T.TorusGeometry(20,.46,6,64)
  }
@@ -119,6 +178,7 @@ export function roads(scene,addBox,blocks){
  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  const steel=0x536176
  function lamp(x,z,tx,tz,b=0){
+  lights.push({x:x+tx*2.65,y:b+9.37,z:z+tz*2.65})
   make('pole',x,b+4.65,z,.14,9.3,.14,steel)
   make('pole',x,b+.6,z,.28,1.2,.28,0x384253)
   bar(V(x,b+8.7,z),V(x+tx*2.3,b+9.55,z+tz*2.3),.115,steel)
@@ -191,8 +251,9 @@ export function roads(scene,addBox,blocks){
     make('block',x-2.7*s,(tower+35)/2,u,.3,tower-35,2.8,0xffcb8a,true,null,true)
     addBox(x,u,5.6,4,tower+5,-5)
     make('block',x,tower+.33,u,1.3,.67,1.3,0xff3929,true,null,true)
+    lights.push({x,y:tower+.73,z:u,beacon:true})
     for(let j=-8;j<=8;j++)if(j){
-     bar(V(x,tower-4-Math.abs(j)*1.3,u),V(x+j*16,36,z+13.3*t),.25,0xffd6ab,false,.25,true)
+     bar(V(x,tower-4-Math.abs(j)*1.3,u),V(x+j*16,36,z+13.3*t),.25,0xffd6ab,true,.25,true)
     }
    }
    make('block',x,z===0?102:81,z,4.8,5,32,0xdbd0c0,false,null,true)
@@ -240,11 +301,22 @@ export function roads(scene,addBox,blocks){
   const m=new T.InstancedMesh(prims[g.type],g.glow?plain:lit,g.m.length)
   g.m.forEach((x,i)=>{m.setMatrixAt(i,x);m.setColorAt(i,col.setHex(g.c[i]))})
   m.computeBoundingSphere();scene.add(m)
+  if(g.glow||(g.type==='pole'&&g.clip))m.layers.enable(1)
   if(g.clip)chunks.push(m)
  }
  groups.clear()
- surface(scene,blocks)
- return (x,z,q,t)=>{
+ surface(scene,blocks,uniforms)
+ return (x,z,q,t,env)=>{
+  const lit=env.lit
+  plain.color.setRGB(.5+.5*lit,.51+.48*lit,.59+.4*lit)
+  if(lit>.025)for(const point of lights){
+   const r2=(point.x-x)**2+(point.z-z)**2
+   if(r2>470*470)continue
+   const attenuation=1-r2/(470*470)
+   glow.add(point.x,point.y,point.z,point.beacon?11:(6.3+env.haze*5+Math.sqrt(r2)*.022),
+    point.beacon?0xff2d36:0xffd290,lit*attenuation*(point.beacon?.98:.84))
+  }
+  glow.flush()
   for(const m of chunks){const c=m.boundingSphere.center;m.visible=(x-c.x)**2+(z-c.z)**2<[690,940,1300][q]**2}
   for(const b of pads){b.scale.setScalar(1.02+.15*(t%2)/2);b.material.opacity=1-(t%2)/2}
  }

@@ -69,10 +69,7 @@ function trim(c){
  line('M0 647L242 612','#f6ede7',3)
  paint('M0 784L100 720Q125 709 171 707L166 742L0 872Z',vertical(716,846,'#07090e','#353038','#101019'))
  line('M0 786L105 720L165 712','#86756d',5)
- // Thin continuous light strip, plus a soft shadow underneath the steering column.
- const led='M-5 613L251 575Q277 556 352 555Q932 544 1675 552'
- c.shadowColor='#1f8fff';c.shadowBlur=16
- line(led,'#549ce7',5);line(led,'#b7edff',2);c.shadowBlur=0
+ // Keep the steering column shadow on the unlit dashboard.
  const shade=c.createRadialGradient(614,839,105,614,824,324)
  shade.addColorStop(0,'#050609');shade.addColorStop(.5,'#05060997');shade.addColorStop(1,'#05060900')
  c.globalCompositeOperation='source-atop';c.fillStyle=shade;c.fillRect(0,480,1672,470)
@@ -104,8 +101,9 @@ function sideMirror(parent,rearTexture){
 
 // Driver display, in local screen coordinates. Reuse the HUD radar so its routes,
 // stations and moving traffic are always identical in both camera modes.
-function display(c,p,km){
+function display(c,p,km,dark){
  const label=(s,x,y,size,color='#1d2229',weight=500)=>{
+  if(dark&&x<252&&color!=='#fff')color=size>22?'#fff':'#bacbdd'
   c.fillStyle=color;c.font=weight+' '+size+'px Arial,"Microsoft YaHei UI",sans-serif'
   c.textBaseline='middle';c.textAlign='center';c.fillText(s,x,y)
  }
@@ -113,12 +111,13 @@ function display(c,p,km){
  panel(c,1,2,604,350,22,'#101013')
  panel(c,4,4,598,344,19,'#04060a')
  c.save()
- panel(c,15,15,576,322,9,gradient(c,0,15,0,337,'#ffffff','#f8f9fa','#e6e9ef','#d5d8dd'))
+ const bg=dark?['#192431','#182432','#16212e','#293b4e']:['#ffffff','#f8f9fa','#e6e9ef','#d5d8dd']
+ panel(c,15,15,576,322,9,gradient(c,0,15,0,337,...bg))
  c.clip()
  // Gear and speed above an animated lane guide.
  for(const [i,g] of ['R','N','D'].entries()){
   const active=p.gear===g
-  if(active)panel(c,30+i*28,29,26,26,6,'#20262b')
+  if(active)panel(c,30+i*28,29,26,26,6,dark?'#168673':'#20262b')
   label(g,43+i*28,43,17,active?'#fff':'#828691',700)
  }
  label(p.car.code,203,43,19,'#41444a',600)
@@ -140,8 +139,8 @@ function display(c,p,km){
  panel(c,-21,-7,42,2,1,'#181e27')
  panel(c,-19,36,38,y?3:4,2,p.brake?'#ff2417':'#871526')
  c.restore()
- const energy=p.boost?'#f78a25':'#128d69'
- panel(c,35,306,139,8,4,'#aeb6be')
+ const energy=p.boost?'#f78a25':dark?'#5af4d8':'#128d69'
+ panel(c,35,306,139,8,4,dark?'#536177':'#aeb6be')
  if(p.charge>0)panel(c,35,306,139*p.charge,8,4,energy)
  label(Math.round(p.charge*100)+'%',211,311,17,'#454953',700)
  c.fillStyle='#101826';c.fillRect(252,15,340,322)
@@ -151,13 +150,21 @@ function display(c,p,km){
  c.restore()
 }
 
-export function makeTeslaCabin(cabin,rearTexture){
+export function makeTeslaCabin(cabin,rearTexture,light){
  const group=new T.Group(),shell=new T.Group(),instruments=new T.Group()
  cabin.add(group);group.add(shell,instruments)
  const panels=canvasLayer(shell,1672,956,0,0,0)
  trim(panels.c)
+ // An additive strip follows the door onto the dash, behind the instruments.
+ const strip=canvasLayer(shell,1672,166,0,490,3)
+ const led='M-5 123L251 85Q277 66 352 65Q932 54 1675 62'
+ strip.c.shadowColor='#fff';strip.c.shadowBlur=24
+ stroke(strip.c,led,'white',5)
+ strip.c.shadowBlur=7;stroke(strip.c,led,'white',2)
+ const glow=strip.mesh.material
+ glow.alphaTest=0;glow.transparent=true;glow.depthWrite=false;glow.blending=T.AdditiveBlending
  const mirror=sideMirror(shell,rearTexture)
- const wheel=makeTeslaWheel()
+ const wheel=makeTeslaWheel(light)
  wheel.position.set(620,-805,205);instruments.add(wheel)
  const screen=canvasLayer(instruments,606,352,989,529,98,1.5)
  screen.mesh.rotation.z=-.011
@@ -165,13 +172,16 @@ export function makeTeslaCabin(cabin,rearTexture){
  let next=0
  function update(p,km,view,time,snap){
   const w=view*941/1672,k=Math.min(w,1.07)
+  const night=light.cabinNight.value
+  panels.mesh.material.color.setRGB(1-night*.895,1-night*.849,1-night*.728)
+  glow.color.set(0x559add).multiplyScalar(1-night).add(light.interiorGlow.value)
   shell.position.x=-836*w;shell.scale.x=w
   mirror.visible=view>=1.12
   instruments.scale.set(k,k,1)
   instruments.position.set(-836*k,-705*(1-k)+(p.brake?2:0)-2*p.throttle,0)
   wheel.rotation.z=-p.steer*(.4+.12*Math.exp(-km/38))
   if(snap||time>=next){
-   display(screen.c,p,km)
+   display(screen.c,p,km,night>.52)
    screen.texture.needsUpdate=true;next=time+.035
   }
  }

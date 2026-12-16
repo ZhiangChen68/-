@@ -14,6 +14,8 @@ void main(){
 }
 `
 const fragmentShader=`
+uniform float cabinNight;
+uniform vec3 interiorGlow;
 varying vec3 P,N;
 varying float id;
 varying vec2 st;
@@ -83,11 +85,13 @@ void main(){
   c*=.72+.28*cos(wheel*3.65);
   c+=sun*.38*bell((P.y-16.)/2.35)+sky*.22*bell((P.y-12.)/3.3);
  }
+ c*=mix(vec3(1.),vec3(.62,.72,.88),cabinNight);
+ c+=sqrt(interiorGlow)*(.11*max(0.,n.y)+.064*abs(n.x));
  gl_FragColor=vec4(max(c,0.),1.);
 }
 `
 
-export function makeTeslaWheel(){
+export function makeTeslaWheel(uniforms){
  const root=new T.Group()
  root.name='Tesla · steering wheel'
  const pos=[],normal=[],st=[],surface=[],indices=[]
@@ -200,7 +204,7 @@ export function makeTeslaWheel(){
   g.setAttribute(name,new T.Float32BufferAttribute(values,width))
  }
  g.setIndex(indices)
- root.add(new T.Mesh(g,new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide})))
+ root.add(new T.Mesh(g,new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide})))
 
  // Backlit switch pictograms and debossed horn label share a decal.
  const cv=document.createElement('canvas')

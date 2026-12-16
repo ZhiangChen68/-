@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {halos} from './lighting.js'
 
 // Right-hand lanes. A route consists of tangent straights and quarter circles,
 // indexed by distance so speed stays continuous when a car enters a corner.
@@ -10,6 +11,14 @@ const LAYOUT = [
   [2,5,-3,3,1,2], [3,6,2,7,-1,1], [3,7,-7,-2,-1,1]
 ];
 
+function junction(nodes,x,z){
+  const key=x+','+z
+  if(!nodes.has(key)){
+    const offset=((Math.abs(x)-264)/240*4+(z/240-1)*3+(x>0?6:0)+60)%30
+    nodes.set(key,{x,z,offset,owner:null})
+  }
+  return nodes.get(key)
+}
 function route(bank, spec, nodes) {
   const [a,b,north,south,turn] = spec;
   const x0=bank*(264+240*a), x1=bank*(264+240*b);
@@ -26,14 +35,9 @@ function route(bank, spec, nodes) {
     edges.push({x:x+17*dx-lane*dz,z:z+17*dz+lane*dx,dx,dz,s:length,straight:run-34});
     for(let j=240;j<=run;j+=240){
       const cx=x+j*dx, cz=z+j*dz;
-      if(cz%960===0) continue;
-      const key=cx+','+cz;
-      if(!nodes.has(key)){
-        const offset=((Math.abs(cx)-264)/240*4 + (cz/240-1)*3 + (cx>0 ? 6 : 0)+60)%30;
-        nodes.set(key,{x:cx,z:cz,offset,owner:null});
-      }
+      if(cz%960===0 && Math.abs(cx)<700) continue;
       const corner=j===run;
-      stops.push({s:length+j-17-22,node:nodes.get(key),ns:dz!==0,corner,
+      stops.push({s:length+j-17-22,node:junction(nodes,cx,cz),ns:dz!==0,corner,
         clearance:corner ? 14+radius*Q : 49});
     }
     length+=run-34+radius*Q;
@@ -279,12 +283,19 @@ export function makeTraffic(scene){
     }
   }
 
+  // Complete the street grid outside the NPC loops. Skip grade-separated ramps.
+  for(const side of [-1,1])for(let i=0;i<7;i++)for(let j=-7;j<8;j++){
+    if(i<2&&j%4===0)continue
+    junction(nodes,side*(264+240*i),240*j)
+  }
+  const glow=halos(scene,240)
   const group=new THREE.Group();
   group.name='滨江车流';
   scene.add(group);
   function inst(geometry,material,count){
     const batch=new THREE.InstancedMesh(geometry,material,count);
     batch.frustumCulled=false;
+    batch.layers.enable(1);
     batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     group.add(batch);
     return batch;
@@ -296,7 +307,11 @@ export function makeTraffic(scene){
   const rear=inst(lampShape(false),new THREE.MeshBasicMaterial({toneMapped:false}),cars.length);
   const shade=inst(new THREE.PlaneGeometry(3.15,6.55).rotateX(-Q).translate(0,.031,0),
     new THREE.MeshBasicMaterial({color:0x150e1e,map:gradient(false),transparent:true,opacity:.74,depthWrite:false}),cars.length);
-  const mobile=[...models.flat(),front,rear,shade];
+  const groundLight=inst(new THREE.PlaneGeometry(5.8,15.6).rotateX(-Q).translate(0,.018,-9.3),
+   new THREE.MeshBasicMaterial({color:0xa7d6ff,map:gradient(false),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),cars.length)
+  groundLight.layers.disable(1)
+  shade.layers.disable(1)
+  const mobile=[...models.flat(),front,rear,shade,groundLight];
   const red=new THREE.Color(0xe32615), brake=new THREE.Color(2.12,.085,.032);
   const m=new THREE.Matrix4(), tint=new THREE.Color();
   const poles=inst(signalMast(),trim,nodes.size*4);
@@ -329,8 +344,12 @@ export function makeTraffic(scene){
       if(obj.instanceColor)obj.instanceColor.needsUpdate=true;
     }
   }
-  function update(dt,time,player){
+  function update(dt,time,player,env){
     const x=player?.x??-255, z=player?.z??330;
+    const lit=env?.lit??0
+    front.material.color.setRGB(.36+.64*lit,.43+.55*lit,.51+.49*lit)
+    groundLight.visible=lit>.02
+    groundLight.material.opacity=.29*lit
     let n=0;
     for(const [a,b] of models) a.count=b.count=0;
     for(const car of cars){
@@ -345,14 +364,33 @@ export function makeTraffic(scene){
       rear.setMatrixAt(n,m);
       rear.setColorAt(n,car.brake?brake:red);
       shade.setMatrixAt(n,m);
+      groundLight.setMatrixAt(n,m)
+      if(lit>.02 && (car.x-x)**2+(car.z-z)**2<250**2){
+        for(const side of [-.57,.57]){
+          glow.add(car.x+2.34*car.dx+side*car.dz,.68,car.z+2.34*car.dz-side*car.dx,2.3,0xcee5ff,lit)
+          glow.add(car.x-2.26*car.dx+side*car.dz,.76,car.z-2.26*car.dz-side*car.dx,1.65,0xff2127,lit*(car.brake?.95:.58))
+        }
+      }
       n++;
     }
-    front.count=rear.count=shade.count=n;
+    front.count=rear.count=shade.count=groundLight.count=n;
     for(const obj of mobile){
       obj.instanceMatrix.needsUpdate=true;
       if(obj.instanceColor)obj.instanceColor.needsUpdate=true;
     }
     updateSignals(time,x,z);
+    if(lit>.02){
+      const pos=lamps.instanceMatrix.array
+      for(let i=0;i<lamps.count;i++){
+        const j=i*16,px=pos[j+12],pz=pos[j+14]
+        const d=Math.hypot(px-x,pz-z)
+        if(d>315 || (x-px)*pos[j+8]+(z-pz)*pos[j+10]<0)continue
+        lamps.getColorAt(i,tint)
+        const hue=tint.r<.5?0x23ff95:tint.g>.35?0xffbd29:0xff2919
+        glow.add(px,pos[j+13],pz,3.3+.019*d,hue,lit*(1-d/395))
+      }
+    }
+    glow.flush()
   }
   update(0,0,null);
   return {update,cars};

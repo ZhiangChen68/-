@@ -1,0 +1,89 @@
+/* Time, sky and lighting. Keep the road visible while previewing changes. */
+#climateHud{position:absolute;left:3.15%;top:calc(4.2% + clamp(54px,4.6vw,80px));height:34px;padding:0 10px;gap:8px;pointer-events:auto;border-radius:10px;color:#f4f8ff;font-size:13px;background:#0a162ac9;backdrop-filter:blur(8px);border:1px solid #ffffff31;white-space:nowrap}
+#climateHud:hover{background:#13273d;border-color:var(--a)}
+#weatherIcon{color:#ffd292}
+#gameTime{font:600 15px Arial;letter-spacing:.025em;font-variant-numeric:tabular-nums}
+#weatherName{color:#d2e4f5}
+#climateHud kbd{font-size:10px;min-width:17px;line-height:15px;color:#ccdeeb}
+#lampState,#wiperState{color:#7ffce2}
+#lampState{padding-left:8px;border-left:1px solid #ffffff30}
+#lampState.high{color:#72b9ff}
+#hud.gt #climateHud{left:calc(1.6% + 103px);top:1.6%;font-size:12px;color:#ffecd6;border-radius:7px}
+#hud.gt #climateHud kbd{display:none}
+#overlay.climate{justify-content:flex-start;background:linear-gradient(90deg,#040d1f54,transparent 69%);backdrop-filter:none;padding-left:clamp(16px,2.6vw,56px)}
+#menu.climate{width:min(384px,95vw);max-height:96vh;padding:22px;border-radius:20px;background:linear-gradient(152deg,#132640f7,#0a1326f5);backdrop-filter:blur(18px);border-color:#c4dcff4d;box-shadow:0 16px 60px #03061770;scrollbar-width:thin}
+.climate #close{top:17px;right:20px;min-width:33px;height:33px;padding:0 6px;border-radius:8px}
+.skyHeading,.dialTop,.ticks,.settingTitle,.skyFoot{display:flex;align-items:center}
+.skyHeading{gap:12px}
+.skyHeading h2{font-size:21px;line-height:28px}
+.skyHeading span,.dialTop span:last-child,.skyNote{font-size:12px;color:#a8bbd4}
+.sunDial{margin:16px 0 10px}
+.dialTop{gap:9px}
+#clockFace{font:italic 800 36px/1 Arial;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#skyGlyph svg{width:27px;height:27px;color:#ffc678}
+.dialTop span:last-child{margin-left:auto}
+#sunTime{display:block;width:100%;height:24px;appearance:none;background:transparent;cursor:pointer;outline-offset:2px;margin:5px 0 0;touch-action:pan-y}
+#sunTime::-webkit-slider-runnable-track{height:7px;border-radius:6px;background:linear-gradient(90deg,#444782,#ac87c8 19%,#ffd19a 26%,#72c8f0 40%,#65bced 61%,#ffb17f 74%,#6c67ae 82%,#444782)}
+#sunTime::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border:3px solid #fff;background:#203b54;box-shadow:0 0 0 2px #162440,0 0 9px #8afaeccc;border-radius:50%;margin-top:-4.5px}
+.ticks{justify-content:space-between;font:11px/1 Arial;color:#a7bdd4;padding:0 3px}
+.settingTitle{font-weight:600;font-size:14px;gap:8px;margin:13px 0 6px;color:#e5efff}
+.settingTitle span{display:flex;gap:4px}
+.settingTitle kbd,.skyFoot kbd,.dialTop kbd{font-size:10px;line-height:15px;min-width:17px;color:#b6cbdf;border-color:#ffffff45}
+.choices{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:5px}
+.choices button{border-radius:8px;white-space:nowrap;height:34px;padding:0 3px;font-size:13px;border:1px solid #dceaff24;background:#dcefff09;gap:5px}
+.choices svg{width:16px;height:16px}
+.choices button:hover{background:#ffffff1e}
+.choices [aria-pressed=true]{color:#8cffe6;background:#3ee5ca22;border-color:#69f0d991}
+.weather button{height:57px;flex-direction:column;font-size:12px}
+.weather svg{width:20px;height:20px}
+.ambient button{font-size:12px}
+.ambient i{width:9px;height:9px;background:var(--tone);border-radius:50%;box-shadow:0 0 8px var(--tone)}
+.skyFoot{gap:10px;margin-top:18px}
+.skyFoot button{flex:1;height:42px;padding:0;font-size:14px}
+.skyFoot .strong kbd{border-color:#18423777;color:#133930}
+@media(max-height:700px),(max-width:600px){
+ #menu.climate{padding:14px 18px}
+ .climate #close{top:12px;right:16px}
+ .settingTitle{margin:8px 0 4px;font-size:13px}
+ .choices button{height:30px}
+ .weather button{height:47px;gap:1px}
+ .sunDial{margin:9px 0}
+ #clockFace{font-size:29px}
+ .skyFoot{margin-top:12px}
+ .skyFoot button{height:36px}
+}
+@media(max-width:850px){
+ #climateHud{top:calc(4.2% + 47px);height:30px;font-size:12px}
+ #hud.gt #climateHud{top:calc(1.6% + 40px);left:1.6%}
+ #climateHud kbd,#hud.gt #weatherName{display:none}
+ #overlay.climate{padding-left:12px}
+}
+@media(max-height:575px),(max-width:600px){
+ #menu.climate{padding:12px 14px}
+ .skyHeading h2{font-size:18px}
+ .sunDial{margin:5px 0 7px}
+ #clockFace{font-size:25px}
+ #skyGlyph svg{width:22px;height:22px}
+ .carSettings{display:grid;grid-template-columns:auto 1fr;gap:7px 10px;margin-top:10px;align-items:center}
+ .carSettings .settingTitle{margin:0;gap:4px}
+ .ambient i{width:6px;height:6px}
+ .ambient button{font-size:11px;gap:3px}
+ .skyFoot{margin-top:10px}
+}
+@media(max-width:730px){
+ #hud:not(.gt) #upper{top:max(14%,calc(4.2% + 82px))}
+ #hud.gt #upper{top:max(12%,calc(1.6% + 76px))}
+}
+@media(max-width:600px){
+ #overlay.climate{justify-content:center;align-items:flex-end;padding:0 0 9px}
+ #menu.climate{max-height:72vh}
+}
+@media(max-width:480px){
+ .climate #close{right:12px}
+ .choices button{font-size:12px}
+ .choices.ambient button{font-size:11px}
+}
+@media(max-width:379px){
+ .brand div,.ambient i{display:none}
+ .carSettings{gap:6px}
+}

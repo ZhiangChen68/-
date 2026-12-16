@@ -64,7 +64,7 @@ export function fitCar(p,car){
  }
  transmission(p)
 }
-function drive(p,i,dt){
+function drive(p,i,dt,wet){
  const car=p.car
  let v=p.speed
  const s=abs(v),dir=(+i('KeyD'))-(+i('KeyA')),gas=i('KeyW'),reverse=i('KeyS')
@@ -74,7 +74,7 @@ function drive(p,i,dt){
  p.charge=clamp(p.charge+dt*(p.boost?-.27:.055),0,1)
  p.throttle=mix(p.throttle,gas||reverse?.95:0,dt*9)
  p.brake=(reverse&&v>0)||(gas&&v<-.5)||drift
- if(p.brake&&(!drift||reverse)){v=sign(v)*max(0,s-car.braking*dt)}
+ if(p.brake&&(!drift||reverse)){v=sign(v)*max(0,s-car.braking*dt*(1-.16*wet))}
  else if(gas)v+=dt*(acceleration(car,s)+(p.boost?car.boost:0))
  else if(reverse)v-=8*dt
  const edge=smoothRoad(p.x,p.z)
@@ -83,9 +83,9 @@ function drive(p,i,dt){
  v=sign(v)*max(0,abs(v)-dt*(rolling+s*.028+(drift?10:0)+(off?(.14*s+2)*car.dirt:0)))
  if(v>car.cruise&&!p.boost)v=max(car.cruise,v-dt*15)
  p.speed=v=clamp(v,-14,car.max)
- const yawSpeed=p.steer*clamp(s*.16,0,1)*sign(v)*(1.84*car.turn/(1+s*.034))*(drift?1.45:1)
+ const yawSpeed=p.steer*clamp(s*.16,0,1)*sign(v)*(1.84*car.turn/(1+s*.034))*(drift?1.45:1)*(1-.045*wet)
  p.yaw-=yawSpeed*dt
- p.strafe=mix(p.strafe,-yawSpeed*s*(drift?car.slide:.072),1-Math.exp(-dt*(drift?3.8:8)))
+ p.strafe=mix(p.strafe,-yawSpeed*s*(drift?car.slide:.072)*(1+.28*wet),1-Math.exp(-dt*(drift?3.8:8)*(1-.12*wet)))
  p.vx=-sin(p.yaw)*v+cos(p.yaw)*p.strafe;p.vz=-cos(p.yaw)*v-sin(p.yaw)*p.strafe
  p.roll=mix(p.roll,yawSpeed*s*.0026,dt*7)
 }
@@ -106,10 +106,10 @@ function fly(p,i,dt){
  p.pitch=mix(p.pitch,p.landed?0:-p.speed*.003,dt*4)
  p.roll=mix(p.roll,p.landed?0:-p.steer*(.09+abs(p.speed)*.006)-p.strafe*.012,dt*4.7)
 }
-export function move(p,i,dt,world,cars,bump){
+export function move(p,i,dt,world,cars,bump,wet=0){
  p.hitDelay=max(0,p.hitDelay-dt)
  const air=p.kind==='air'
- if(air)fly(p,i,dt);else drive(p,i,dt)
+ if(air)fly(p,i,dt);else drive(p,i,dt,wet)
  const s0=abs(p.speed)
  let x=p.x+p.vx*dt,z=p.z+p.vz*dt,y=p.y+p.vy*dt
  let hit=false

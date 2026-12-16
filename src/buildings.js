@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {atmosphere,headlights} from './lighting.js';
 
 // All districts share a facade atlas and a single shader. The geometry is
 // split by neighborhood and detail tier, never by individual window.
@@ -13,6 +14,17 @@ function facadeAtlas() {
   const a = document.createElement('canvas');
   a.width = a.height = 2048;
   const c = a.getContext('2d',{alpha:false});
+  // A separate emission atlas keeps stonework dark when windows light up.
+  const mask=document.createElement('canvas')
+  mask.width=mask.height=2048
+  const bulbs=mask.getContext('2d',{alpha:false})
+  function room(tile,x,y,w,h,color){
+    x+=512*(tile%4);y+=512*Math.floor(tile/4)
+    bulbs.fillStyle=color;bulbs.fillRect(x,y,w,h)
+    bulbs.fillStyle='#100c268c'
+    bulbs.fillRect(x+w*.48,y,1.4,h);bulbs.fillRect(x,y+h*.79,w,h*.22)
+    bulbs.fillStyle='#fff6c38f';bulbs.fillRect(x,y+1,w,1.5)
+  }
   function fill(x,y,w,h,col) {
     c.fillStyle = col;
     c.fillRect(x,y,w,h);
@@ -48,6 +60,10 @@ function facadeAtlas() {
         const l=x+[1,1,5,1][n], t=y+[1,3,5,5][n];
         const w=[30,31,22,31][n], h=[29,24,19,22][n];
         fill(l,t,w,h,on?pick(lit):pick(glass));
+        if(on||((x*13+y*3+n*11)%37)<4){
+          const color=['#ffaf5f','#ffe5b4','#ffd396','#87c3ff','#fff4db','#87e2ff']
+          room(n,l,t,w,h,color[((x/32|0)+(y/32|0)*7+n*3)%6])
+        }
         fill(l,t,w,3,'#151c3477');
         if (rnd()<.33) fill(l+1,t+3,w-2,Math.round(2+rnd()*10),on?'#80504266':'#b9c4dc38');
         if (on) {
@@ -84,6 +100,7 @@ function facadeAtlas() {
         }
         c.fillStyle='#fff2d6'; c.beginPath();c.moveTo(54,6);c.lineTo(74,6);c.lineTo(70,27);c.lineTo(58,27);c.fill();
         c.beginPath(); c.arc(64,65,39,PI,TAU); c.lineTo(103,128);c.lineTo(25,128);c.closePath();c.clip();
+        if(on)room(n,x+26,y+63,77,54,'#ffb84b')
         fill(24,24,80,104,on?'#ffd084':'#344052');
         fill(24,26,80,37,'#523f4588');
         for(let i=0;i<9;i++){
@@ -95,6 +112,7 @@ function facadeAtlas() {
         fill(20,120,88,8,'#57474f');
       } else {
         fill(25,22,78,95,'#fff6e2'); fill(29,25,70,90,'#8f8077');
+        if(on)room(n,x+34,y+29,60,82,'#ffb454')
         fill(34,29,60,82,on?pick(lit):pick(glass));
         fill(34,28,60,15,'#51495c88');
         fill(34,54,60,4,'#514956'); fill(62,25,4,88,'#514956');
@@ -150,9 +168,6 @@ function facadeAtlas() {
     c.save(); c.translate(256,256);c.rotate(i*PI/30);
     const w = i%5===0?14:5; fill(-w/2,157+(14-w)*4,w,53-(14-w)*4,'#40363a');c.restore();
   }
-  for(let i=0;i<2;i++) {
-    c.save();c.translate(256,256);c.rotate(i===0?1.3:3.7);fill(-8,-24,16,i===0?137:196,'#322e3b'); c.restore();
-  }
   circle(256,256,17,'#262537');
   tile(12,'#264148');
   for(const [r,col] of [[245,'#70f2f0'],[235,'#356064'],[196,'#f7f2d9'],[184,'#43656a']])circle(256,256,r,col);
@@ -171,13 +186,15 @@ function facadeAtlas() {
   c.restore();
   const map = new THREE.CanvasTexture(a);
   map.anisotropy = 2;
-  return map;
+  const rooms=new THREE.CanvasTexture(mask)
+  rooms.anisotropy=2
+  return {atlas:{value:map},rooms:{value:rooms}}
 }
 
-function cityMaterial() {
+function cityMaterial(uniforms) {
   return new THREE.ShaderMaterial({
     fog:true,
-    uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),atlas:{value:facadeAtlas()}},
+    uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),...uniforms,...facadeAtlas()},
     vertexShader:`
       #include <fog_pars_vertex>
       attribute vec4 paint;
@@ -206,7 +223,10 @@ function cityMaterial() {
       varying vec2 coords;
       varying vec3 norm;
       varying vec3 at;
-      uniform sampler2D atlas;
+      ${atmosphere}
+      ${headlights}
+      uniform float uHour;
+      uniform sampler2D atlas,rooms;
       vec3 sampleTile(float id,vec2 st) {
         vec2 cell=vec2(mod(id,4.),3.-floor(id*.25));
         vec2 u=(cell+fract(st)*.994+.003)*.25;
@@ -216,19 +236,23 @@ function cityMaterial() {
         float id=floor(surface.a+.5);
         vec3 tex=id<0.?vec3(1.):sampleTile(id,coords);
         vec3 n=normalize(norm);
-        vec3 sun=normalize(vec3(.48,.24,-.85));
-        float nd=dot(n,sun);
+        float nd=dot(n,uSun);
         vec3 ambient=vec3(.72,.74,.845) + vec3(.03,.055,.07)*n.x + vec3(.075)*n.y;
-        vec3 shade=ambient+vec3(.49,.34,.14)*max(0.,nd);
+        vec3 shade=ambient*(1.-uCloud*.22)+mix(vec3(.41,.416,.426),vec3(.49,.34,.14),uDusk)*max(0.,nd)*uSunlight;
+        shade=mix(shade,vec3(.148,.207,.333)+.06*n.x+.06*n.y,uNight);
         vec3 col=tex*surface.rgb*shade;
+        bool east=at.x>250.&&at.x<1035.&&at.z< -490.&&at.z> -1190.;
+        bool pearl=at.x>312.&&at.x<440.&&abs(at.z+600.)<62.;
         if(id==0.||id==1.||id==-3.||id==-4.) {
           vec3 ray=normalize(at-cameraPosition);
           vec3 reflected=reflect(ray,n);
           vec2 skyUV=vec2(.48+.44*dot(reflected,vec3(n.z,0.,-n.x)),clamp(.45+reflected.y*.52+at.y*.00048,.045,.995));
           vec3 sky=sampleTile(15.,skyUV);
-          float shine=max(0.,dot(reflected,sun));
+          sky=mix(sky,sky*vec3(.21,.34,.61),uNight);
+          sky*=1.-uCloud*.33;
+          float shine=max(0.,dot(reflected,uSun));
           float fres=pow(max(0.,1.-abs(dot(ray,n))),3.);
-          vec3 spec=vec3(1.,.74,.46)*(pow(shine,13.)*.38 + pow(shine,160.)*.78);
+          vec3 spec=vec3(1.,.77,.5)*(pow(shine,13.)*.38 + pow(shine,160.)*.78)*uSunlight;
           float blendAmt=id<0.?.37:.49;
           vec3 reflection=sky*surface.rgb+spec;
           if(id==-4.) {
@@ -238,16 +262,59 @@ function cityMaterial() {
             col=mix(col,reflection,blendAmt+fres*.27);
           }
         }
-        if(id>=0.&&id<6.5) {
+        if(id>=0.&&id<6.) {
           float lum=smoothstep(.61,.88,tex.r)*smoothstep(.12,.34,tex.r-tex.b);
           if(id<1.5) lum=max(lum,smoothstep(.71,.9,tex.g));
-          col=mix(col,tex*1.06,lum*.95);
+          col=mix(col,tex*1.06,lum*.95*(1.-uNight)*(.22+.78*uDusk));
+          if(uLit>.005){
+            vec2 tile=vec2(mod(id,4.),3.-floor(id*.25));
+            vec3 window=textureGrad(rooms,(tile+fract(coords)*.994+.003)*.25,clamp(dFdx(coords)*.25,-.008,.008),clamp(dFdy(coords)*.25,-.008,.008)).rgb;
+            col+=window*uLit*mix(.65,1.18,tex.r);
+          }
         }
+        if(id==6.)col+=uLit*(vec3(.19,.11,.042)*tex.r+tex*vec3(.92,.87,.71))*smoothstep(.24,.7,tex.r);
         if(id==-2.||(id>=8.&&id<=12.))col=tex*surface.rgb;
+        // The Bund gets amber uplights. Across the river, bands of coloured
+        // light climb the observation decks and wrap the glass crowns.
+        if(uLit>.005){
+          if(at.x< -278.&&at.x> -380.&&at.y>1.&&abs(n.y)<.9){
+            float foot=exp(-mod(at.y,8.)*.31);
+            float beam=pow(.5+.5*cos(at.z*.625+at.x*.12),3.);
+            col+=tex*vec3(.66,.412,.168)*(.35+foot+.37*beam)*uLit;
+          }
+          if(pearl&&at.y>11.){
+            vec3 neon=mix(vec3(1.,.12,.426),vec3(.26,.668,1.),.5+.5*sin(at.y*.025-uTime*.53));
+            float ring=.76+.24*sin(at.y*1.97+uTime*.49);
+            if(id==-4.)col+=neon*(.89+.49*abs(n.y))*ring*uLit;
+            if(id==-1.)col+=neon*.94*(.72+.25*n.x)*uLit;
+            if(id==-2.)col=mix(col,vec3(1.,.87,.75),uLit*.76);
+          }else if(east&&at.y>80.){
+            float wave=pow(.5+.5*sin(at.y*.036-uTime*.57),3.);
+            vec3 edge=mix(vec3(.13,.58,1.),vec3(.83,.267,1.),wave);
+            if(id==-3.)col+=edge*.81*uLit;
+            if(id==-2.&&at.x<720.)col=mix(col,edge+.3,uLit*.88);
+            if(at.x>565.&&at.x<690.&&at.z< -780.&&at.z> -900.)col+=edge*uLit*.18*(.65+.35*wave);
+          }
+        }
+        if(id==11.) {
+          vec2 dial=coords-.5;
+          for(int hand=0;hand<2;hand++){
+            float a=uHour*(hand==0?.5235988:6.2831853);
+            vec2 axis=vec2(sin(a),cos(a));
+            float r=length(dial-axis*clamp(dot(dial,axis),-.045,hand==0?.264:.384));
+            float aa=clamp(fwidth(r),.002,.036);
+            col=mix(col,vec3(.18,.145,.17),1.-smoothstep(.016,.016+aa,r));
+          }
+        }
+        float lamp=beamAt(at);
+        col+=lamp*(.225+.539*tex*surface.rgb)*vec3(.715,.835,1.);
         gl_FragColor=vec4(pow(max(col,vec3(0.)),vec3(2.2)),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        #include <fog_fragment>
+        #ifdef USE_FOG
+         float farLight=1.-.28*uLit*(1.-uHaze)*(east?.95:.54);
+         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogMix(vFogDepth*farLight));
+        #endif
       }
     `
   });
@@ -663,8 +730,8 @@ function plaza(b,near,x,z,rnd) {
   }
 }
 
-export function buildCity(scene,addBox) {
-  const material=cityMaterial();
+export function buildCity(scene,addBox,uniforms) {
+  const material=cityMaterial(uniforms);
   const groups=[];
   for(let side of [-1,1])for(let i=0;i<7;i+=2)for(let j=-8;j<8;j+=2){
     const shell=batch(),details=batch();
@@ -685,7 +752,7 @@ export function buildCity(scene,addBox) {
     }
     const city=bake(shell,material),near=bake(details,material);
     city.name='Jiangwan · City';near.name='Jiangwan · Details';
-    scene.add(city,near);
+    city.layers.enable(1);scene.add(city,near);
     groups.push({city,near,x:side*(504+i*240),z:240+240*j});
   }
   return {

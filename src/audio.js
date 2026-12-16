@@ -40,6 +40,22 @@ function createGraph(ctx){
   }
   const air=band('lowpass',420,.55), rumble=band('bandpass',145,1.3);
   const slide=band('bandpass',1850,1.7);
+  const rain=band('bandpass',2600,.62),spray=band('highpass',4100,.5),wipe=band('bandpass',580,2.1);
+  // Short, irregular impacts over the continuous sound of rainfall, synthesized
+  // once and looped. The loop duration differs from the wind noise bed.
+  const patter=gain(driving),drops=ctx.createBufferSource()
+  const rainBuffer=ctx.createBuffer(1,Math.round(ctx.sampleRate*5.3),ctx.sampleRate)
+  const wet=rainBuffer.getChannelData(0)
+  for(let i=0;i<690;i++){
+    const j=Math.floor(Math.random()*(wet.length-ctx.sampleRate*.047))
+    const frequency=(380+Math.random()**2*3200)*2*Math.PI
+    const strength=.04+Math.random()**4*.58
+    for(let k=0;k<ctx.sampleRate*.039;k++){
+      const sec=k/ctx.sampleRate
+      wet[j+k]+=strength*Math.sin(frequency*sec*(1+6*sec))*Math.exp(-sec*168)
+    }
+  }
+  drops.buffer=rainBuffer;drops.loop=true;drops.connect(patter);drops.start()
   noise.start();
 
   // The low harmonics give the coupe its engine note; rotor blade tones are
@@ -63,7 +79,8 @@ function createGraph(ctx){
   // Two reeds with a bright attack. Reuse the voices even for rapid taps.
   const horn=[tone([1,.75,.42,.59,.21,.24,.13,.09,.07],400,out),
               tone([1,.61,.53,.41,.24,.15,.12,.08],500,out)];
-  return {out,driving,air,rumble,slide,motor,intake,rotor,hub,flutter,rubber,horn};
+  return {out,driving,air,rumble,slide,motor,intake,rotor,hub,flutter,rubber,horn,
+          rain,spray,wipe,patter:patter.gain};
 }
 
 export function makeAudio(){
@@ -98,7 +115,7 @@ export function makeAudio(){
     }
   }
 
-  function update(dt,p,paused){
+  function update(dt,p,paused,env,first=false){
     if(!ctx || !enabled || ctx.state==='closed')return;
     const now=ctx.currentTime;
     if(sleeping!==!!paused){
@@ -115,6 +132,14 @@ export function makeAudio(){
     const flying=p.kind==='air', v=Math.abs(p.speed||0);
     const load=clamp(p.throttle||0), boost=p.boost?1:0, turn=clamp(Math.abs(p.steer||0));
     const wind=clamp(v/65), lift=clamp(Math.abs(p.vy||0)/12);
+    const rainfall=(env?.rain??0)*(env?.sheltered?.18:1)
+    const swish=first&&!flying?(env?.sweep??0):0
+    set(g.rain.freq,first?1420:2680,.12)
+    set(g.rain.level,rainfall*(first?.068:.105),.19)
+    set(g.patter,rainfall*(first?.145:.093),.14)
+    set(g.spray.level,flying?0:(env?.wet??0)*wind*(first?.018:.038),.11)
+    set(g.wipe.level,swish*.082,.031)
+    set(g.wipe.freq,380+swish*500,.04)
     set(g.air.level,.021+.24*wind**1.45+.08*boost+(flying ? .045 : 0),.16);
     set(g.air.freq,270+wind*1280+boost*970,.15);
 

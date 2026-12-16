@@ -537,5 +537,8 @@ export function makeVehicle(kind,id='gt') {
   const body=new THREE.Group(),cockpit=new THREE.Group();
   body.name=air?'PJ-X4':id;cockpit.name=body.name+' interior';
   const exterior=air?tiltRotor(body,m):builders[id](body,m,kit),inside=air?flightDeck(cockpit,m):()=>{};
-  return {body,cockpit,animate(state) { exterior(state);inside(state); }};
+  return {body,cockpit,animate(state) {
+    if(!air)m.white.color.set(state.light==='off'?0x718398:state.light==='high'?0xffffff:0xe7fbff);
+    exterior(state);inside(state);
+  }};
 }

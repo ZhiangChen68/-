@@ -12,7 +12,8 @@ export function makeGT(){
  const key=new T.DirectionalLight(0xffcc99,2.05),fill=new T.DirectionalLight(0xffe7dd,1)
  key.position.set(.66,.75,-.3);fill.position.set(-.34,.28,.6)
  cabin.add(new T.HemisphereLight(0xffeadd,0x8d8fa8,1.33),key,fill)
- const shell=makeShell(cabin),wheel=makeGTWheel(),gauges=makeGTGauges()
+ const light={cabinNight:{value:0},interiorGlow:{value:new T.Color(0)}}
+ const shell=makeShell(cabin,light),wheel=makeGTWheel(light),gauges=makeGTGauges()
  wheel.position.set(836,-844,205)
  shell.core.add(gauges.group,wheel)
  let tesla,previous=0,player=null,aspect=0,shift=0,model=null
@@ -32,7 +33,7 @@ export function makeGT(){
   const bounce=Math.sin(time*32)*Math.min(1.1,km/180)
   shell.stage.position.y=-30+bounce+(p.brake?2:0)-p.throttle*2
  }
- return function render(renderer,scene,p,time,dt,quality,view,enter){
+ return function render(renderer,scene,p,time,dt,quality,view,enter,env){
   const snap=enter||player!==p||model!==p.car
   model=p.car
   if(view!==aspect){
@@ -41,9 +42,13 @@ export function makeGT(){
   }
   shell.mirror(renderer,scene,p,time,quality,view,snap)
   const km=Math.round(Math.hypot(p.speed,p.strafe)*3.6)
+  const night=light.cabinNight.value=env.night*.85+env.lit*.15
+  light.interiorGlow.value.set(env.ambient??0).multiplyScalar(night)
+  key.intensity=2.05-night*1.52
+  fill.color.set(0xffe7dd).lerp(light.interiorGlow.value,night*.74)
   player=p
   shell.stage.visible=!model.tesla
-  if(model.tesla)tesla??=makeTeslaCabin(cabin,shell.rearTexture)
+  if(model.tesla)tesla??=makeTeslaCabin(cabin,shell.rearTexture,light)
   if(tesla)tesla.group.visible=!!model.tesla
   if(model.tesla)tesla.update(p,km,view,time,snap)
   else updateGT(p,time,dt,view,snap,km)

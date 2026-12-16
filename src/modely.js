@@ -58,7 +58,7 @@ export function modelY(body,m,kit){
  const rail=(mat,pts,r,n=Math.max(10,pts.length))=>kit.rail(frame,mat,pts,r,n)
  const stop=led('#fc2335',{side:T.DoubleSide})
  const marker=led('#af1221',{side:T.DoubleSide})
- const light=led('#e9fcff',{side:T.DoubleSide})
+ const light=white
  const boost=led('#6efbff',{side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
  // Longitudinal sections: width, centreline height, shoulder, belt, window sill width.
  const profile=[

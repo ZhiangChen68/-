@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>浦江飞驰 · PUJIANG DRIVE</title>
+<title>浦江飞驰 · 上海不夜城 1.1</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -24,6 +24,10 @@
     <button data-action="pause" aria-label="暂停与设置" title="暂停 Esc"><span data-icon="pause"></span></button>
    </nav>
   </header>
+  <button id="climateHud" data-action="climate" title="时间与天气 U" aria-label="时间与天气" aria-keyshortcuts="U">
+   <span id="weatherIcon"></span><time id="gameTime"></time><span id="weatherName"></span><kbd>U</kbd>
+   <span id="lampState" hidden></span><span id="wiperState" hidden></span>
+  </button>
   <div id="upper"><canvas width="600" height="82" id="compass"></canvas><div id="racebox" hidden></div></div>
   <div id="way" hidden></div>
   <div id="notice" role="status"></div>

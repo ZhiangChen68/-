@@ -18,6 +18,8 @@ void main() {
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
 }`
 const fragmentShader=`
+uniform float cabinNight;
+uniform vec3 interiorGlow;
 varying float f;
 varying vec3 n, p;
 varying vec2 st;
@@ -114,10 +116,14 @@ void main(){
    c+=(brush*.036+sin(p.x*.022)*.06)*soft;
  }
  // The cockpit is rendered directly over the game in sRGB.
+ if(f<11.5||f>13.5){
+  c*=mix(vec3(1.),vec3(.64,.71,.89),cabinNight);
+  c+=sqrt(interiorGlow)*(.095*pow(abs(N.x),2.)+.045*max(0.,-N.y));
+ }
  gl_FragColor=vec4(max(c,0.),1.);
 }`
 
-export function makeGTWheel(){
+export function makeGTWheel(uniforms){
  const root=new T.Group()
  root.name='GT-07 · Steering assembly'
  const pos=[],uv=[],norm=[],parts=[],index=[]
@@ -276,7 +282,7 @@ export function makeGTWheel(){
  const geo=new T.BufferGeometry()
  for(const [name,v,n] of [['position',pos,3],['normal',norm,3],['uv',uv,2],['finish',parts,1]])geo.setAttribute(name,new T.Float32BufferAttribute(v,n))
  geo.setIndex(index)
- const m=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide})
+ const m=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide})
  root.add(new T.Mesh(geo,m))
  return root
 }

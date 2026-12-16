@@ -1,6 +1,10 @@
 import * as T from 'three'
 import {buildCity} from './buildings.js'
 import {mood} from './sky.js'
+import {makeClimate} from './climate.js'
+import {makeClimateUI} from './climate-ui.js'
+import {makeRain,covered} from './rain.js'
+import {makeWindscreen} from './windscreen.js'
 import {stations,roads,H,overBridge} from './roads.js'
 import {spawn,fitCar,solids,move,clamp,dist,swapStation,mix} from './physics.js'
 import {makeTraffic} from './traffic.js'
@@ -24,11 +28,13 @@ function init(){
  let selectedCar=cars.find(car=>car.id===saved?.car)||cars[0]
  let quality=[0,1,2].includes(saved?.quality)?saved.quality:1
  let sound=false,first=false,savedSound=!!saved?.sound
- function save(){try{localStorage.setItem(storage,JSON.stringify({quality,sound:sound||savedSound,best:records,car:selectedCar.id}))}catch{}}
- const sky=mood(scene),world=solids(),city=buildCity(scene,world.addBox),street=roads(scene,world.addBox,world.blocks)
+ const climate=makeClimate(saved?.climate),env=climate.env
+ function save(){try{localStorage.setItem(storage,JSON.stringify({quality,sound:sound||savedSound,best:records,car:selectedCar.id,climate:climate.data}))}catch{}}
+ const sky=mood(scene),world=solids(),city=buildCity(scene,world.addBox,sky.u),street=roads(scene,world.addBox,world.blocks,sky.u)
  makePlan(world.blocks)
  const traffic=makeTraffic(scene),showGates=gates(scene),audio=makeAudio()
  const marks=tireMarks(scene)
+ const rain=makeRain(scene,sky.u)
  const fleet=new Map()
  function getCar(spec){
   if(!fleet.has(spec))fleet.set(spec,makeVehicle('car',spec.id))
@@ -52,7 +58,7 @@ function init(){
   }
   notify((p.kind==='air'?'下次换乘 · ':'')+spec.name,1500)
  }
- let paintGT,wasGT=false
+ let paintGT,windshield,wasGT=false
  const initial=()=>spawn('car',-255,422,0)
  let p=initial(),lastSafe=p,mode='',m=null,index=0,clock=0,active=false,top=0,result=null
  let time=0,lag=0,lastFrame=0,delta=0,hudTick=0,step=1/90
@@ -70,6 +76,7 @@ function init(){
   clearTimeout(stopToast);el('notice').textContent=s;el('notice').classList.add('shown')
   stopToast=setTimeout(()=>el('notice').classList.remove('shown'),len)
  }
+ const weatherPanel=makeClimateUI(climate,save,notify)
  const hornButton=el('horn'),hornInputs=new Set()
  function startHorn(id){
   if(mode||p.kind!=='car')return
@@ -140,15 +147,23 @@ function init(){
  function hot(a,b){return '<div>'+a.split(' ').map(key).join(' ')+'</div><label>'+b+'</label>'}
  function menu(next){
   if(mode==='garage')garage.close()
+  if(mode==='climate')weatherPanel.close()
   stopHorn();mode=next;keys.clear();pointer=null;liftTime=0;lag=0;hudTick=1
   const menuEl=el('menu')
   el('overlay').hidden=!mode;el('hud').hidden=!!mode
   menuEl.classList.toggle('garage',mode==='garage')
+  menuEl.classList.toggle('climate',mode==='climate')
+  el('overlay').classList.toggle('climate',mode==='climate')
   if(!mode){lastFrame=performance.now();el('racebox').hidden=!m;return}
   audio.update(0,p,true);el('notice').classList.remove('shown')
   menuEl.classList.toggle('compact',['pause','result','help'].includes(mode))
+  if(mode==='climate'){
+   weatherPanel.open(el('content'),p.kind==='air')
+   menuEl.scrollTop=0
+   return
+  }
   if(mode==='garage'){
-   garage??=makeGarage(scene.environment,getCar)
+   garage??=makeGarage(sky.day,getCar)
    garage.open(el('content'),selectedCar,p.kind==='air')
    menuEl.scrollTop=0
    return
@@ -169,7 +184,7 @@ function init(){
   }
   if(mode==='pause'){
    html=heading('P A U S E　/　'+(p.kind==='air'?'EV–X4':selectedCar.code),'已暂停')
-    +'<div class="flex">'+btn('close','继续游戏','strong')+btn('garage','车库')+btn('map','城市地图')+btn('race','挑战')+btn('help','操作说明')+'</div>'
+    +'<div class="flex">'+btn('close','继续游戏','strong')+btn('garage','车库')+btn('map','城市地图')+btn('race','挑战')+btn('climate','时间与天气')+btn('help','操作说明')+'</div>'
     +'<div class="sep"></div><div class="flex">画质 '
     +['流畅','均衡','精细'].map((label,i)=>btn('quality'+i,label,'soft'+(quality===i?' active':''))).join('')
     +btn('sound',icon(sound?'sound':'mute')+(sound?'有声':'静音'))+'</div>'
@@ -182,6 +197,8 @@ function init(){
     +hot('B','进入车库选车，飞行时可预选换乘车型')+hot('1–4','超跑 / 漂移街车 / 越野 SUV / 纯电轿跑')
     +hot('5–8','Model 3 / Model Y / 911 GT3 / F8 Tributo')
     +hot('J','汽车鸣笛，点按短鸣，按住长鸣，松开停止')
+    +hot('U','时间与天气，设置昼夜周期和氛围灯')+hot('N Y','切换时段 / 天气')
+    +hot('L K','开关大灯 / 切换远近光')+hot('T','切换雨刷速度，雨天默认自动开启')
     +hot('Shift','持续加速，松开后恢复能量')+hot('E','H 区停稳后换乘，其他位置打开地图')
     +hot('C','驾驶舱 / 跟车视角，拖动鼠标环顾')+hot('G M','挑战列表 / 城市地图')
     +hot('R','恢复到安全位置 / 重试挑战')+hot('V Esc','声音 / 暂停')+'</div>'+btn('pause','返回设置')+' '+btn('close','继续游戏','strong')
@@ -194,6 +211,10 @@ function init(){
   if(mode==='map')drawMap(el('large'),p,m,index,traffic.cars,true)
  }
  function action(k){
+  if(['time','weather','lights','beam','wipe'].includes(k)){
+   weatherPanel.shortcut(k,p.kind==='air')
+   return
+  }
   if(k.startsWith('pick')&&mode==='garage'){garage.pick(Number(k.slice(4)));return}
   if(k==='useCar'&&mode==='garage'){
    const choice=garage.choice
@@ -206,7 +227,7 @@ function init(){
   if(k.startsWith('enter')){start(Number(k.slice(-1)));return}
   if(k==='sound'){soundToggle();if(mode==='pause')menu(mode);return}
   if(k==='close'){if(result)clearMission();menu('');return}
-  if(['pause','help','race','map','garage'].includes(k)){menu(k);return}
+  if(['pause','help','race','map','garage','climate'].includes(k)){menu(k);return}
   if(k==='free'){clearMission();menu('');notify('自由探索');return}
   if(k==='retry'){if(m)start(m.id);else {setPlayer({...lastSafe});notify('已恢复到安全位置')}return}
   if(k==='resetplace'){clearMission();atPad(nearestPad());menu('');return}
@@ -225,12 +246,14 @@ function init(){
    audio.ping('mode');notify(p.kind==='air'?'已换乘 EV-X4 · 按住空格垂直起飞，X 下降':'已换乘 '+selectedCar.code+' · 按 W 出发')
   }
  }
- const bound={KeyB:'garage',KeyE:'swap',KeyC:'cam',KeyV:'sound',KeyR:'retry',Escape:'pause',KeyG:'race',KeyM:'map',KeyH:'help'}
+ const bound={KeyB:'garage',KeyE:'swap',KeyC:'cam',KeyV:'sound',KeyR:'retry',Escape:'pause',KeyG:'race',KeyM:'map',KeyH:'help',
+  KeyU:'climate',KeyN:'time',KeyY:'weather',KeyL:'lights',KeyK:'beam',KeyT:'wipe'}
  const arrow={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
  function gesture(){if(savedSound)soundToggle()}
  addEventListener('keydown',e=>{
   const k=arrow[e.code]||e.code
   if(e.metaKey||e.altKey||e.ctrlKey&&!['ControlLeft','ControlRight'].includes(k))return
+  if(mode==='climate'&&e.target.matches('input')&&!bound[k])return
   if(k==='KeyJ'||(e.target===hornButton&&(k==='Enter'||k==='Space'))){
    e.preventDefault()
    if(!e.repeat)startHorn(k)
@@ -256,6 +279,8 @@ function init(){
    if(mode==='garage'&&(k==='KeyA'||k==='KeyD'))garage.step(k==='KeyA'?-1:1)
    else if(mode==='garage'&&k==='Enter')action('useCar')
    else if(k==='KeyB'&&mode==='pause')action('garage')
+   else if(k==='KeyU'&&mode==='pause')action('climate')
+   else if(mode==='climate'&&['KeyC','KeyN','KeyY','KeyL','KeyK','KeyT'].includes(k))action(bound[k])
    else if(k==='Escape'||bound[k]===mode)action('close')
    else if(k==='KeyR'&&m)action('retry')
    else if(k==='KeyM'||k==='KeyG')action(bound[k])
@@ -296,10 +321,12 @@ function init(){
  canvas.addEventListener('pointerup',release);canvas.addEventListener('lostpointercapture',release)
  const pause=()=>{keys.clear();if(!mode&&time>.2)menu('pause');else stopHorn()}
  window.addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+ window.addEventListener('pagehide',save)
  canvas.addEventListener('webglcontextlost',()=>{el('boot').hidden=false;el('load').textContent='图形设备已重置，请刷新网页重新进入。'})
  const pos=new T.Vector3(),target=new T.Vector3(),offset=new T.Vector3(),anchor=new T.Vector3(),v=new T.Vector3()
  function renderView(){
   const air=p.kind==='air',veh=vehicles[p.kind],s=Math.abs(p.speed)
+  weatherPanel.hud(air)
   const gt=first&&!air
   if(gt!==wasGT)el('hud').classList.toggle('gt',gt)
   el('hud').classList.toggle('tesla',!!(gt&&p.car.tesla))
@@ -310,7 +337,7 @@ function init(){
   for(const a of Object.values(vehicles)){a.body.visible=a===veh&&!first;a.cockpit.visible=a===veh&&first&&air}
   veh.body.position.set(p.x,p.y,p.z)
   veh.body.rotation.set(p.pitch,p.yaw,p.roll,'YXZ')
-  veh.animate({...p,dt:delta,time,altitude:p.y})
+  veh.animate({...p,dt:delta,time,altitude:p.y,light:env.light})
   const fov=(gt?61:first?63:air?55:56)+Math.min(7,s*.096)+(p.boost?3:0)
   cam.fov=mix(cam.fov,fov,qt);cam.near=first?.055:.19;cam.updateProjectionMatrix()
   const shakeY=Math.sin(time*66)*shake*.075
@@ -333,11 +360,15 @@ function init(){
    world.cameraSafe(anchor,pos);cam.position.copy(pos);cam.lookAt(target)
    cam.rotateZ(p.roll*.11)
   }
-  sky(cam.position,time);street(p.x,p.z,quality,time);city.update(p.x,p.z,quality)
+  sky.update(cam,p,first,env);street(p.x,p.z,quality,time,env);city.update(p.x,p.z,quality)
+  rain(p,env,quality,canvas.height,first)
+  sky.reflect(renderer,scene,cam,p,quality,env)
   renderer.render(scene,cam)
   if(gt){
+   windshield??=makeWindscreen()
+   windshield(renderer,p,env,quality)
    paintGT??=makeGT()
-   paintGT(renderer,scene,p,time,delta,quality,cam.aspect,!wasGT)
+   paintGT(renderer,scene,p,env.time,delta,quality,cam.aspect,!wasGT,env)
   }
   wasGT=gt
  }
@@ -358,17 +389,28 @@ function init(){
  }
  function simulate(dt){
   time+=dt;shake=Math.max(0,shake-dt*2.6)
-  move(p,down,dt,world,traffic.cars,()=>{shake=1;audio.ping('bump')})
+  move(p,down,dt,world,traffic.cars,()=>{shake=1;audio.ping('bump')},env.wet)
   marks(p,down('Space'));updateRun(dt)
  }
  function tick(now){
   requestAnimationFrame(tick)
   const real=(now-lastFrame)/1000;lastFrame=now
+  if(mode==='climate'){
+   // Live preview without advancing the vehicle, AI, race timer or game clock.
+   delta=0
+   climate.update(clamp(real,0,.12),true)
+   traffic.update(0,time,p,env)
+   renderView()
+   if(hudTick){hudTick=0;hud(p,m,index,clock,top,traffic.cars,swapStation(p),nearRace(),goal(),selectedCar)}
+   return
+  }
   if(mode)return
   delta=clamp(real,0,.12);lag+=delta
   while(lag>=step&&!mode){lag-=step;simulate(step)}
   if(mode)return
-  traffic.update(delta,time,p);audio.update(delta,p,false)
+  climate.update(delta)
+  env.sheltered=covered(p)
+  traffic.update(delta,time,p,env);audio.update(delta,p,false,env,first)
   renderView();hudTick+=delta
   if(hudTick>=.035){hudTick=0;hud(p,m,index,clock,top,traffic.cars,swapStation(p),nearRace(),goal(),selectedCar)}
   if(real>.033&&real<1.1){slow+=delta;fast=0}else if(real<.021){fast+=delta;slow=0}
@@ -376,7 +418,7 @@ function init(){
   if(fast>7&&qualityScale<1){qualityScale=Math.min(1,qualityScale+.06);fast=0;resize()}
  }
  if(typeof __TESTS__!=='undefined'&&__TESTS__){
-  window.testGame={get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
+  window.testGame={climate,get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
  }
  setPlayer(initial(),true);tick(performance.now());el('boot').hidden=true
 }
