@@ -392,6 +392,48 @@ export function rollArches(frame,axles,arch,height,amount){
   if(changed){geo.computeVertexNormals();p.needsUpdate=true}
  }
 }
+// Join two differently sampled edges in the same finish. The reference mesh
+// comes first in the body shell. Record interpolation weights before bending
+// the shell so we can share both position and shading after final shaping.
+export function shareEdge(source,edge,target,border,span=0){
+ const links=[],src=source.geometry.attributes.position,dst=target.geometry.attributes.position
+ const line=new T.Line3(),p=new T.Vector3(),point=new T.Vector3()
+ for(const i of border){
+  p.fromBufferAttribute(dst,i)
+  let best=.000001,link
+  for(let k=1;k<edge.length;k++){
+   const a=edge[k-1],b=edge[k]
+   line.start.fromBufferAttribute(src,a)
+   line.end.fromBufferAttribute(src,b)
+   const t=line.closestPointToPointParameter(p,true)
+   const d=line.at(t,point).distanceToSquared(p)
+   if(d<best){best=d;link=[i,a,b,t]}
+  }
+  if(link)links.push([...link,span])
+ }
+ target.userData.seams??=[]
+ target.userData.seams.push({source,links})
+}
+function joinPaint(geometry){
+ const {position:p,normal:n}=geometry.attributes
+ const u=new T.Vector3(),v=new T.Vector3()
+ for(const [i,a,b,t,span] of geometry.userData.seams){
+  u.fromBufferAttribute(p,a).lerp(v.fromBufferAttribute(p,b),t)
+  p.setXYZ(i,u.x,u.y,u.z)
+  u.fromBufferAttribute(n,a).lerp(v.fromBufferAttribute(n,b),t).normalize()
+  if(u.dot(v.fromBufferAttribute(n,i))<0)u.negate()
+  n.setXYZ(i,u.x,u.y,u.z)
+  // Fade the boundary tangent across a curved return instead of concentrating
+  // the whole change of highlight on its first few millimetres.
+  for(let j=1;j<span;j++){
+   v.fromBufferAttribute(n,i-j)
+   if(v.dot(u)>.44){
+    v.lerp(u,1-T.MathUtils.smoothstep(j/span,0,1)).normalize()
+    n.setXYZ(i-j,v.x,v.y,v.z)
+   }
+  }
+ }
+}
 export function shapeSport(frame,id){
  // Apply the same continuous section change to lamps, vents and emblems.
  // Keep the suspension out of the transform to avoid distorting the tyres.
@@ -415,6 +457,14 @@ export function shapeSport(frame,id){
   }else{
    depth=z-(nose?-.072:.093)*smooth(u,1.643,2.36)
    depth+=nose?arc:-arc
+   // Cut back the light panel beneath the ducktail. Move the entire
+   // socket, four lamp rings and signal lenses with the painted recess.
+   if(z>1.735){
+    const outside=smooth(a,.279,.697)*smooth(z,1.735,2.284)
+    const side=smooth(a,.849,.997)
+    const bevel=smooth(y,.411,.642+.044*side)*(1-smooth(y,.779-.061*side,.818+.039*side))
+    depth-=outside*(.089*bevel*(1-.759*side)+.092*(1-smooth(y,.127,.423)))
+   }
   }
   // Narrow the outermost lip of the splitter and the duct shoulder,
   // without moving the inboard cabin or changing the wheel track.
@@ -440,6 +490,7 @@ export function shapeSport(frame,id){
   geo.computeVertexNormals();p.needsUpdate=true
   // Run the surface fit after shaping the nose, sill and wheel arches.
   for(const panel of geo.userData.panels||[])panelNormals(obj,...panel)
+  if(geo.userData.seams)joinPaint(geo)
  }
 }
 // The inlet perforations are one indexed mesh, including the recessed ribs.

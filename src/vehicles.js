@@ -109,12 +109,17 @@ function smoothCentre(frame,paint){
 }
 // Bake static parts into one indexed buffer per finish. Moving pieces stay separate.
 function bake(group) {
-  const byFinish=new Map();
+  const byFinish=new Map(), offsets=new Map();
   for(const node of [...group.children]) {
     if(!node.isMesh || node.material.map)continue;
     const m=node.material;
-    if(!byFinish.has(m)) byFinish.set(m,{p:[],norm:[],ix:[],panels:[]});
-    const {p,norm,ix,panels}=byFinish.get(m),off=p.length/3;
+    if(!byFinish.has(m)) byFinish.set(m,{p:[],norm:[],ix:[],panels:[],seams:[]});
+    const {p,norm,ix,panels,seams}=byFinish.get(m),off=p.length/3;
+    offsets.set(node,off);
+    for(const {source,links} of node.userData.seams||[]){
+      const base=offsets.get(source);
+      for(const [dst,a,b,t,span] of links)seams.push([off+dst,base+a,base+b,t,span]);
+    }
     node.updateMatrix();
     const g=node.geometry.applyMatrix4(node.matrix);
     if(node.userData.columns)panels.push([node.userData.columns,off,g.attributes.position.count]);
@@ -124,11 +129,12 @@ function bake(group) {
     else for(let i=0;i<g.attributes.position.count;i++)ix.push(i+off);
     group.remove(node);g.dispose();
   }
-  for(const [m,{p,norm,ix,panels}] of byFinish) {
+  for(const [m,{p,norm,ix,panels,seams}] of byFinish) {
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
     g.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));
     if(panels.length)g.userData.panels=panels;
+    if(seams.length)g.userData.seams=seams;
     g.setIndex(ix);mesh(group,g,m);
   }
 }

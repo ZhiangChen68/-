@@ -151,6 +151,37 @@ export function checkModels(){
   }
   const engine=id==='ferrari'
   if(engine||id==='porsche')check(frame.getObjectByName('steering wheel').getObjectByName('wheel badge')?.material.map,'steering badge')
+  if(engine||id==='porsche'){
+   // Trace the actual line of sight from behind. This catches reversed
+   // triangle winding or a trim strip hiding a stop light.
+   const cast=g.cast
+   body.updateWorldMatrix(true,true)
+   const topLamp=x=>{
+    const y=engine?.835:.7858-.0224*x*x
+    const origin=frame.localToWorld(frame.position.clone().set(x,y,3.7))
+    const aim=frame.localToWorld(frame.position.clone().set(x,y,1.8)).sub(origin).normalize()
+    cast.set(origin,aim)
+    const hit=cast.intersectObjects(frame.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent),false)[0]
+    const color=hit?.object.material.color
+    check(color?.r>.35&&color.g<color.r*.55,'stop strip hidden at x='+x)
+    return color.g
+   }
+   display({brake:false,light:'off'})
+   const dim=topLamp(-.12)
+   display({brake:true})
+   const sample=engine?[-.17,-.12,-.015,.015,.12,.17]:[-.671,-.422,-.07,.07,.422,.671]
+   for(const x of sample)check(topLamp(x)>dim+.07,'stop strip did not light')
+   const curved=frame.children.find(o=>o.geometry?.userData.seams)
+   check(curved?.geometry.userData.seams.length>=(engine?180:34),'rear panels not joined')
+   const {position:points,normal}=curved.geometry.attributes
+   const point=(a,i)=>frame.position.clone().fromBufferAttribute(a,i)
+   for(const [i,a,b,t] of curved.geometry.userData.seams){
+    const v=point(points,a).lerp(point(points,b),t)
+    check(v.distanceTo(point(points,i))<.00001,'open rear body seam')
+    const n=point(normal,a).lerp(point(normal,b),t).normalize()
+    check(Math.abs(n.dot(point(normal,i)))>.993,'highlight discontinuity')
+   }
+  }
   if(engine){
    const strip=frame.getObjectByName('shift lights').geometry
    for(const [rpm,engine,count] of [[900,true,0],[6550,true,150],[7900,true,270],[7900,false,0]]){

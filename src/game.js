@@ -854,7 +854,7 @@ function init(){
   if(fast>7&&qualityScale<1){qualityScale=Math.min(1,qualityScale+.06);fast=0;resize()}
  }
  if(typeof __TESTS__!=='undefined'&&__TESTS__){
-  window.testGame={party,navigator,property,get collection(){return collection},walk,racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
+  window.testGame={cast:new T.Raycaster(),party,navigator,property,get collection(){return collection},walk,racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
  }
  setPlayer(initial(),true);tick(performance.now());el('boot').hidden=true
 }

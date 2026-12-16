@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shareEdge} from './automotive.js'
 import {meshScreen} from './mesh-screen.js'
 
 // The body is cut all the way round each exhaust screen. The painted
@@ -18,23 +19,35 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
   [.874,.545,.673],[.889,.572,.73],[.901,.597,.749],
   [.913,.648,.724],[.917,.687,.687]
  ]
- return ({P,s,surface,line,mix,sat,hood,section,drl,tail})=>{
+ return ({P,s,surface,line,mix,sat,hood,section,drl,tail,returnEdge,quarter,bumperJoint})=>{
   const edge=section(tail)
   const shoulder=Math.abs(edge[9][0])
-  const fx=x=>x-.031*sat(x,.753,.917)
+  const fx=x=>x-.012*sat(x,.803,.917)
   const lip=steps(56,0,1,t=>{
-   const x=fx(.917*t),z=2.384-.027*t**4-.037*t**11
-   const y=.868-.049*t**6+.007*Math.sin(pi*t)
+   const x=fx(.917*t),z=2.384-.025*t*t-.038*t**8
+   const y=.868-.053*t**5+.006*Math.sin(pi*t)
    const foot=hood(t*shoulder,tail,0)
-   return [foot,P(x*.5+Math.abs(foot[0])*.5,mix(foot[1],y,.36),z-.094),P(x,y-.013,z-.062),
+   return [foot,P(mix(Math.abs(foot[0]),x,.44),foot[1]-.008,z-.141),P(x,mix(foot[1],y,.674)-.009,z-.079),
     P(x,y-.002,z-.019),P(x,y,z-.005),P(x,y-.012,z+.002),P(x,y-.049+.035*t**7,z-.003),
     P(x,y-.075+.051*t**7,z-.022+.008*t**7)]
   })
-  surface(paint,lip)
+  const deck=surface(paint,lip)
+  shareEdge(quarter.skin,quarter.border,deck,lip.map((r,i)=>i*r.length))
+  // The third brake lamp follows the crown of the rear lip. Its return flange
+  // overlaps the painted edge even when viewed parallel to the body.
+  const highBrake=steps(34,0,1,t=>{
+   const x=.213*t,z=2.384-.002*t*t,y=.844+.001*t*t,d=.011-.005*t**7
+   return [P(x,y+d,z-.013),P(x,y+d,z+.005),P(x,y+d*.582,z+.009),
+    P(x,y,z+.010),P(x,y-d*.582,z+.009),P(x,y-d,z+.004),P(x,y-d,z-.012)]
+  })
+  surface(lens,highBrake.map(r=>r.slice(0,3).reverse()))
+  surface(lens,highBrake.map(r=>r.slice(4).reverse()))
+  surface(lamp,highBrake.map(r=>r.slice(2,5).reverse()))
+  facet(shell,lens,highBrake.at(-1))
   const row=(x,low,high,open)=>{
    const inner=1-sat(x,.248,.354)
    const lowerPlate=1-sat(x,.234,.338)
-   const u=x/.917,b=2.366-.021*u*u,limit=sat(x,.85,.917)
+   const u=x/.917,b=2.366-.026*u*u,limit=sat(x,.838,.917)
    x=fx(x)
    const top=.791+.004*limit
    // A deep tray for the plate and a continuous return edge at each vent.
@@ -54,13 +67,15 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
     P(x,high,b-.022*open-tray)]
    for(const p of above){
     const dist=Math.hypot(p[1]-.711,Math.min(Math.abs(x-.598),Math.abs(x-.774)))
-    p[2]=mix(p[2]-.034*(1-sat(dist,.081,.118)),2.306+.005*(1-sat(p[1],.69,.796)),limit)
+    const cup=.087*(1-sat(dist,.075,.116))
+    const bowl=.028*sat(Math.abs(x),.033,.439)*sat(p[1],.508,.738)
+    p[2]=mix(p[2]-Math.max(cup,bowl),2.286+.013*(1-sat(p[1],.681,.79)),limit)
    }
    const below=[
     P(x,low,b-tray-.022*open),P(x,low-.004,b-tray-.005*open),P(x,low-.018,b-tray*.836),
-    P(x,.393+.035*limit,b-.032*lowerPlate),P(x,.366,b-.008),P(x,.346-.063*limit,b-.004),
-    P(x,.242-.046*limit,b-.011),P(x,.155,b-.024)]
-   for(const p of below)p[2]=mix(p[2],2.311+.012*(1-sat(p[1],.425,.678)),limit)
+    ...steps(5,0,1,t=>P(x,mix(low-.018,.393+.035*limit,t),b-mix(tray*.836,.032*lowerPlate,t))).slice(1),P(x,.366,b-.008),P(x,.346-.063*limit,b-.004),
+    P(x,.231-.014*limit,b-.011),P(x,.152+.038*limit,b-.024)]
+   for(const p of below)p[2]=mix(p[2],2.299+.023*(1-sat(p[1],.425,.678)),limit)
    return {above,below}
   }
   const center=steps(42,0,.374,x=>row(x,.44,.44,sat(x,.35,.463)))
@@ -77,35 +92,66 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
   mesh(core,s)
   for(const end of [0,1])surface(mask,wings.map((r,i)=>[end?r.above.at(-1):r.below[0],core[i].at(-end)]))
   surface(mask,panels.map(({above})=>{
-   const [x,y,z]=above[0],q=x/fx(.917)
-   return [above[0],[x,y-.014+.014*q**8,z+.005],[x,.788+.007*q**6,2.362-.056*q**6]]
+   const [x,y,z]=above[0],q=Math.abs(x)/fx(.917)
+   const depth=2.36-.054*q**6
+   return [[x,y-.001,z],[x,y-.014+.014*q**8,z+.005],
+    [x,.78+.012*q**6,depth-.019],[x,.786+.008*q**6,depth],[x,.812,depth-.016]]
   }))
   const outer=wings.at(-1)
   const perimeter=[...outer.below].reverse().concat(outer.above.slice(0,-1).reverse())
   const outline=lip.at(-1)
-  perimeter.push(...outline.slice(0,-1).reverse())
+  perimeter.push(...outline.slice().reverse())
   // Register each existing profile knot on both sides of the junction.
   // Extra subdivisions on the flatter parts keep a smooth sweep at the tip.
-  const keys=[17,16,15,14,13,12,11.87,11.791,11.69,11.58,11.515,11.43,
-   11.34,11.26,11.207,11.12,11.06,11,10.93,10.84,10.64,10.38,10,9.5,9]
+  const keys=[17,16,15,14,13,12.788,12.573,12.361,12.156,12,11.931,11.88,11.83,11.801,11.78,
+   11.731,11.661,11.579,11.476,11.342,11.19,11,10.943,10.877,10.808,10.71,10.589,10.335,10,9]
+  const prev=section(tail-.001)
   const corner=perimeter.map(([x,y,z],i)=>{
    const k=keys[i],j=Math.floor(k)
    const target=edge[j].map((v,n)=>mix(v,edge[j+1][n],k-j))
-   const curl=1-sat(i,16,24),roll=1-sat(i,17,23)
-   return steps(15,0,1,t=>{
-    const bend=mix(t,Math.sin(t*pi*.5),curl)
-    return [mix(x,target[0],bend)+s*.001*roll*Math.sin(t*pi),mix(y,target[1],t),mix(z,tail,mix(t,1-Math.cos(t*pi*.5),roll))]
+   const roll=1-sat(i,20,29)
+   const u=Math.abs(target[0]),a=Math.abs(x),outer=mix(a,u,.59)
+   const p1=P(outer,y+.002*roll,z-.005*roll)
+   const p2=target.map((v,n)=>v+(v-mix(prev[j][n],prev[j+1][n],k-j))*(z-tail)*495)
+   return steps(21,0,1,t=>{
+    const q=1-t
+    return [x,y,z].map((v,n)=>q*q*q*v+3*q*t*(q*p1[n]+t*p2[n])+t*t*t*target[n])
    })
   })
-  surface(paint,corner)
+  const bridge=surface(paint,corner)
+  const cols=corner[0].length
+  // Project the oblique shut line across the shoulder instead of letting the
+  // crease follow an arbitrary tessellation row around the ducktail.
+  const joint=steps(cols-2,cols-2,0,j=>{
+   const height=([x,y,z])=>.761+.193*(z-tail)-y
+   let k=0
+   while(k<corner.length-2&&height(corner[k+1][j])>0)k++
+   const a=corner[k][j],b=corner[k+1][j],u=height(a)/(height(a)-height(b))
+   const [x,y,z]=a.map((v,i)=>mix(v,b[i],u))
+   return [x+s*.0017,y,z+.0009]
+  })
+  line(ink,bumperJoint.concat(joint),.0016)
+  shareEdge(quarter.skin,quarter.border,bridge,corner.map((r,i)=>(i+1)*cols-1),9)
+  shareEdge(deck,outline.map((p,i)=>outline.length*(lip.length-1)+i),bridge,outline.map((p,i)=>(corner.length-1-i)*cols))
+  // A single sweep along the exact lower edge of the quarter panel and the
+  // bumper returns under the car. No overlapping shells at the two corners.
+  const base=returnEdge.concat(corner[0].slice(0,-1).reverse())
+  const turn=base.map(([x,y,z],i)=>{
+   const t=sat(i,returnEdge.length-1,base.length-1)
+   const point=(shift,h)=>[x+s*shift*Math.cos(half*t),h,z+shift*Math.sin(half*t)]
+   return [[x,y,z],point(.004,y-.001),point(.006,y-.008),
+    point(-.011,y-.032),point(-.039,.104),point(-.165,.101)]
+  })
+  surface(carbon,turn)
+  facet(shell,carbon,turn[0])
   // Recessed projector and a toroidal light guide. Each ring has its own
   // reflector, lens, gasket, and a clear top coat spanning the housing.
-  const yRing=x=>.707+(x-.598)*.036
-  const ringPath=x=>steps(40,0,2*pi,t=>P(x+.039*Math.cos(t),yRing(x)+.039*Math.sin(t),2.398-.015*x))
+  const yRing=x=>.704+(x-.598)*.021
+  const ringPath=x=>steps(40,0,2*pi,t=>P(x+.039*Math.cos(t),yRing(x)+.039*Math.sin(t),2.354-.019*x))
   kit.signals(shell,s,drl.map(([x,y,z])=>[x,y+.005,z-.019]),ringPath(.774),ringPath(.598),.009)
   for(const x of [.598,.774]){
-   const y=yRing(x),z=2.338-.015*x
-   cyl(shell,mask,s*x,y,z,.086,.091,.061,half,0,52)
+   const y=yRing(x),z=2.296-.019*x
+   cyl(shell,mask,s*x,y,z-.017,.087,.089,.093,half,0,52)
    hoop(shell,carbon,s*x,y,z+.031,.08,.006)
    cyl(shell,lens,s*x,y,z+.03,.076,.076,.007,half,0,52)
    hoop(shell,lensEdge,s*x,y,z+.041,.0715,.0039)
@@ -126,26 +172,29 @@ export function f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows}){
   })
   surface(mask,recess)
   surface(metal,steps(16,.008,.182,x=>[P(x,.765,2.354),P(x,.749+.005*x,2.359),P(x,.745,2.351)]))
-  line(ink,[P(0,.552,2.369),P(.232,.552,2.368),P(.305,.552,2.363)],.0049)
+  surface(mask,steps(20,0,.261,x=>[P(x,.561,2.344),P(x,.561,2.36),P(x,.551,2.357),P(x,.549,2.331)]))
   // Raised black valance, recessed mesh, then a thin carbon bridge down to
   // the undertray. The pipes have an open bore and a rolled stainless edge.
-  const diffuser=steps(60,0,1,t=>{
-   const x=t*.966,v=sat(t,.243,.342),down=sat(t,.756,.969)
-   const y=.348+.041*v-.195*down,z=2.352-.032*t**8
-   return [P(x,y-.005,z-.044),P(x,y,z+.003),P(x,y-.014,z+.014),P(x,.224-.071*down,z+.009),
-    P(x,.183-.02*down,z+.016),P(x,.117,z-.041),P(x,.108,z-.286)]
+  const end=turn.at(-1)
+  const cap=[end[0],...end]
+  const diffuser=steps(64,0,1,t=>{
+   const x=t*fx(.917),v=sat(x,.225,.346),down=sat(x,.714,.914)
+   const y=.348+.041*v-.199*down,z=2.352-.031*t**8
+   const strip=[P(x,y-.005,z-.044),P(x,y,z+.003),P(x,y-.014,z+.017),P(x,.224-.04*down,z+.012),
+    P(x,.175,z+.021),P(x,.11,z-.039),P(x,.103,z-.273)]
+   const blend=sat(t,.861,1)
+   return strip.map((p,i)=>p.map((v,j)=>j===0?v:mix(v,cap[i][j],blend)))
   })
   surface(carbon,diffuser)
-  line(trim,diffuser.map(r=>r[4]),.007)
-  facet(shell,carbon,diffuser.at(-1))
-  const vents=steps(34,0,1,t=>steps(6,0,1,v=>{
-   const x=.454+.435*t-.033*v*t-.024*(1-v)*(1-t),h=.218+.084*v-.036*t**6*v
-   return P(x,h,2.367-.017*t**5+.006*v)
+  line(trim,diffuser.map(r=>r[4]),.006)
+  const vents=steps(36,0,1,t=>steps(6,0,1,v=>{
+   const x=.457+.376*t-.081*v*t-.012*(1-v)*(1-t),h=.202+.107*v-.028*t**6*v
+   return P(x,h,2.373-.025*t**4+.006*v)
   }))
   mesh(vents,s)
   line(trim,vents.map(r=>r.at(-1)),.005)
   const marker=steps(24,0,1,t=>{
-   const x=.487+.262*t,y=.347+.008*t,z=2.372-.003*t
+   const x=.487+.229*t,y=.337+.008*t,z=2.372-.003*t
    return [P(x,y,z),P(x+.007,y+.017,z+.001)]
   })
   line(ink,marker.map(([[x,y,z]])=>[x,y+.008,z-.011]),.013)

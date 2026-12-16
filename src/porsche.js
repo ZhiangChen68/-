@@ -53,7 +53,7 @@ export function porsche(body,m,kit){
   const bodyRow=z=>{
    const [,w,h,f,b]=sample(hull,z)
    const d=min(...axles.map(a=>abs(z-a)))
-   const bottom=d<arch?radius+(z>0?.022:0)+sqrt(arch*arch-d*d):.135
+   const bottom=d<arch?radius+(z>0?.022:0)+sqrt(arch*arch-d*d):.135+.089*T.MathUtils.smoothstep(z,1.61,2.259)
    const flush=max(1-T.MathUtils.smoothstep(d,arch,arch+.273),T.MathUtils.smoothstep(abs(z),1.83,2.25))
    const line=max(bottom+.02,b)
    const knuckle=radius+(z>0?.022:0)
@@ -76,12 +76,12 @@ export function porsche(body,m,kit){
   }
   const stations=steps(64,-2.278,axles[0]-arch-.0002,z=>z)
   stations.push(...steps(37,axles[0]+arch+.0002,axles[1]-arch-.0002,z=>z))
-  stations.push(...steps(19,axles[1]+arch+.0002,2.259,z=>z))
+  stations.push(...steps(34,axles[1]+arch+.0002,2.259,z=>z))
   for(const axle of axles)stations.push(...steps(36,0,PI,t=>axle-(arch-.00001)*cos(t)))
   stations.push(-2.216,-.904)
   const rows=stations.sort((a,b)=>a-b).map(bodyRow)
   sinkCabin(rows,-.867,.822,.695)
-  gt3Hood({frame,m,s,rows,kit,bow,storage,top})
+  const skin=gt3Hood({frame,m,s,rows,kit,bow,storage,top})
   for(const row of [rows.at(-1)]){
    loft(frame,paint,row.slice(0,12).map(([x,y,z])=>[[x,y,z],[x*.913,.722,z-.05],[x*.911,.135,z-.031]]),s*(row[0][2])<0)
   }
@@ -244,7 +244,7 @@ export function porsche(body,m,kit){
   const segments=sides.flatMap(x=>sides.map(z=>[
    light(.239*x,.337*z,.044),light(.717*x,.353*z,.044)
   ]))
-  rear({s,pt,top,bow,hull,sample,rail,segments,axle:axles[1],arch})
+  rear({s,pt,top,bow,rail,segments,skin,rows,axle:axles[1],arch})
   const startWing=frame.children.length
   // Swan neck: mount climbs ahead of the wing, hooking back onto its upper skin.
   const mount=[[1.895,.859],[1.998,.857],[1.978,1.107],[1.99,1.146],[2.048,1.17],[2.113,1.176],
@@ -271,22 +271,34 @@ export function porsche(body,m,kit){
  badge(frame,0,.361,-2.347,.457,.137,'P J  •  9 1 1','#1b2a40','#f7fafe',PI).name='frontLicense'
  box(frame,trim,0,.49,2.309,.486,.145,.026)
  badge(frame,0,.49,2.326,.458,.126,'PJ • 911','#142136','#edf3ff')
- gt3Script(frame,kit,0,.7,2.323,.176,.042)
- const name=badge(frame,0,.777,2.341,.718,.046,'P O R S C H E','transparent','#bec6ce')
+ // Follow the actual lamp and bumper curvature. A flat label would hover
+ // beyond the lens at both ends when viewed across the rear quarter.
+ const conform=(label,w,h,segments,place)=>{
+  label.geometry.dispose()
+  label.geometry=new T.PlaneGeometry(w,h,segments,4)
+  const v=label.geometry.attributes.position
+  for(let i=0;i<v.count;i++)v.setXYZ(i,...place(v.getX(i),v.getY(i)))
+ }
+ conform(gt3Script(frame,kit,0,0,0,.165,.041),.165,.041,14,(x,y)=>
+  [x,.703+y,bow(x,2.259)+.054-.738*y])
+ const name=badge(frame,0,0,0,.722,.039,'P O R S C H E','transparent','#bec6ce')
  name.material.transparent=true
+ conform(name,.722,.039,48,(x,y)=>[x,.79+y-.019*x*x,bow(x,2.259)+.069])
+ const glow=bloom(frame,'#ff162b',0,0,0,1.772,.149)
+ const strip=frame.children.find(o=>o.material===glow)
+ conform(strip,1.772,.149,56,(x,y)=>[x,.821+y-.019*x*x,bow(x,2.259)+.084])
  const mountLid=storage.finish()
  bake(frame)
  rollArches(frame,axles,arch,.38,.044)
  shapeSport(frame,'porsche')
  mountLid()
  cabinDetail(body,m,kit,'porsche')
- const glow=bloom(frame,'#ff162b',0,.789,2.256,2.323,.197)
  const drive=roadWheels(body,m,kit,[[axles[0],.8005,.34325,.255,20,'255 / 35 ZR20'],[axles[1],.7765,.3612,.315,21,'315 / 30 ZR21']],'gt3')
  contact(body,false)
  return ({speed=0,steer=0,brake=false,boost=false,dt=0,light})=>{
   drive(dt,speed,steer)
   stop.color.set(brake?'#ff998b':light==='off'?'#bf1026':'#ff2741')
-  glow.opacity=brake?.69:light==='off'?.045:.215
+  glow.opacity=brake?.556:light==='off'?.04:.193
   flame.opacity=boost?.98:0
  }
 }

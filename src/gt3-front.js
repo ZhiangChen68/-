@@ -29,7 +29,8 @@ export function gt3Hood({frame,m,s,rows,kit,bow,storage,top}){
  loft(frame,m.paint,panel.filter(r=>r[0][2]<=-2.216),s<0)
  storage.skin(panel.filter(r=>r[0][2]>=-2.216&&r[0][2]<=-.904),s)
  loft(frame,m.paint,panel.filter(r=>r[0][2]>=-.904),s<0)
- loft(frame,m.paint,rows.map(row=>row.slice(2)),s<0).userData.columns=rows[0].length-2
+ const skin=loft(frame,m.paint,rows.map(row=>row.slice(2)),s<0)
+ skin.userData.columns=rows[0].length-2
  const dark=led(0x08090e,{side:T.DoubleSide})
  const cavity=steps(44,0,1,t=>{
   const x=.086+.258*t,a=(t*2-1)**8,z=-2.143+.021*a
@@ -42,7 +43,7 @@ export function gt3Hood({frame,m,s,rows,kit,bow,storage,top}){
   const x=.087+.256*t,a=(t*2-1)**6
   return [top(x,-2.077-.023*a,-.01),top(x,-2.068-.015*a,-.019),top(x,-2.028,-.04)]
  }),s>0)
-
+ return skin
 }
 
 export function gt3Nose(frame,m,kit){

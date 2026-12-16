@@ -24,7 +24,7 @@ export function ferrari(body,m,kit){
  const enamel=std('#eea90b',.35,.25,{side:T.DoubleSide})
  const glows=[]
  const rearPanel=f8Rear(shell,m,kit,{carbon,ink,lamp,lens,flare,glows})
- const arch=.3795,hub=.349,nose=-2.329,tail=2.212
+ const arch=.3795,hub=.349,nose=-2.329,tail=2.126
  // Centre spine, crest over each wheel and shoulder. The side window sill
  // climbs towards the engine intake while the roof falls behind the seats.
  const hull=[
@@ -33,8 +33,8 @@ export function ferrari(body,m,kit){
   [-1.126,.991,.806,.844],[-.906,.983,.816,.825],[-.582,.953,.833,.818],
   [-.304,.939,.847,.832],[.034,.928,.868,.851],[.315,.926,.879,.868],
   [.528,.944,.894,.887],[.747,.987,.915,.918],[.948,1.018,.917,.944],
-  [1.245,1.04,.929,.953],[1.53,1.026,.892,.942],[1.798,1.005,.864,.924],
-  [2.012,.987,.861,.903],[2.205,.962,.86,.871],[tail,.909,.832,.821]
+  [1.245,1.04,.929,.953],[1.53,1.031,.892,.944],[1.798,1.018,.864,.926],
+  [1.954,1.007,.856,.905],[2.052,.998,.851,.889],[tail,.99,.844,.873]
  ]
  const roof=[
   [-1.139,.727,.764,.754],[-.981,.779,.811,.803],[-.815,.798,.893,.812],
@@ -93,6 +93,7 @@ export function ferrari(body,m,kit){
   }
   skin.geometry.setIndex(remain)
   surface(liner,duct)
+  return {skin,border:outer.at(-1).map((p,i)=>(outer.length-1)*cols+i)}
  }
  const arches=[front,rear]
  const hook=-2.071
@@ -125,7 +126,7 @@ export function ferrari(body,m,kit){
   const section=z=>{
    const [,w,h,f]=shape(z)
    const d=Math.min(...arches.map(a=>Math.abs(z-a)))
-   const low=d<arch?hub+Math.sqrt(arch**2-d*d):.147
+   const low=d<arch?hub+Math.sqrt(arch**2-d*d):.147+.033*sat(z,rear+arch,tail)
    const mid=1-sat(d,arch,arch+.24)
    const belly=(1-sat(Math.abs(z),.49,1.12))*.046
    const taper=.037*(1-mid)
@@ -140,6 +141,22 @@ export function ferrari(body,m,kit){
     P(w,belt,z),P(w-.001,mix(belt,low,.19-.142*waist),z),P(w-taper*.441-belly*.33,mix(belt,low,.43),z),
     P(w-taper*.683-belly*.67,mix(belt,low,.704),z),P(w-taper*.481-belly*.7,mix(belt,low,.833),z),
     P(w-taper*.224-belly*.441,mix(belt,low,.949),z),P(w-.016-belly*.34,low,z),P(.689*w,low,z)]
+   // The arch cuts into a continuous side wall. Keep longitudinal tangents
+   // above the wheel independent of the vertical step at either end of the lip.
+   const flare=sat(z,.54,.931)
+   if(flare){
+    const back=sat(z,rear+.246,tail)
+    const turn=sat(z,rear+arch,tail)
+    const xAt=y=>{
+     const t=Math.max(0,(belt-y)/Math.max(.08,belt-.147))
+     return w-.011*t*t-.019*back*sat(t,0,.677)+.021*turn*sat(t,.354,1)
+    }
+    const upper=Math.max(low,hub)
+    for(const [i,k] of [.171,.416,.658,.856,.977,1].entries()){
+     const y=mix(belt,mix(low,upper,mid*(i===5?0:1)),k)
+     pts[12+i]=P(mix(Math.abs(pts[12+i][0]),xAt(y),flare),y,z)
+    }
+   }
    return pts
   }
   const rows=stations.map(section)
@@ -157,7 +174,7 @@ export function ferrari(body,m,kit){
   }
   // Cut the intake directly into the quarter panel. Its upper and lower
   // lips share vertices with the shoulder and the swage above the door.
-  modelIntake(rows,surface,P)
+  const quarter=modelIntake(rows,surface,P)
   // Re-use the exact transverse sections when laying out markers and cut lines.
   function hood(x,z,add=.002){
    const row=section(z)
@@ -311,11 +328,12 @@ export function ferrari(body,m,kit){
   line(ink,steps(51,0,1,t=>hood(.55*t,-2.266+.031*t**6,.0023)),.0023)
   f8Nose({shell,kit,m,carbon,ink,surface,line,P,s,mix,sat,section,shape,hook,hood,nose,front,arch})
 
-  rearPanel({P,s,surface,line,mix,sat,hood,section,drl,tail})
-  surface(carbon,steps(27,rear+arch,tail,z=>{
-   const w=shape(z)[1],a=sat(z,1.677,2.21)
-   return [P(w-.011,.152+.055*a,z),P(w,.135,z),P(w-.026,.12,z),P(w-.187,.133,z)]
-  }))
+  const bumperJoint=steps(33,rear+.239,tail,z=>{
+   const t=(z-rear-.239)/(tail-rear-.239)
+   return flank(z,mix(.649,.761,t),.0017+.005*(1-sat(t,0,.148)))
+  })
+  const returnEdge=rows.filter(row=>row[0][2]>rear+arch).map(row=>row[17])
+  rearPanel({P,s,surface,line,mix,sat,hood,section,drl,tail,returnEdge,quarter,bumperJoint})
  }
  // A narrow S-duct opens into the sculpted bonnet valley.
  loft(shell,liner,steps(48,-.253,.253,x=>{
@@ -328,8 +346,6 @@ export function ferrari(body,m,kit){
  const mountLid=f8Engine(shell,m,kit,roof)
  box(shell,enamel,0,.498,-2.351,.041,.044,.009,.13)
  emblem(0,.498,-2.359,.026,.034,pi)
- box(shell,lens,0,.844,2.381,.424,.021,.018)
- box(shell,lamp,0,.844,2.393,.41,.008,.006)
  box(shell,trim,0,.449,2.333,.453,.142,.014)
  badge(shell,0,.449,2.344,.43,.126,'PJ   •   F8','#181d2c','#f9fcff')
  emblem(0,.664,2.344,.064,.065)
