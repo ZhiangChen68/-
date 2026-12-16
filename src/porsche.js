@@ -93,7 +93,7 @@ export function porsche(body,m,kit){
   for(const axle of axles)stations.push(...steps(36,0,PI,t=>axle-(arch-.00001)*cos(t)))
   stations.push(-2.216,-.904)
   const rows=stations.sort((a,b)=>a-b).map(bodyRow)
-  sinkCabin(rows,-.867,.822,.695)
+  sinkCabin(rows,-.867,.822,.695,5)
   // Keep the painted engine deck underneath the shelf without lowering
   // the rear wing shoulders. A deep cabin cut would expose the liner.
   for(const row of rows)for(const p of row.slice(0,6)){

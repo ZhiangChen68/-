@@ -1,11 +1,10 @@
 import * as T from 'three'
 import {makeRack} from './rack.js'
-import {steeringHands} from './driving-gloves.js'
 
 const pi=Math.PI,half=pi*.5
 // The wide camera uses the lightweight steering geometry. At arm's length
 // switch to the workshop model, calibrated to a 346 mm grip centre diameter.
-export function seatControls(main,column,id,seat,kit,m){
+export function seatControls(main,column,id,kit,m){
  const {steps,loft,rail,facet,box,cyl,bake}=kit
  const light={inCar:{value:true},cabinNight:{value:0},interiorGlow:{value:new T.Color(0)}}
  const tesla=id==='model3'||id==='modely',gt=id==='porsche',f8=id==='ferrari'
@@ -13,7 +12,6 @@ export function seatControls(main,column,id,seat,kit,m){
  rack.name='driver controls'
  rack.scale.setScalar(tesla?.000633:.000444)
  column.add(rack)
- const hands=steeringHands(main,column,seat,kit)
  const gear=new T.Group()
  gear.name='column switchgear'
  const still=new T.Group()
@@ -60,9 +58,8 @@ export function seatControls(main,column,id,seat,kit,m){
  bake(gear)
  let number=0,travel=0
  return p=>{
-  const active=!!p.seated
+  const active=!!(p.seated||p.demo)
   rack.visible=gear.visible=active
-  hands(active)
   if(!active)return
   light.cabinNight.value=p.night??0
   light.interiorGlow.value.set(p.ambient??0).multiplyScalar(light.cabinNight.value)

@@ -403,12 +403,22 @@ export function glazing(){
  mat.name='glazing'
  return mat
 }
-export function sinkCabin(rows,front,back,width){
- for(const row of rows)for(const a of row){
-  const z=a[2],x=Math.abs(a[0])
-  const inset=(1-T.MathUtils.smoothstep(x,width-.16,width))*
-   T.MathUtils.smoothstep(z,front,front+.12)*(1-T.MathUtils.smoothstep(z,back-.11,back))
-  if(a[1]>.57)a[1]-=inset*(a[1]-.155)
+export function sinkCabin(rows,front,back,width,floorEdge=0){
+ for(const row of rows){
+  const z=row[0][2]
+  for(const a of row){
+   const x=Math.abs(a[0])
+   const inset=(1-T.MathUtils.smoothstep(x,width-.16,width))*
+    T.MathUtils.smoothstep(a[2],front,front+.12)*(1-T.MathUtils.smoothstep(a[2],back-.11,back))
+   if(a[1]>.57)a[1]-=inset*(a[1]-.155)
+  }
+  if(!floorEdge)continue
+  // Keep the inboard skin of the sill outside the footrest and seat.
+  // The outermost knot on the cabin floor joins the shoulder above it.
+  const k=T.MathUtils.smoothstep(z,front+.051,front+.191)*(1-T.MathUtils.smoothstep(z,back-.392,back-.139))
+  for(const a of row.slice(0,floorEdge+1))a[1]+=(.155-a[1])*k
+  const edge=row[floorEdge]
+  edge[0]+=(Math.sign(edge[0])*.731-edge[0])*k
  }
 }
 // Keep the wheel openings round below the axle centre, with the sill

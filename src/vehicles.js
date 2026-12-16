@@ -476,7 +476,7 @@ export function makeVehicle(kind,id='gt') {
       wheel.rotation.z=-(state.steer||0)*.615
       cabin.userData.update(state)
       if(state.occupied){
-        if(!occupant){occupant=makeAvatar();cabin.add(occupant.body)}
+        if(!occupant){occupant=makeAvatar(undefined,true);cabin.add(occupant.body)}
         occupant.seated(cabin.userData.seat,state.steer||0,!!state.seated)
       }
       if(occupant)occupant.body.visible=!!state.occupied

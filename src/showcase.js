@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {driverPreview,pedalsPanel} from './driver-preview.js'
 import {cargoMotion} from './cargo-motion.js'
 import {icon} from './hud.js'
 import {backdrop,polishedFloor,studioExposure} from './studio-stage.js'
@@ -7,6 +8,7 @@ import {downloadPNG} from './download.js'
 const clamp=T.MathUtils.clamp,pi=Math.PI
 const views={whole:'整车',front:'车头',side:'侧面',rear:'车尾',wheels:'轮毂',bay:'俯视',trunk:'后备箱',seats:'内饰',row:'后排',dash:'驾驶席'}
 const paths={
+ driver:'M3 14A9 9 0 0 1 21 14V18C18 20 10 21 4 19L3 14ZM4 10H14L13 14H3M14 17H17',
  expand:'M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15',
  back:'M19 12H5M11 6L5 12L11 18',prev:'M15 5L8 12L15 19',next:'M9 5L16 12L9 19',
  light:'M3 12Q3 5 10 5L13 6V18L10 19Q3 19 3 12ZM16 7L21 5M16 12L21 10M16 17L21 15',
@@ -28,20 +30,20 @@ const chrome='<div class="showcaseTools">'+
  '<div class="viewerHeader">'+control('back','返回车库 Esc','车库')+
  '<div class="viewerIdentity" aria-live="polite"><strong></strong><small></small></div>'+
  '<div class="viewerCycle">'+control('prev','上一辆')+'<b></b>'+control('next','下一辆')+'</div>'+
- control('save','保存展厅照片 F2','','camera')+'<button class="viewerDrive" data-action="useCar"></button></div>'+
+ control('driver','展示车手 Q','车手')+control('save','保存展厅照片 F2','','camera')+'<button class="viewerDrive" data-action="useCar"></button></div>'+
  '<div class="viewerStatus" role="status"></div>'+
  '<div class="viewerSwitches">'+control('door','车门 O','车门')+control('lid','机盖 H','机盖')+
  control('hatch','开关尾门 U','尾门')+control('floor','掀起或放下行李厢地板 F','地板')+control('turn','后排视角换向 P','回看')+control('light','车灯 L','车灯')+
  control('wiper','试刮一次 T','雨刮')+control('night','切换展厅灯光','夜景')+'</div>'+
  '<div class="viewerScale">'+control('plus','放大')+'<output></output>'+control('minus','缩小')+control('reset','恢复视角')+'</div>'+
  '<div class="viewerDock"><div class="viewerViews">'+Object.entries(views).map(([k,v])=>control(k,v,v,null)).join('')+
- '</div><div class="viewerHint">拖动环绕　·　滚轮缩放　·　右键平移　·　双击复位</div></div></div>'
+ '</div>'+pedalsPanel+'<div class="viewerHint">拖动环绕　·　滚轮缩放　·　右键平移　·　双击复位</div></div></div>'
 
 // Expanded inspection borrows the existing car and renderer. None of these
 // controls change the road camera, save data, engine or parked vehicle state.
 export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  let root,menu,tools,active=false,night=false,lamps=true,open=false,opening=0
- const luggage=cargoMotion()
+ const luggage=cargoMotion(),driver=driverPreview()
  let secondRow=false,lookingBack=false
  let bayName='俯视',canLift=false,raised=false,lift=0,sweep=0
  let view='whole',model,heading=-.867,pitch=.158,zoom=1,reference=3,span=3,dirty=false
@@ -54,22 +56,26 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   root=node;menu=node.parentElement
   root.insertAdjacentHTML('beforeend',chrome)
   tools=root.querySelector('.showcaseTools')
+  driver.mount(tools)
   root.querySelector('.showFloor').insertAdjacentHTML('afterbegin','<canvas class="studioBackground" width="512" height="512" aria-hidden="true"></canvas>')
  }
  function update(){
   if(!active)return
   menu.classList.toggle('nightStudio',night)
   menu.classList.toggle('dashStudio',view==='dash')
-  tools.classList.toggle('closeStudy',['wheels','bay','trunk','seats','row'].includes(view))
+  tools.classList.toggle('demonstrating',driver.enabled)
+  tools.classList.toggle('driverStudy',!!driver.angle)
+  tools.classList.toggle('closeStudy',!!driver.angle||['wheels','bay','trunk','seats','row'].includes(view))
   const bg=root.querySelector('.studioBackground')
   const key=night?'night':view==='dash'?'dash':'day'
   if(bg.dataset.light!==key){
    backdrop(bg.getContext('2d'),night,view==='dash')
    bg.dataset.light=key
   }
-  for(const k of Object.keys(views))button(k).setAttribute('aria-pressed',String(k===view))
-  for(const [k,on] of Object.entries({door:open,lid:raised,hatch:luggage.open,floor:luggage.raised,light:lamps,wiper:sweep>0,night}))button(k).setAttribute('aria-pressed',String(on))
+  for(const k of Object.keys(views))button(k).setAttribute('aria-pressed',String(!driver.angle&&k===view))
+  for(const [k,on] of Object.entries({driver:driver.enabled,door:open,lid:raised,hatch:luggage.open,floor:luggage.raised,light:lamps,wiper:sweep>0,night}))button(k).setAttribute('aria-pressed',String(on))
   const inside=view==='row'
+  button('driver').hidden=view==='dash'
   const cargo=view==='trunk'
   button('lid').hidden=!canLift||inside||cargo
   button('hatch').hidden=!secondRow||inside||view==='dash'
@@ -146,6 +152,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    open=false;opening=0
    orient(false)
   }
+  if(driver.angle)heading=pitch=0
   update();dirty=true
  }
  function orient(reverse){
@@ -157,6 +164,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   active=value;menu.classList.toggle('inspecting',active)
   menu.scrollTop=0;drag=pinch=null;pointers.clear()
   night=false;open=false;opening=0;lamps=true;lift=0;raised=false;sweep=0
+  driver.set()
   luggage.reset()
   if(active){
    preset('whole')
@@ -170,6 +178,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  }
  function close(){
   if(menu)menu.classList.remove('inspecting','nightStudio','dashStudio')
+  driver.close()
   root=menu=tools=null;active=dirty=night=open=false;opening=0;view='whole'
   drag=pinch=null;pointers.clear()
  }
@@ -187,7 +196,8 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
     backdrop(ctx,night,view==='dash')
     ctx.drawImage(canvas,0,0)
    }finally{repaint()}
-   await downloadPNG(image,model.code+'-'+(view==='bay'?bayName:views[view]))
+   const label=driver.angle?['','车手','踏板'][driver.angle]:view==='bay'?bayName:views[view]
+   await downloadPNG(image,model.code+'-'+label)
    status.textContent='已生成 '+image.width+' × '+image.height+' PNG'
   }catch{status.textContent='未能保存照片，请重试'}
   finally{
@@ -201,14 +211,26 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   if(k==='back'){activate(false);return}
   if(k==='save'){savePhoto();return}
   if(k==='next'||k==='prev'){pick(k==='next'?1:-1);return}
-  if(k==='turn'&&view==='row')orient(!lookingBack)
-  else if(k in views)preset(k)
+  if(k==='driver'||k==='angle'){
+   const enabled=k==='angle'||!driver.enabled
+   const angle=k==='angle'?(driver.angle+1)%3:+enabled
+   const reset=driver.angle||angle
+   driver.set(enabled,angle)
+   if(reset)preset('whole')
+  }
+  else if(k==='turn'&&view==='row')orient(!lookingBack)
+  else if(k in views){
+   if((k==='trunk'||k==='row')&&!secondRow)return
+   if(driver.enabled)driver.set(k!=='dash')
+   preset(k)
+  }
   else if(k==='night')night=!night
   else if(k==='lid'&&view!=='dash'&&view!=='row'&&canLift)raised=!raised
   else if(k==='hatch'&&secondRow&&view!=='row'&&view!=='dash'){
    luggage.set(!luggage.open)
   }
   else if(k==='floor'&&secondRow&&view!=='row'&&view!=='dash'){
+   if(driver.angle)driver.set(true)
    if(view!=='trunk')preset('trunk')
    luggage.toggleBoard()
   }
@@ -221,13 +243,15 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  }
  function key(k){
   if(!active)return false
-  const a={F2:'save',KeyP:view==='row'?'turn':'row',KeyO:'door',KeyH:'lid',KeyU:'hatch',KeyF:'floor',KeyL:'light',KeyT:'wiper',KeyN:'night',KeyC:view==='dash'?'whole':'dash',Escape:'back',
+  if(driver.key(k))return true
+  const a={KeyQ:'driver',KeyG:driver.enabled?'angle':null,F2:'save',KeyP:view==='row'?'turn':'row',KeyO:'door',KeyH:'lid',KeyU:'hatch',KeyF:'floor',KeyL:'light',KeyT:'wiper',KeyN:'night',KeyC:view==='dash'?'whole':'dash',Escape:'back',
    NumpadAdd:'plus',Equal:'plus',NumpadSubtract:'minus',Minus:'minus',Digit0:'reset',Home:'reset'}[k]
   if(!a)return false
   alter(a);return true
  }
  function tick(dt){
   if(!active)return
+  if(driver.tick(dt))dirty=true
   if(sweep){
    sweep+=clamp(dt,0,.12)/1.48
    if(sweep>=1){
@@ -278,7 +302,10 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   }else camera.lookAt(focus)
   // A very narrow portrait viewport needs more than 50 m of camera range.
   const fov=camera.fov,near=camera.near
-  if(view==='row'){
+  if(driver.angle){
+   driver.look(camera,body.getObjectByName('passenger compartment').userData.seat,aspect,zoom,heading,pitch)
+   camera.position.y+=body.children[0].position.y
+  }else if(view==='row'){
    const base=model.id==='modely'?.495:.371
    camera.position.set(0,base+.628,lookingBack?-.012:.744)
    camera.rotation.set(-pitch,heading,0,'YXZ')
@@ -303,7 +330,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   }
  }
  function pan(x,y){
-  if(view==='row')return
+  if(view==='row'||driver.angle)return
   const sin=Math.sin(heading),cos=Math.cos(heading)
   focus.x=clamp(focus.x-x*cos-y*sin*Math.sin(pitch),-1.372,1.372)
   focus.z=clamp(focus.z-x*sin+y*cos*Math.sin(pitch),-2.309,2.309)
@@ -313,7 +340,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function magnify(k,x,y){
   if(view==='dash')return
   const prev=reference/zoom
-  zoom=view==='row'?clamp(zoom*k,.78,3):clamp(zoom*k,.722,Math.min(6.25,reference/.808))
+  zoom=driver.angle?clamp(zoom*k,.78,2.16):view==='row'?clamp(zoom*k,.78,3):clamp(zoom*k,.722,Math.min(6.25,reference/.808))
   if(x!=null){
    const rect=canvas.getBoundingClientRect(),scale=(prev-reference/zoom)/rect.height
    pan((x-rect.x-rect.width/2)*scale,(rect.y+rect.height/2-y)*scale)
@@ -330,7 +357,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   e.preventDefault()
   magnify(Math.exp(-clamp(e.deltaY*(e.deltaMode?12:1),-270,270)*.0013),e.clientX,e.clientY)
  },{passive:false})
- canvas.addEventListener('dblclick',()=>{if(active)preset('whole')})
+ canvas.addEventListener('dblclick',()=>{if(active)alter('reset')})
  canvas.addEventListener('contextmenu',e=>{if(active)e.preventDefault()})
  canvas.addEventListener('pointerdown',e=>{
   if(!active||view==='dash')return
@@ -349,7 +376,10 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    pan((pinch.x-next.x)*scale,(next.y-pinch.y)*scale);pinch=next
   }else if(drag?.id===e.pointerId){
    const x=e.clientX-drag.x,y=e.clientY-drag.y
-   if(view==='row'){
+   if(driver.angle){
+    heading=clamp(heading+x*2.6/(canvas.clientWidth*zoom),-.76,.76)
+    pitch=clamp(pitch-y*1.8/(canvas.clientHeight*zoom),-.74,.77)
+   }else if(view==='row'){
     heading+=x*3.5/(canvas.clientWidth*zoom)
     pitch=clamp(pitch-y*2.27/(canvas.clientHeight*zoom),-.644,1.172)
    }else if(drag.pan)pan(-x*span/canvas.clientHeight,y*span/canvas.clientHeight)
@@ -371,6 +401,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,end)
  return {mount,close,select,draw,alter,key,tick,
   get active(){return active},
+  get demo(){return active?driver.state:null},
   get inside(){return active&&view==='dash'},
   get rearView(){return active&&view==='row'},
   get night(){return night},

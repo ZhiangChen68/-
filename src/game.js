@@ -763,8 +763,9 @@ function init(){
    // on the left, while the centre console allows more room on the right.
    const headTurn=Math.sin(look),turn=T.MathUtils.smoothstep(Math.abs(look),1.11,2.641)
    const lean=look<0?.238:-.18
-   cam.position.set(x-.032*headTurn+turn*lean,y+.717*scale+eye+.024*turn+shakeY*.12,
-    z+.022*scale-.064*headTurn**2-.026*turn)
+   const nod=T.MathUtils.smoothstep(-elev,.37,1.03)*(1-turn)
+   cam.position.set(x-.032*headTurn+turn*lean,y+.717*scale+eye+.024*turn+shakeY*.12-.037*nod,
+    z+.022*scale-.064*headTurn**2-.026*turn-.093*nod)
    frame.localToWorld(cam.position)
    cam.rotation.set(veh.seat.pitch*(1-.881*turn)+elev,look,0,'YXZ')
    cam.quaternion.premultiply(frame.getWorldQuaternion(seatRotation))

@@ -335,7 +335,67 @@ export function checkModels(){
   if(data)check(data.visible&&data.material.map.version>firstUpdate,'stale instrumentation')
   if(seat.map)check(readout?.material.map&&(liveNav||readout).visible,'no cockpit navigation')
   vehicle.animate({...view,seated:false,rearView:false})
-  check(!controls.visible&&!arms.visible&&hands.every(h=>!h.visible)&&head.visible&&glass.material.opacity===tint,'seat state not restored')
+  check(!controls.visible&&arms.visible&&hands.every(h=>h.visible)&&head.visible&&glass.material.opacity===tint,'exterior grip not restored')
+  vehicle.animate({...view,seated:false,demo:true,opening:0})
+  check(controls.visible&&head.visible&&hands.every(h=>h.visible),'missing demonstrator or controls')
+  vehicle.animate({...view,seated:false,rearView:false,opening:0})
+  body.updateWorldMatrix(true,true)
+  // Sample the hidden sill from inside. It must clear the full width
+  // of the driver's shoe and the footrest with the actual doors closed.
+  const lowerShell=frame.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent)
+  for(const z of [-.624,-.572,-.496,-.402])for(const y of [.052,.121,.193]){
+   g.cast.set(frame.localToWorld(eye.clone().set(-.423,seat.floor+y,z)),eye.clone().set(-1,0,0).transformDirection(frame.matrixWorld))
+   const hit=g.cast.intersectObjects(lowerShell,false)[0]
+   check(!hit||hit.distance>.231,'intrusion into footwell '+[z,y,hit?.distance])
+  }
+  const belt=driver.getObjectByName('latched seat belt')
+  const hanging=frame.getObjectByName('retracted shoulder belt')
+  check(belt?.visible&&head.getObjectByName('smoked visor'),'missing belt or helmet')
+  if(fourDoor)check(hanging&&!hanging.visible,'loose second driver belt')
+  const offsets=belt.geometry.attributes.position
+  const guide=eye.clone().fromArray(seat.shoulder)
+  const resting=eye.clone().fromBufferAttribute(offsets,529)
+  for(const [brake,throttle,steer] of [[false,1,1],[true,0,-1],[false,0,0]]){
+   vehicle.animate({...view,brake,throttle,steer,engine:true,park:false,dt:.15})
+   body.updateWorldMatrix(true,true)
+   const p=eye.clone().fromBufferAttribute(offsets,0).lerp(eye.clone().fromBufferAttribute(offsets,16),.5)
+   check(p.distanceTo(guide)<.0001,'belt loose on shoulder anchor')
+   if(steer)check(resting.distanceTo(p.fromBufferAttribute(offsets,529))>.001,'belt did not follow driver')
+   for(const [i,side] of ['left','right'].entries()){
+    const shoe=driver.getObjectByName(side+' shoe'),knee=driver.getObjectByName(side+' knee')
+    const pedal=frame.getObjectByName(i?brake?'brake pedal':'accelerator pedal':'footrest')
+    const sole=shoe.localToWorld(p.set(0,-.08,-seat.shoes[i].ball))
+    const centre=pedal.children[0].localToWorld(eye.clone().set(0,.008,.004))
+    check(sole.distanceTo(centre)<.0005&&seat.shoes[i].ball>.04&&seat.shoes[i].ball<.155,'shoe misses '+pedal.name)
+    // Verify the actual contact patch, including the shaped sole.
+    const normal=p.clone().set(0,1,0).transformDirection(shoe.matrixWorld)
+    g.cast.set(sole.clone().addScaledVector(normal,-.014),normal)
+    const hit=g.cast.intersectObject(shoe,true)[0]
+    check(hit&&Math.abs(hit.distance-.014)<.00025,'displaced sole '+[side,hit?.distance])
+    check(pedal.rotation.x>(i&&(brake||throttle)?.12:-.001),'pedal not pressed')
+    column.worldToLocal(knee.localToWorld(p.set(0,0,0)))
+    const gap=Math.hypot(Math.hypot(p.x,p.y)-.173,p.z)
+    check(gap>.093,'knee inside wheel '+[i,steer,gap])
+   }
+  }
+  // Also check the approach and release at the fixed 90 Hz physics rate.
+  for(const target of [true,false]){
+   let previous=seat.shoes[1].ankle.x
+   for(let tick=0;tick<10;tick++){
+    vehicle.animate({...view,seated:false,brake:target,throttle:target?0:1,engine:true,park:false,
+     dt:1/90,steer:tick/5-.9})
+    const foot=seat.shoes[1].ankle
+    const delta=(foot.x-previous)*seat.scale*(target?-1:1)
+    check(delta>.013&&delta<.016,'jerk during pedal transfer '+[tick,delta])
+    previous=foot.x
+    const knee=driver.getObjectByName('right knee')
+    const p=column.worldToLocal(knee.localToWorld(eye.clone().set(0,0,-.01)))
+    const gap=Math.hypot(Math.hypot(p.x,p.y)-.173,p.z)
+    check(gap>.092,'pedal transfer hits steering wheel '+[tick,gap])
+   }
+  }
+  vehicle.animate({...stroke,occupied:false,opening:0})
+  check(!driver.visible&&!arms.visible&&hands.every(h=>!h.visible)&&(!hanging||hanging.visible),'driver remained after exit')
   const turn=frame.children.filter(o=>o.userData.indicator)
   const reverse=frame.getObjectByName('reverse lamps')
   const display=state=>vehicle.animate({...stroke,...state,opening:0})
@@ -642,5 +702,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, glass, 8 driver views, 16 moving hands, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 wing and rear glass, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
+ return '8 exteriors, hinges, glass, 8 driver views and belts, 16 moving hands, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 wing and rear glass, 4 plate carriers, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 24 metric dimensions verified'
 }

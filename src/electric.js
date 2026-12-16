@@ -55,7 +55,7 @@ export function electric(body,m,kit){
    for(const t of sides)stations.push(a+t*(arch+.0001))
   }
   const rows=stations.sort((a,b)=>a-b).map(section)
-  sinkCabin(rows,-1.08,1.512,.708)
+  sinkCabin(rows,-1.08,1.512,.708,2)
   loft(frame,paint,rows,s<0)
   for(const end of [rows[0],rows[rows.length-1]]){
    const cap=end.slice(0,8).map(([x,y,z])=>[[x,y,z],[x,.17,z]])

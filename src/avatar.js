@@ -1,11 +1,11 @@
 import * as T from 'three'
+import {raceGear,racingShoe} from './race-gear.js'
+import {seatedLegs,driverBelt} from './driver-fit.js'
 const pi=Math.PI,tau=2*pi
-const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.76})
-const polymer=new T.MeshStandardMaterial({color:0xeff4f6,metalness:.32,roughness:.24})
-const lens=new T.MeshPhysicalMaterial({color:0x16364a,envMapIntensity:1.66,metalness:.61,roughness:.115,clearcoat:.94})
+const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.782,side:T.DoubleSide})
 // Batch the seams and padding of each rigid segment. Elbows, knees, ankles,
 // shoulders, neck and hips rotate independently of the torso.
-function bake(node){
+function bake(node,material=cloth){
  const positions=[],normals=[],colors=[],faces=[]
  for(const piece of [...node.children]){
   if(!piece.isMesh||!piece.userData.color)continue
@@ -24,7 +24,7 @@ function bake(node){
  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- g.setIndex(faces);node.add(new T.Mesh(g,cloth))
+ g.setIndex(faces);node.add(new T.Mesh(g,material))
 }
 const black=0x101923,trim=0x283c4b,white=0xf4f7ee
 function section(p,x=0,y=0,z=0){
@@ -46,13 +46,13 @@ function arm(body,s,accent){
  const upper=section(body,s*.221,.475,0),elbow=section(upper,0,-.29,0)
  pod(upper,black,0,0,0,.097,.096,.101)
  tube(upper,trim,0,-.152,0,.091,.067,.288)
- tube(upper,accent,0,-.077,0,.096,.091,.079)
- tube(upper,white,0,-.139,0,.086,.081,.023)
- box(upper,accent,.078*s,-.168,0,.013,.125,.046)
+ tube(upper,accent,0,-.071,0,.093,.087,.024)
+ tube(upper,white,0,-.099,0,.087,.085,.008)
+ box(upper,accent,.075*s,-.165,0,.008,.121,.013,0,-.085*s)
  pod(elbow,black,0,0,0,.074,.075,.077)
  tube(elbow,black,0,-.125,0,.076,.047,.251)
- tube(elbow,accent,0,-.085,0,.075,.065,.118)
- tube(elbow,white,0,-.188,0,.059,.054,.02)
+ tube(elbow,accent,0,-.087,0,.069,.067,.021)
+ tube(elbow,white,0,-.176,0,.058,.057,.008)
  tube(elbow,trim,0,-.243,0,.053,.056,.054)
  pod(elbow,black,0,-.308,-.011,.044,.083,.065)
  pod(elbow,trim,-s*.031,-.286,-.061,.021,.048,.027)
@@ -61,8 +61,12 @@ function arm(body,s,accent){
  bake(upper);bake(elbow)
  return {upper,elbow}
 }
-function leg(root,s,accent){
- const upper=section(root,s*.106),knee=section(upper,0,-.437),shoe=section(knee,0,-.433)
+function leg(root,s,accent,driving){
+ const upper=section(root,s*.106)
+ const knee=driving?section(root):section(upper,0,-.437)
+ const shoe=driving?section(root):section(knee,0,-.433)
+ shoe.name=s>0?'right shoe':'left shoe'
+ knee.name=s>0?'right knee':'left knee'
  tube(upper,black,0,-.21,0,.108,.077,.413)
  pod(upper,black,0,-.045,0,.109,.13,.11)
  box(upper,accent,s*.09,-.208,0,.015,.255,.038,0,-s*.066)
@@ -73,50 +77,21 @@ function leg(root,s,accent){
  tube(knee,accent,0,-.281,0,.061,.059,.044)
  tube(knee,white,0,-.327,0,.058,.055,.018)
  tube(knee,trim,0,-.382,0,.057,.061,.088)
- pod(shoe,black,0,-.022,-.041,.064,.066,.128)
- box(shoe,black,0,-.071,-.059,.121,.037,.23)
- pod(shoe,accent,0,-.032,-.125,.067,.044,.071)
- box(shoe,white,0,-.063,-.064,.126,.013,.238)
+ racingShoe(shoe,s,accent,part)
  for(const g of [upper,knee,shoe])bake(g)
  return {upper,knee,shoe}
 }
-export function makeAvatar(accent=0x13d3bd){
+export function makeAvatar(accent=0x13d3bd,driving=false){
  const body=new T.Group(),root=section(body,0,.92),chest=section(root),head=section(chest,0,.662,-.006)
  body.name='driver'
  pod(root,black,0,.004,0,.204,.136,.141)
- tube(chest,black,0,.269,0,.238,.176,.472).scale.z=.641
- pod(chest,trim,0,.444,0,.27,.135,.143)
- tube(chest,accent,0,.409,0,.24,.218,.12).scale.z=.661
- tube(chest,white,0,.334,0,.221,.212,.023).scale.z=.651
- tube(chest,trim,0,.102,0,.189,.193,.086).scale.z=.719
- box(chest,white,0,.102,-.14,.069,.039,.012)
- box(chest,black,0,.298,-.15,.011,.387,.018)
- for(const s of [-1,1]){
-  box(chest,accent,s*.163,.194,.026,.03,.289,.132,0,-s*.17)
-  box(chest,white,s*.146,.48,.096,.028,.142,.042,0,-s*.14)
- }
- // Diagonal racing flashes on the back of the overalls.
- for(let i=0;i<3;i++)box(chest,i===2?accent:white,(i-1)*.055,.259,.134,.032,.084,.026,-.08,-.49)
- tube(chest,black,0,.55,0,.112,.141,.103).scale.z=.838
- tube(chest,white,0,.57,0,.113,.115,.017).scale.z=.851
- pod(head,polymer,0,.078,.005,.147,.162,.166)
- pod(head,black,0,.056,-.049,.149,.104,.148)
- const visor=new T.SphereGeometry(1,32,16,pi*.924,pi*1.152,pi*.363,pi*.28)
- const shield=part(head,visor,lens,0,.081,-.018)
- shield.scale.set(.156,.169,.193)
- pod(head,white,0,-.011,-.076,.136,.062,.119)
- box(head,black,0,-.004,-.189,.089,.026,.014,-.123)
- for(const s of [-1,1]){
-  pod(head,black,s*.147,.056,-.017,.012,.033,.033)
-  pod(head,accent,s*.155,.055,-.018,.008,.02,.021)
-  pod(head,accent,s*.037,.205,.004,.016,.038,.099)
- }
+ raceGear(head,chest,accent,{part,box,bake})
  const arms=[arm(chest,-1,accent),arm(chest,1,accent)]
- const legs=[leg(root,-1,accent),leg(root,1,accent)]
- bake(head);bake(chest);bake(root)
+ const legs=[leg(root,-1,accent,driving),leg(root,1,accent,driving)]
+ bake(chest);bake(root)
  const shade=new T.Mesh(new T.CircleGeometry(.399,32),new T.MeshBasicMaterial({color:0x03060b,transparent:true,opacity:.49,depthWrite:false}))
  shade.rotation.x=-pi/2;shade.position.y=.009;shade.scale.x=.77;body.add(shade)
- let clock=0,phase=0
+ let clock=0,phase=0,belt
  function pose(p,dt){
   const v=Math.abs(p.speed),k=T.MathUtils.smoothstep(v,0,1.9),run=T.MathUtils.smoothstep(v,2,6)
   clock+=dt
@@ -148,18 +123,20 @@ export function makeAvatar(accent=0x13d3bd){
   }
  }
  function clampedDistance(d){return Math.min(.8699,Math.max(.11,d))}
- function seated({x,y,z,wheelY,wheelZ,scale},steer=0,inside=false){
+ function seated(seat,steer=0,inside=false){
+  const {x,y,z,wheelY,wheelZ,scale}=seat
   head.visible=!inside
   chest.scale.y=inside?.938:1
-  for(const a of arms)a.upper.visible=!inside
+  for(const a of arms)a.upper.visible=!seat.gloves
   root.position.set(x,y,z);root.scale.setScalar(scale)
   shade.visible=false;chest.rotation.set(.163,-steer*.034,-steer*.024)
   head.rotation.set(-.157,-steer*.224,0)
+  seatedLegs(legs,seat)
+  if(!belt)belt=driverBelt(body,root,chest,seat,legs)
+  belt(steer,inside)
+  if(seat.gloves)return
   for(let i=0;i<2;i++){
-   const s=i?1:-1,arm=arms[i],leg=legs[i]
-   leg.upper.rotation.x=y>.8?1.474:1.628
-   leg.knee.rotation.x=-.94;leg.knee.scale.y=.65
-   leg.shoe.rotation.x=-.75
+   const s=i?1:-1,arm=arms[i]
    // Planar two-link reach from shoulder to wheel grip. Height is measured
    // separately for the sedan, SUV and low bucket seats.
    const angle=steer*.615

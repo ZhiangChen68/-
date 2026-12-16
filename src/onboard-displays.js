@@ -108,7 +108,7 @@ function largeScreen(main,kit,id,height,at,satin,shadow){
  return (p,km)=>{
   const paint=p.car?.paint||p.car?.tint||'#fff'
   const dark=!p.rearView||p.studioNight
-  const sig=paint+dark+(p.seated?'live'+Math.floor(p.time*23):p.occupied?'drive'+Math.floor(p.time*6):'')
+  const sig=paint+dark+(p.seated?'live'+Math.floor(p.time*23):p.demo?'demo'+[p.steer,p.brake,p.opening]:p.occupied?'drive'+Math.floor(p.time*6):'')
   if(last===sig)return
   last=sig
   if(!p.car)return
@@ -174,7 +174,7 @@ export function onboardDisplays(main,m,kit,id,dx,height,at,satin,shadow,red){
   }
   const km=live?Math.round(Math.abs(state.speed)*3.6):0
   nav?.(p,km)
-  const key=live?Math.floor(state.time*(state.seated?41:12)):'parked'
+  const key=state.demo?'demo'+[p.rpm,p.opening]:live?Math.floor(state.time*(state.seated?41:12)):'parked'
   if(last===key)return
   last=key
   if(dial){

@@ -39,6 +39,7 @@ export function makeGarage(getCar,effective,env,access){
   const tuned=draft||effective(car),tone=tuned.mods.color||car.tint
   const expanded=!thumb&&viewer.active
   source.animate({dt:0,speed:0,steer:0,time:0,brake:false,boost:false,car:tuned,
+   ...(expanded?viewer.demo:null),
    opening:expanded&&!viewer.rearView?viewer.opening:0,rearView:expanded&&viewer.rearView,
    rearOpening:expanded&&viewer.rearView?viewer.opening:undefined,studioNight:viewer.night,
    hatch:expanded?viewer.hatch:0,cargoFloor:expanded?viewer.cargoFloor:0,

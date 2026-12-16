@@ -3,6 +3,8 @@ import {interiorMirror} from './door-mirror.js'
 import {shiftLevel,shiftColor} from './cars.js'
 import {onboardDisplays} from './onboard-displays.js'
 import {seatControls} from './seat-controls.js'
+import {steeringHands} from './driving-gloves.js'
+import {footwell} from './driver-fit.js'
 import {dashPad,mirrorBase} from './cabin-shell.js'
 import {secondRow} from './tesla-seats.js'
 import {horse,crest,teslaLetters} from './insignia.js'
@@ -65,9 +67,15 @@ export function cabinDetail(body,m,kit,id){
   if(s<0){
    box(main,shadow,-.425,floor+.034,-.436,.195,.008,.156)
    for(let j=-4;j<=4;j++)box(main,mat,-.425,floor+.038,-.436+j*.015,.18,.005,.007)
-   box(main,m.metal,-.606,floor+.093,-.626,.084,.16,.014,-.663)
-   for(let j=-2;j<=2;j++)box(main,shadow,-.606+j*.014,floor+.098,-.62,.006,.131,.006,-.663)
   }
+  // Continue the carpet up the wheel house on both sides of the dashboard.
+  // The outer end curves away before the front-door scuff plate.
+  loft(main,mat,steps(15,-.706,-.269,d=>{
+   const k=T.MathUtils.smoothstep(d,-.542,-.266),w=.658+k*.082
+   const h=Math.min(height-.133,floor+.473)-k*.29
+   return [point(w-.026,floor+.016,d),point(w-.009,floor+.026,d),
+    point(w-.003,floor+.039,d),point(w,h-.085,d),point(w+.016,h,d),point(w+.058,h,d)]
+  }))
   // Close the front wheel housing on the cabin side of the A pillar.
   inset(main,shadow,steps(7,-.851,-.589,d=>[
    point(.642,floor,d),point(.667,height-.243,d),point(.718,height-.149,d),
@@ -265,12 +273,13 @@ export function cabinDetail(body,m,kit,id){
  const dash=steps(62,-panelWidth,panelWidth,x=>{
   const high=height-.021-.029*(x/panelWidth)**2
   const d=rearAt(x),bend=crown(x)
+  const clearance=sport?Math.max(0,.85-height)*.912*T.MathUtils.smoothstep(-x,.123,.236):0
   const wheelWell=(gt?.165:f8?.094:.051)*T.MathUtils.smoothstep(Math.abs(x),.376,.581)
   return [[x,high-.162,d-.496+wheelWell],[x,high-.041,d-.416+.692*wheelWell],[x,high,d-.243],
    [x,high+.009+bend*.641,d-.144],[x,high+.006+bend,d-.067],
    [x,high-.002+bend,d-.021],[x,high-.019+bend,d+.002],[x,high-.041+bend,d],
    [x,high-.091,d-.042],[x,high-.127,d-.006],[x,high-.179,d+.004],
-   [x,high-.219,d-.011],[x,high-.292,d-.115],[x,high-.313,d-.272],[x,high-.162,d-.496+wheelWell]]
+   [x,high-.219+clearance*.27,d-.011],[x,high-.292+clearance,d-.115],[x,high-.313+clearance,d-.272],[x,high-.162,d-.496+wheelWell]]
  })
  inset(main,satin,dash)
  dashPad(body.children[0],id,main,kit,dash,satin,shadow,stitch)
@@ -290,12 +299,6 @@ export function cabinDetail(body,m,kit,id){
    box(main,shadow,x,y,d-.004,.126,.076,.044)
    for(let j=-2;j<=2;j++)box(main,m.metal,x,y+j*.012,d+.018,.116,.0042,.011,.104)
   }
- }
- // Brake and accelerator in the driver's footwell.
- for(const [x,w] of [[dx-.052,.081],[dx+.091,.047]]){
-  strut(main,satin,[x,floor+.211,-.776],[x,floor+.122,-.649],.013)
-  box(main,m.metal,x,floor+.105,-.621,w,.093,.013,-.604)
-  for(const i of [-1,0,1])box(main,shadow,x+i*.012,floor+.109,-.611,.006,.071,.005,-.604)
  }
  const clock=kit.led(f8?0xffbd36:0xe9e6db,ds)
  const instruments=onboardDisplays(main,m,kit,id,dx,height,rearAt,satin,shadow,red)
@@ -400,13 +403,30 @@ export function cabinDetail(body,m,kit,id){
    [x,mountY+.016*k,headerZ+.024*k],[x,mountY+.011*k,headerZ-.019*k]]
  }))
  strut(main,satin,[0,mountY,headerZ],[0,mirrorY,mirrorZ],.016,.012)
- main.userData.seat={x:dx,y:base+.135,z:z-.032,wheelY:dy,wheelZ:dz,scale:sport?.819:.923,eye:suv?-.076:sport?.018:-.014,map:ev||gt,pitch:suv?-.414:-.266}
+ main.userData.seat={floor,x:dx,y:base+.135,z:z-.032,wheelY:dy,wheelZ:dz,scale:sport?.819:.923,eye:suv?-.076:sport?.018:-.014,map:ev||gt,pitch:suv?-.414:-.266}
  const sight={model3:.014,modely:-.011,gt:.019,ferrari:.088,porsche:.016,drift:-.024,trail:.06,electric:.006}
  interiorMirror(main,m,kit,new T.Vector3(0,mirrorY,mirrorZ+.018),main.userData.seat,sight[id])
- let last,controls
+ const seat=main.userData.seat
+ if(!tesla){
+  // Integrated shoulder guide on the outer bolster of the front bucket.
+  main.userData.shoulder=[-.613,base+.554,z+.141]
+  box(main,satin,-.613,base+.554,z+.172,.067,.029,.077,.166)
+  box(main,m.metal,-.613,base+.554,z+.139,.049,.008,.009)
+ }
+ seat.shoulder=main.userData.shoulder
+ const stowed=main.getObjectByName('retracted shoulder belt')
+ const pedals=footwell(main,seat,kit,{floor,satin,shadow,metal:m.metal})
+ let last,controls,hands
  main.userData.update=state=>{
-  wheel.visible=!state.seated
-  if(state.seated&&!controls)controls=seatControls(main,column,id,main.userData.seat,kit,m)
+  wheel.visible=!state.seated&&!state.demo
+  // Keep the actual padded gloves attached to the steering column even
+  // when the player orbits outside. Distant AI cars use the simpler arms.
+  const detailed=seat.gloves=!!(state.seated||state.occupied&&state.car)
+  if(detailed&&!hands)hands=steeringHands(main,column,seat,kit)
+  hands?.(detailed)
+  pedals(state)
+  if(stowed)stowed.visible=!state.occupied
+  if((state.seated||state.demo)&&!controls)controls=seatControls(main,column,id,kit,m)
   controls?.(state)
   instruments(state)
   if(revStrip)revStrip.setDrawRange(0,30*shiftLevel(state))

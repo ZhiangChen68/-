@@ -54,8 +54,14 @@ export function secondRow(main,m,kit,id,finish){
    const d=mix(z,post-.101,t)
    return [pt(w,h,d-.022),pt(w-.004,h,d+.022)]
   })
-  loft(main,shadow,belt)
-  rail(main,mat,belt.map(a=>a[0]),.0018,21)
+  const hanging=s<0?new T.Group():main
+  if(s<0){
+   hanging.name='retracted shoulder belt'
+   main.userData.shoulder=pt(x-.031,y-.033,z)
+   main.add(hanging)
+  }
+  loft(hanging,shadow,belt)
+  rail(hanging,mat,belt.map(a=>a[0]),.0018,21)
   box(main,satin,s*.694,height-.147,post-.006,.024,.078,.051)
   box(main,m.metal,s*.683,height-.167,post-.04,.009,.04,.041)
   box(main,shadow,s*.7,height-.167,post-.06,.007,.016,.013)

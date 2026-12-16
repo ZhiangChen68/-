@@ -163,7 +163,7 @@ export function ferrari(body,m,kit){
   }
   const rows=stations.map(section)
   const bonnet=surface(paint,steps(29,nose,hook,z=>section(z).slice(0,10)))
-  sinkCabin(rows,-.961,.743,.745)
+  sinkCabin(rows,-.961,.743,.745,5)
   // The buttresses hide the rim of the recessed engine bay. The red intake
   // covers and oil tank are visible through the hatch with either paint finish.
   for(const row of rows){
