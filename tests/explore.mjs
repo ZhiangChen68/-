@@ -30,6 +30,15 @@ try{
    fleet.reverse()
    g.traffic.update(0,1,center)
    assert(plate.visible&&id(4)===first,'same plate after changing distance and draw order')
+   const panel=g.vehicles.car.body.parent.getObjectByName('traffic destination')
+   const services=[3,4,5].map((model,k)=>({...savedCars.find(c=>c.model===model),
+    x:k*4-4,y:.05,z:-14,signal:-1,brake:true}))
+   fleet.splice(0,fleet.length,...services)
+   g.traffic.update(0,0,center)
+   assert(plate.count===5&&id(0)===id(1)&&id(2)===id(3)&&id(4)!==id(2),'five commercial plates')
+   assert(panel.count===1&&panel.visible&&panel.material.map.image.width===768,'bus route board')
+   g.traffic.update(0,0,{x:128,y:0,z:0})
+   assert(!plate.visible&&panel.visible,'destination remains lit on a distant bus')
   }finally{
    fleet.splice(0,fleet.length,...savedCars)
    g.traffic.update(0,1,original)

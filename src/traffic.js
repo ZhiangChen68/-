@@ -1,8 +1,7 @@
 import * as THREE from 'three';
-import {cityVehicle,dimensions} from './street-fleet.js'
+import {dimensions,gearByType,lampCenters} from './street-fleet.js'
 import {halos} from './lighting.js'
-import {passengerFleet} from './street-pool.js'
-import {tyreRadius} from './street-car.js'
+import {streetFleet} from './street-pool.js'
 
 // Right-hand lanes. A route consists of tangent straights and quarter circles,
 // indexed by distance so speed stays continuous when a car enters a corner.
@@ -151,12 +150,12 @@ function step(car,dt,time,player,cars) {
   if(move<travel)car.speed=0;
   if(car.claim) car.claim.remaining-=move;
   if(move>=gap && !locked) car.next=(car.next+1)%r.stops.length;
-  car.spin=(car.spin+move/tyreRadius)%(Math.PI*2)
+  car.spin=(car.spin+move/gearByType[Math.max(0,car.model-2)].r)%(Math.PI*2)
   car.s=(car.s+move)%r.length;
   sample(car);
 }
 
-// Batch trim, glazing and wheels into one vertex-coloured mesh per body style.
+// Traffic signal posts share a single vertex-coloured mesh.
 function batch(){
   const p=[], colors=[];
   const color=new THREE.Color();
@@ -174,10 +173,6 @@ function batch(){
   function box(c,x,y,z,w,h,d,rx,ry,rz){
     add(new THREE.BoxGeometry(w,h,d),c,x,y,z,rx,ry,rz);
   }
-  function quad(c,a,b,d,e){
-    color.set(c);
-    for(const item of [a,b,d,a,d,e]) vertex(...item);
-  }
   function cylinder(c,x,y,z,rt,rb,h,segments,rx,rz){
     add(new THREE.CylinderGeometry(rt,rb,h,segments),c,x,y,z,rx,0,rz);
   }
@@ -188,20 +183,10 @@ function batch(){
     g.computeVertexNormals();
     return g;
   }
-  return {box,quad,cylinder,geometry};
+  return {box,cylinder,geometry};
 }
 
 const PAINTS=[0xf8f4e8,0x517796,0xf6f4ee,0x435664,0x95aaad,0xc6d1e1,0xf4efec,0x478e96,0x623b4c,0x2f394a];
-function lampShape(front){
-  const g=batch();
-  for(const s of [-1,1]){
-    g.box(0xffffff,s*.57,front ? .587 : .698,front?-2.281:2.209,.38,front ? .084 : .103,.047);
-    g.box(0xffffff,s*.798,front ? .585 : .695,front?-2.215:2.14,.071,.090,.225,0,(front?1:-1)*s*.57);
-  }
-  if(!front) g.box(0xffffff,0,.691,2.208,.8,.026,.035);
-  return g.geometry();
-}
-
 function signalMast(){
   // Seen while heading north. The next three orientations are instanced.
   const m=batch(), steel=0x657587, dark=0x172435, back=0x314556;
@@ -309,22 +294,16 @@ export function makeTraffic(scene){
     group.add(batch);
     return batch;
   }
-  const paint=new THREE.MeshStandardMaterial({roughness:.32,metalness:.30,side:THREE.DoubleSide});
   const trim=new THREE.MeshStandardMaterial({roughness:.47,metalness:.18,vertexColors:true,side:THREE.DoubleSide});
-  const passenger=passengerFleet(inst,capacity)
-  const models=[3,4,5].map(model=>cityVehicle(model,batch).map((g,i)=>inst(g,i?trim:paint,capacity)));
-  const amber=inst(new THREE.BoxGeometry(.237,.128,.076),new THREE.MeshBasicMaterial({color:0xffab14,toneMapped:false}),capacity)
-  const stretch=new THREE.Matrix4()
-  const front=inst(lampShape(true),new THREE.MeshBasicMaterial({color:0xfff2ce,toneMapped:false}),capacity);
-  const rear=inst(lampShape(false),new THREE.MeshBasicMaterial({toneMapped:false}),capacity);
+  const mobiles=streetFleet(inst,fleet)
   const shade=inst(new THREE.PlaneGeometry(3.15,6.55).rotateX(-Q).translate(0,.031,0),
     new THREE.MeshBasicMaterial({color:0x150e1e,map:gradient(false),transparent:true,opacity:.74,depthWrite:false}),capacity);
   const groundLight=inst(new THREE.PlaneGeometry(5.8,15.6).rotateX(-Q).translate(0,.018,-9.3),
    new THREE.MeshBasicMaterial({color:0xa7d6ff,map:gradient(false),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),capacity)
   groundLight.layers.disable(1)
   shade.layers.disable(1)
-  const mobile=[...models.flat(),front,rear,shade,groundLight,amber];
-  const red=new THREE.Color(0xe32615), brake=new THREE.Color(2.12,.085,.032);
+  const patches=[shade,groundLight]
+  const spread=new THREE.Matrix4()
   const m=new THREE.Matrix4(), tint=new THREE.Color();
   const poles=inst(signalMast(),trim,nodes.size*4);
   const lamps=inst(new THREE.PlaneGeometry(1.56,1.56),
@@ -360,48 +339,42 @@ export function makeTraffic(scene){
     const x=player?.x??-255, z=player?.z??330;
     const lit=env?.lit??0
     if(density===4)setDensity(4,env?.hour??12)
-    passenger.reset(lit)
-    amber.count=0
-    front.material.color.setRGB(.36+.64*lit,.43+.55*lit,.51+.49*lit)
+    mobiles.reset(lit)
     groundLight.visible=lit>.02
     groundLight.material.opacity=.29*lit
-    let n=0,services=0;
-    for(const [a,b] of models) a.count=b.count=0;
+    let n=0;
     for(const car of cars){
       if(dt>0) step(car,dt,time,player,cars);
       const distance=(car.x-x)**2+(car.z-z)**2
       if(distance>970*970)continue;
       m.makeRotationY(car.yaw).setPosition(car.x,car.y,car.z);
-      if(car.model<3)passenger.add(car,m,distance+(car.y-(player?.y??0))**2,time%.8<.4)
-      else{
-        const [a,b]=models[car.model-3];
-        a.setColorAt(a.count,tint.setHex(car.paint));
-        a.setMatrixAt(a.count++,m);
-        b.setMatrixAt(b.count++,m);
-        if(car.signal&&time%.8<.4){
-          lens.makeTranslation(car.signal*(car.radius*.76),car.height+.1,car.half+.065)
-          amber.setMatrixAt(amber.count++,stretch.multiplyMatrices(m,lens))
-        }
-        lens.makeScale(car.model===5?.26:1.36,car.height/.63,car.half/2.17)
-        m.multiply(lens)
-        front.setMatrixAt(services,m);
-        rear.setMatrixAt(services,m);
-        rear.setColorAt(services++,car.brake?brake:red);
+      const type=Math.max(0,car.model-2)
+      mobiles.add(car,m,distance+(car.y-(player?.y??0))**2,time%.8<.4)
+      if(type){
+        lens.makeScale(type===3?.391:1.298,1,car.half/2.23)
+        shade.setMatrixAt(n,spread.multiplyMatrices(m,lens))
+        lens.makeScale(type===3?.541:1.124,1,type===3?.708:1.109)
+        lens.elements[14]=2.23-car.half
+        groundLight.setMatrixAt(n,spread.multiplyMatrices(m,lens))
+      }else{
+        shade.setMatrixAt(n,m)
+        groundLight.setMatrixAt(n,m)
       }
-      shade.setMatrixAt(n,m);
-      groundLight.setMatrixAt(n,m)
-      if(lit>.02 && (car.x-x)**2+(car.z-z)**2<250**2){
-        for(const side of [-car.radius*.5,car.radius*.5]){
-          glow.add(car.x+(car.half+.1)*car.dx+side*car.dz,car.height+.05,car.z+(car.half+.1)*car.dz-side*car.dx,2.3,0xcee5ff,lit)
-          glow.add(car.x-(car.half+.1)*car.dx+side*car.dz,car.height+.14,car.z-(car.half+.1)*car.dz-side*car.dx,1.65,0xff2127,lit*(car.brake?.95:.58))
+      if(lit>.02 && distance<250**2){
+        const [w,h,z0,k,z1]=lampCenters[type],lift=car.y+(car.model===1?.046:0)
+        const a=m.elements
+        for(let s=-1;s<=1;s+=2){
+          const x=car.x+s*w*a[0],z=car.z+s*w*a[2]
+          glow.add(x+z0*a[8],h+lift,z+z0*a[10],type===3?1.51:2.3,0xcee5ff,lit)
+          glow.add(x+z1*a[8],k+lift,z+z1*a[10],type===3?.95:1.65,0xff2127,lit*(car.brake?.95:.58))
+          if(!w)break
         }
       }
       n++;
     }
-    passenger.finish()
-    front.count=rear.count=services;
+    mobiles.finish()
     shade.count=groundLight.count=n;
-    for(const obj of mobile){
+    for(const obj of patches){
       obj.instanceMatrix.needsUpdate=true;
       if(obj.instanceColor)obj.instanceColor.needsUpdate=true;
     }

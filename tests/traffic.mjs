@@ -59,6 +59,46 @@ function streetDetail(){
   assert.ok(!pose.equals(at('wheels')))
   for(let i=0;i<4;i++)at('wheels',i)
  }
+ for(const model of [3,4,5]){
+  const car={...fleet.find(c=>c.model===model),x:0,y:0,z:0,yaw:0,spin:0,lateral:0,curve:false,signal:1,brake:true}
+  city.cars.splice(0,city.cars.length,car)
+  const scooter=model===5
+  const rims=part(scooter?'scooter wheels':'heavy wheels')
+  const draw=x=>city.update(0,0,{x,y:0,z:0})
+  draw(7)
+  const count=scooter?2:6
+  assert.equal(rims.count,count)
+  assert.equal(part('near '+model+' paint').count,1)
+  assert.equal(part('blinkers 1 '+model).count,1)
+  const m=new T.Matrix4()
+  const centres=new Set()
+  for(let i=0;i<count;i++){
+   rims.getMatrixAt(i,m)
+   const scale=new T.Vector3().setFromMatrixScale(m)
+   assert.ok(m.determinant()>0&&Math.abs(m.elements[13]-scale.y*.46)<1e-6,'tyre tangent to road')
+   centres.add([m.elements[12],m.elements[14]].join(','))
+  }
+  assert.equal(centres.size,count)
+  // The illuminated lens should be visible from the road and attached
+  // to its own housing, especially on the short wheelbase scooter.
+  for(const end of [-1,1]){
+   const f=end===-1
+   const y=scooter?(f?1.038:.656):f?.731:model===3?.928:.603
+   const x=scooter?0:.807
+   const check=(name,x,y)=>{
+    const sight=new T.Raycaster(new T.Vector3(x,y,9*end),new T.Vector3(0,0,-end))
+    const gap=name=>sight.intersectObject(part(name))[0]?.distance??Infinity
+    const lens=gap(name+' '+model),back=Math.min(gap('near '+model+' trim'),gap('near '+model+' paint'))
+    assert.ok(lens<back&&back-lens<.09,model+' '+name+' '+end+' lamp seating '+(back-lens))
+   }
+   check(f?'headlights':'stop lamps',x,y)
+   check('blinkers 1',scooter?(f?.192:.224):1.021,scooter?(f?.743:.637):y)
+  }
+  draw(126)
+  assert.equal(part('far '+model+' trim').count,1)
+  assert.equal(rims.count,0)
+  assert.equal(part('stop lamps '+model).count,1)
+ }
  city.closeRoad(true)
  city.update(0,0)
  assert.ok(!matrix.visible)
