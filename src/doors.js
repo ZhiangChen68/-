@@ -1,8 +1,8 @@
 // Door edge functions are shared by the exterior cut, jambs and interior trim.
 // Coordinates are in the final body space, including the coupe's roof taper.
 export const teslaOpenings={
- model3:[.891,-.953,.249,.253,.979],
- modely:[.937,-.955,.268,.261,1.113]
+ model3:[.891,-.936,.272,.25,.977],
+ modely:[.937,-.945,.317,.261,1.131]
 }
 const clamp=t=>Math.max(0,Math.min(1,t))
 const mix=(a,b,t)=>a+(b-a)*t

@@ -21,9 +21,13 @@ export function fascia(ctx,rear){
   const t=clamp((v-which(p))/Math.max(.000001,which(q)-which(p)))
   return p.map((x,i)=>mix(x,q[i],t))
  }
- const across=t=>boundary(crown,p=>Math.abs(p[0]),t*span)
+ const byX=p=>Math.abs(p[0])
+ const across=t=>boundary(crown,byX,t*span)
+ const next=rear?null:[...deck(limit+.009),...edges(limit+.009).slice(1,4)]
  const edge=y=>boundary(rim,p=>-p[1],-y)
- const base=rear?(suv?1.229:1.057):suv?.769:.617
+ const adjacent=edges(limit-sign*.012).slice(3)
+ const slope=y=>Math.min(.395,Math.max(.003,(Math.abs(boundary(adjacent,p=>-p[1],-y)[0])-Math.abs(edge(y)[0]))/.012))
+ const base=rear?(suv?1.225:1.035):suv?.769:.602
  function top(t){
   const v=rear?t**2*(.326+.674*t*t):t*t*(.337+.663*t*t)
   const crest=rear?.008*bump((t-.77)/.165):.007*bump((t-.78)/.171)
@@ -54,15 +58,39 @@ export function fascia(ctx,rear){
   const x=t<.6?t:.6+.4*u+(3*(w-.6)-.8)*u*u+(.4-2*(w-.6))*u**3
   const bend=(rear?.1:.118)*x*x+(rear?.061:.054)*x**4
   const depth=mix(halfLength-bend-roll(t,y),Math.abs(limit),u**2.41)
-  const outward=.124*t+1.447*u**2
-  return pt(x+Math.sin(outward)*d,y,sign*(depth+Math.cos(outward)*d))
+  // Match the slope of the fender at the join, including the rolled sill.
+  const tangent=u>0?slope(y):0
+  const blend=smooth((u-.36)/.64)
+  const width=x-(depth-Math.abs(limit))*tangent*blend
+  const outward=.124*t+1.447*u**2-Math.atan(tangent)*blend
+  return pt(width+Math.sin(outward)*d,y,sign*(depth+Math.cos(outward)*d))
  }
  function hood(t,v,d=0){
   const p=at(t,top(t)),q=across(t)
   const arch=Math.sin(Math.PI*v)*(1-t**3)
   const valley=bump((t-.606)/.09)
   const delta=rear?(suv?.008:.011):.013-.011*valley
-  return [mix(p[0],q[0],v),mix(p[1],q[1],v)+d+arch*delta,mix(p[2],q[2],v)]
+  // Continue the lid tangent past the last fascia row. In a grazing
+  // reflection even a one-degree change shows as a bright horizontal band.
+  let y=mix(p[1],q[1],v)+d+arch*delta
+  if(!rear&&q[2]-p[2]>.002){
+   const step=.009/(q[2]-p[2])
+   const dy=(boundary(next,byX,Math.abs(q[0]+(q[0]-p[0])*step))[1]-q[1])/step
+   const slope=q[1]-p[1]-Math.PI*(1-t**3)*delta
+   y+=v*v*(v-1)*(dy-slope)*(1-smooth((t-.86)/.14))
+  }
+  return [mix(p[0],q[0],v),y,mix(p[2],q[2],v)]
+ }
+ // Constrain the shut line in physical space, independent of the raised
+ // shoulders and shrinking width of the horizontal bonnet sections.
+ const lead=suv?.574:.432,tip=Math.abs(hood(lead,0)[0]),join=Math.abs(crown[7][0])
+ const rate=rear?0:(Math.abs(deck(limit+.012)[7][0])-join)/.012
+ const pitch=rate*(limit-hood(join/span,0)[2])
+ const sideLine=v=>{
+  const width=mix(tip,join,v)+(join-tip-pitch)*v*(1-v)
+  let t=mix(lead,join/span,v)
+  for(let j=0;j<3;j++)t+=(width-Math.abs(hood(t,v)[0]))/mix(1,span,v)
+  return t
  }
  const ts=kit.steps(62,0,1,t=>t)
  for(const p of crown){
@@ -79,10 +107,10 @@ export function fascia(ctx,rear){
  }
  ys.sort((a,b)=>a-b)
  const face=ts.map(t=>ys.map(v=>at(t,mix(top(t),low,v))))
- surf(m.paint,face)
+ surf(m.paint,face).userData.columns=ys.length
  if(rear)surf(m.paint,ts.map(t=>kit.steps(16,0,1,v=>hood(t,v))))
  else{
-  const side=v=>mix(suv?.574:.432,Math.abs(crown[7][0])/span,v)
+  const side=sideLine
   // Subdivide at the actual shut line, retaining the crease that flows into
   // the front quarter. Both surfaces include the same boundary positions.
   const cap=kit.steps(28,0,1,v=>kit.steps(39,0,side(v),t=>hood(t,v)))
@@ -99,5 +127,5 @@ export function fascia(ctx,rear){
   const [x]=boundary(edges(z).slice(3),p=>-p[1],-y)
   return [x+s*d,y,z]
  }
- return {at,hood,top,side,limit}
+ return {at,hood,top,side,limit,sideLine}
 }

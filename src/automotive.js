@@ -62,13 +62,63 @@ export function tireSidewall(mark,texture){
  tireMaps.set(mark,map)
  return map
 }
+// Five folded vanes on the crossover. The side of the pocket tapers back
+// into the centre over a different curve from the ridge on its outer lip.
+// Each row is radius, shoulder, raised spine, return and three local depths.
+function crossoverCover(ctx,a){
+ const {hub,h,s,edge,polar,loft,rib,aero,dark,alloy,black,steps}=ctx
+ const data=[
+  [.116,.025,.192,.354,.012,.012,.012],
+  [.147,-.11,.24,.391,.012,.013,.012],
+  [.181,-.185,.277,.418,.009,.013,.013],
+  [.247,-.161,.266,.391,.007,.014,.013],
+  [.354,-.129,.214,.326,.003,.014,.013],
+  [.508,-.114,.175,.268,.001,.014,.014],
+  [.66,-.102,.146,.234,-.003,.014,.014],
+  [.745,-.131,.131,.221,-.005,.013,.013],
+  [.831,-.176,.116,.224,-.009,.012,.012],
+  [.893,-.217,.105,.247,-.014,.011,.01],
+  [.933,-.248,.098,.294,-.009,.009,.008],
+  [.969,-.275,.09,.345,-.002,.007,.006],
+  [.984,-.283,.086,.386,.003,.004,.004]
+ ]
+ const at=(r,t,d)=>polar(h+d,edge*r,a+t)
+ const cut=data.map(([r,l,c,b,x,y,z])=>{
+  const fade=Math.min(1,Math.max(0,(r-.117)/.178))
+  return [at(r,l,x+.002),at(r,l+.009,x-.004*fade),at(r,l+.042,x-.022*fade),
+   at(r,c-.099,x-.024*fade),at(r,c-.041,x-.003*fade),at(r,c-.017,y-.008*fade),
+   at(r,c,y),at(r,c+.028,y-.0017*fade),at(r,b-.023,z-.016*fade),at(r,b-.008,z-.019*fade),at(r,b,z)]
+ })
+ const section=(mat,i,j)=>loft(hub,mat,cut.map(row=>row.slice(i,j+1)),s>0)
+ section(black,0,4);section(dark,4,6);section(alloy,6,7);section(dark,7,10)
+ // A pair of shallow facets fan out from each deep channel. Rounded
+ // edges return under the rim. The black scallop stays open to the rotor.
+ const fan=data.map(([r,l,c,b,x,y,z])=>{
+  const width=tau/5+l-b,k=Math.min(1,(r-.116)*6)
+  const sweep=.371+.259*r
+  const f=(t,v)=>at(r,b+t*width,z*(1-t)+x*t+v*k-.004)
+  return [f(0,-.003),f(.013,.0004),f(.037,.0013),
+   ...steps(5,.05,sweep,t=>f(t,.0065*Math.sin(pi*t*.873)+.001)),
+   f(sweep+.018,.0061),...steps(4,sweep+.038,.913,t=>f(t,.006*(1-t)/(1-sweep))),
+   f(.954,.0009),f(.981,0),f(1,-.001)]
+ })
+ loft(hub,aero,fan,s>0)
+ for(const k of [0,-1]){
+  const lower=fan.map((row,i)=>{
+   const [x,y,z]=row.at(k)
+   return [[x,y,z],[x-s*.016,y,z],[x-s*.029,y*.99,z*.99]]
+  })
+  loft(hub,dark,lower,s>0)
+ }
+ rib(black,a,data.slice(0,5).map(([r,l,c,b])=>[r,l,b,h-.017,-.005]))
+}
 // Rounded shoulder, grooves, sidewall and independent brake calipers.
 // Hub dimensions and centres are in metres. Tyre size and spoke pattern are
 // selected independently for each axle.
 export function roadWheels(body,m,kit,axles,style){
  const {loft,bake,cyl,hoop,box,facet,steps,std}=kit
  const ds={side:T.DoubleSide},parts=[]
- const cap=style==='y'||style==='3'
+ const crossover=style==='y',cap=crossover||style==='3'
  const f8=style==='f8',forged=f8||style==='gt3'
  const insignia=forged?std(0xffffff,.16,.4,{alphaTest:.2,map:kit.texture(192,192,c=>{
   c.translate(96,96);c.scale(2,2)
@@ -81,10 +131,10 @@ export function roadWheels(body,m,kit,axles,style){
  })}):null
  const alloy=std(cap?0x44464b:style==='gt3'?0xb29465:style==='f8'?0xc9ccd2:0xa0a6af,.62,.244,ds)
  const dark=std(cap?0x181a20:0x292c31,.46,.27,ds),machined=std(cap?0x74777f:0xd2d4d6,.72,.213,ds)
- const aero=cap?std(style==='y'?0x29282b:0x434347,.278,.367,ds):null
+ const aero=cap?std(crossover?0x303035:0x434347,.316,.339,ds):null
  const rotor=std(forged?0x444647:0x6e7074,.61,.366,ds),black=std(0x18191c,.07,.82,ds)
  const tread=new T.MeshStandardMaterial({...ds,roughness:.834,map:treadTexture(kit.texture)})
- const caliper=std(['gt3','f8'].includes(style)?0xffbc00:['drift','gt'].includes(style)?0xd31318:0x55575d,.29,.31,ds)
+ const caliper=std(cap?0x1f2125:['gt3','f8'].includes(style)?0xffbc00:['drift','gt'].includes(style)?0xd31318:0x55575d,.29,.31,ds)
  const gold=std(0xffd12a,.14,.34,ds)
  const cache=new Map()
  for(const [z,track,radius,width,rimSize,mark] of axles)for(const s of sides){
@@ -113,7 +163,7 @@ export function roadWheels(body,m,kit,axles,style){
    wall.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
    disk(m.vent,.008,edge-.002,.044)
    ring(dark,h-.012,edge,.012)
-   ring(alloy,h+.002,edge-.002,.006)
+   ring(crossover?dark:alloy,h+(crossover?.0003:.002),edge-.002,crossover?.004:.006)
    if(style==='f8'){
     ring(alloy,h+.003,edge-.009,.009)
     ring(machined,h+.004,edge-.014,.004)
@@ -121,7 +171,7 @@ export function roadWheels(body,m,kit,axles,style){
    }else if(style==='gt3'){
     ring(alloy,h+.001,edge-.01,.006)
     loft(hub,alloy,steps(60,0,tau,t=>[[h+.002,edge-.012],[h-.016,edge-.015],[h-.055,edge-.018]].map(([x,r])=>polar(x,r,t))))
-   }else ring(dark,h+.003,edge-.015,.009)
+   }else ring(dark,h+(crossover?-.012:.003),edge-(crossover?.011:.015),.009)
    disk(rotor,h-.061,edge*.76,.024)
    for(const scale of forged?[.453,.49,.741]:[.55,.602,.73,.748])ring(forged?dark:m.metal,h-.048,edge*scale,.00135)
    if(forged){
@@ -186,25 +236,17 @@ export function roadWheels(body,m,kit,axles,style){
       rib(alloy,a,curve((v,l,k,x,d)=>[v,k+g*.009,k+g*.023,x+d-.0014,-.024]))
       rib(dark,a,curve((v,l,k,x,d)=>[v,l,l-g*.006,x,-.023]))
      }
+    }else if(crossover){
+     crossoverCover({hub,h,s,edge,polar,loft,rib,aero,dark,alloy,black,steps},a)
     }else if(cap){
-     // Seven flat sector covers on the 18-inch sedan, five twisted
-     // blades with a recessed relief channel on the 19-inch crossover.
-     const y=style==='y',angle=a+pi/count
-     // The broad cap is almost flat. Most of the relief is in the
-     // recessed channel between blades and the bevel along its leading edge.
-     const wedge=y?[
-      [.157,-.527,.558,.003],[.202,-.512,.505,.007],[.271,-.414,.468,.009],
-      [.442,-.426,.467,.012],[.673,-.444,.442,.014],[.816,-.466,.431,.012],
-      [.914,-.472,.402,.008],[.949,-.433,.371,.006],[.973,-.379,.348,.003]
-     ]:[
-      [.173,-.042,.057,.008],[.217,-.114,.13,.011],[.351,-.192,.187,.012],
-      [.533,-.223,.238,.014],[.84,-.26,.282,.011],[.937,-.271,.277,.009],[.971,-.257,.268,.006]
+     const angle=a+pi/count
+     const wedge=[
+      [.163,-.038,.043,.008],[.215,-.108,.113,.011],[.359,-.187,.178,.012],
+      [.533,-.225,.223,.014],[.84,-.26,.266,.011],[.939,-.272,.265,.009],[.974,-.25,.259,.006]
      ]
      const surface=wedge.map(([u,lo,hi,d])=>steps(15,0,1,t=>{
-      const roll=(y?.0043:.0021)*Math.sin(t*pi)
-      const crease=y?.019*u**.83*(Math.max(0,.265-t)+.53*Math.max(0,t-.724)):0
-      const tilt=y?.009*(.5-t)*u:.001*t
-      return polar(h+d+roll-crease+tilt,u*edge,angle+lo*(1-t)+hi*t)
+      const roll=.0032*Math.sin(t*pi)+.001*t
+      return polar(h+d+roll,u*edge,angle+lo*(1-t)+hi*t)
      }))
      loft(hub,aero,surface,s>0)
      for(const g of sides){
@@ -216,24 +258,10 @@ export function roadWheels(body,m,kit,axles,style){
       rib(dark,angle,border.map(([u,l,k,x])=>[u,k,k+.017*g,x-.002,-.023]))
      }
      const slot=angle-pi/count
-     if(y){
-      // Twisted ramp below the opening, outer lip and narrow radial spline.
-      rib(black,slot,[[.168,-.15,.159,h+.002,.004],[.327,-.194,.194,h+.003,-.006],
-       [.617,-.221,.213,h-.002,-.013],[.931,-.275,.22,h-.024,-.019]])
-      rib(dark,slot,[[.176,-.104,.083,h+.006,.002],[.307,-.09,.085,h+.01,-.001],
-       [.51,-.035,.087,h+.013,-.003],[.72,-.008,.133,h+.012,-.003],[.844,.012,.21,h+.009,-.012],
-       [.948,.042,.186,h+.006,-.016]])
-      rib(alloy,slot,[[.206,-.116,-.087,h+.006,.002],[.306,-.123,-.083,h+.007,.005],
-       [.454,-.061,-.029,h+.009,.006],[.749,-.019,.003,h+.009,.005],
-       [.907,.015,.042,h+.006,.004],[.959,.028,.067,h+.004,.003]])
-      rib(machined,slot,[[.28,-.12,-.111,h+.008,.002],[.411,-.057,-.05,h+.013,.002],[.883,.023,.03,h+.008,.001]])
-      rib(alloy,slot,[[.503,.049,.053,h+.012,-.002],[.92,.084,.133,h+.011,-.002],[.973,.065,.068,h+.005,-.001]])
-     }else{
-      rib(black,slot,[[.145,-.308,.295,h-.007,.002],[.347,-.274,.261,h+.001,-.002],
-       [.931,-.178,.156,h-.029,-.012]])
-      rib(alloy,slot,[[.153,-.175,.067,h+.019,-.004],[.237,-.13,.07,h+.014,-.003],
-       [.417,-.13,.09,h+.001,-.004],[.436,-.119,.065,h-.022,-.004]])
-     }
+     rib(black,slot,[[.145,-.308,.295,h-.007,.002],[.347,-.274,.261,h+.001,-.002],
+      [.931,-.178,.156,h-.029,-.012]])
+     rib(alloy,slot,[[.153,-.175,.067,h+.019,-.004],[.237,-.13,.07,h+.014,-.003],
+      [.417,-.13,.09,h+.001,-.004],[.436,-.119,.065,h-.022,-.004]])
     }else{
      for(const g of sides){
       const flare=.126
@@ -245,7 +273,7 @@ export function roadWheels(body,m,kit,axles,style){
     }
    }
    if(cap){
-    const a=style==='y'?1.164:1.841
+    const a=crossover?5.051:1.841
     const q=polar(h-.01,edge*.868,a)
     cyl(hub,black,...q,.0084,.008,.031,0,pi/2,14)
     const tip=polar(h+.009,edge*.868,a)
@@ -262,14 +290,17 @@ export function roadWheels(body,m,kit,axles,style){
     }
     cyl(hub,f8?m.metal:alloy,s*(h+.009),y,z,.01,.011,.011,0,pi/2,6)
    }
-   disk(cap?alloy:dark,h+.004,cap?.035:f8?.027:.034,.017,36)
-   ring(cap?black:alloy,h+.014,cap?.035:f8?.029:.034,f8?.002:cap?.0024:.0035)
+   if(crossover)disk(aero,h+.003,.042,.017,44)
+   else{
+    disk(cap?alloy:dark,h+.004,cap?.035:f8?.027:.034,.017,36)
+    ring(cap?black:alloy,h+.014,cap?.035:f8?.029:.034,f8?.002:cap?.0024:.0035)
+   }
    if(style==='electric')ring(m.blue,h+.019,.031,.006)
    else if(cap){
-    const point=(y,z)=>[s*(h+.016),y,s*z]
+    const point=(y,z)=>[s*(h+(crossover?.013:.016)),y,s*z]
     for(const d of sides){
-     facet(hub,black,[point(.011,0),point(.011,.019*d),point(.006,.018*d),point(.007,.005*d),point(-.021,0)])
-     facet(hub,dark,[point(.016,0),point(.014,.023*d),point(.011,.022*d),point(.013,0)])
+     facet(hub,crossover?alloy:black,[point(.011,0),point(.011,.019*d),point(.006,.018*d),point(.007,.005*d),point(-.021,0)])
+     facet(hub,crossover?alloy:dark,[point(.016,0),point(.014,.023*d),point(.011,.022*d),point(.013,0)])
     }
    }else if(style==='gt3'){
     disk(alloy,h-.009,.06,.006,64);ring(dark,h,.051,.0034)

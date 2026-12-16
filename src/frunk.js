@@ -111,7 +111,9 @@ export function frontStorage(shell,m,kit,id){
   }
   const apron=steps(144,0,2*pi,t=>{
    const x=ease(Math.cos(t)),z=ease(Math.sin(t)),k=Math.max(Math.abs(x),Math.abs(z))
-   const edge=point(x/k,(z/k+1)/2,.043),bottom=rim(t,1,.033,-.005)
+   const v=(z/k+1)/2,edge=point(x/k,v,.043),bottom=rim(t,1,.033,-.005)
+   // Recess the rubber seal behind the forward face of the bumper.
+   if(!gt)edge[2]+=.036*(1-smooth(v,0,.16))
    return [down(edge,.047),edge,blend(edge,bottom,.27),blend(edge,bottom,.938),bottom]
   })
   loft(bay,trim,apron)

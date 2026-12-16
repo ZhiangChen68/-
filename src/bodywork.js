@@ -141,7 +141,7 @@ export function bodywork(body,id,m,kit){
  const [w]=shape
  // A dark arched liner closes the gap above each tyre. It stays fixed to
  // the unsteered body so the wheel can turn or move with the suspension.
- const wells=new T.Group()
+ const wells=new T.Group(),felt=kit.led(0x080a0e,{side:T.DoubleSide})
  for(const joint of body.children.filter(o=>o.isGroup&&o.position.y>.2&&Math.abs(o.position.x)>.45)){
   const {x,y:r,z:axle}=joint.position,s=Math.sign(x)
   const rw=r+(id==='trail'?.052:id==='gt'?.028:.041)
@@ -150,7 +150,7 @@ export function bodywork(body,id,m,kit){
    const h=r+rw*Math.sin(t),d=axle+rw*Math.cos(t)
    return [[s*w*.94,h,d],[s*inner,h,d],[s*inner,lip,d]]
   })
-  kit.loft(wells,m.vent,rows,s>0)
+  kit.loft(wells,felt,rows,s>0)
  }
  kit.bake(wells);frame.add(wells)
  const originals=frame.children.filter(a=>a.isMesh&&(!a.material.map||a.geometry.attributes.position.count>50&&a.position.lengthSq()===0))

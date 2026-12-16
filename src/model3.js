@@ -1,34 +1,44 @@
 import {tesla} from './tesla-body.js'
 
 export const model3=(body,m,kit)=>tesla(body,m,kit,false,highland)
-function highland({shell,storage,stop,reflector,charge,silk,seam,m,kit,line,surf,run,deck,s,nose,tail}){
+function highland({shell,running,storage,stop,reflector,charge,silk,seam,m,kit,line,surf,run,s,nose,tail}){
  const {paint,vent,metal,trim,white,chrome}=m
- const {box,pod,badge,steps,facet}=kit
+ const {box,badge,steps,facet}=kit
  const face=nose.at,back=tail.at
- const {hood,top}=nose
- // The lens is set into the bonnet itself. It rises to meet the fender
- // rather than being drawn on the plane of the upright fascia.
- const lens=steps(41,0,1,t=>{
-  const u=.423+.551*t,q=Math.sin(t*Math.PI)**.564
-  const v=.044+.265*t**3
-  return [hood(u,v+q*.42,.005),hood(u,v+q*.331,.012),
-   hood(u,v+.116*q,.017),hood(u,v,.01),face(u,top(u)-.013*q,.005)]
- })
- surf(silk,lens)
- line(vent,lens.map(a=>a[0]),.0062,43)
- line(trim,lens.map(a=>a[4]),.0058,42)
- const drl=steps(37,0,1,t=>{
-  const u=.447+.511*t,v=.036+.054*t+.285*t**4
-  return hood(u,v,.012)
- })
- line(chrome,drl,.0068)
- line(white,drl.map(([x,y,z])=>[x+.001*s,y+.002,z-.002]),.0065)
- for(const u of [.646,.754]){
-  pod(shell,metal,...hood(u,.372,.006),.033,.008,.022)
-  pod(shell,m.glass,...hood(u,.357,.012),.026,.009,.02)
-  pod(shell,white,...hood(u,.322,.015),.013,.003,.013)
+ const {hood}=nose
+ // Both edges start on the fender side of the lid seam. The light guide
+ // runs parallel to the lower edge, then sweeps up to the outer point.
+ const optic=(u,r,off)=>{
+  const band=Math.sin(Math.PI*u)**.609
+  const v=.041+.053*u+.598*u**5+band*r*(.589+.134*u)
+  const start=nose.sideLine(v)
+  return hood(start+.002+(.987-start)*u,v,off)
  }
- line(seam,steps(31,0,.47,t=>face(t,top(t)-.017,.0039)),.0033)
+ const lens=steps(53,0,1,u=>[
+  optic(u,1,.003),optic(u,.962,.006),optic(u,.798,.009),optic(u,.397,.011),
+  optic(u,.08,.006),optic(u,0,.003)
+ ])
+ surf(silk,lens)
+ line(vent,lens.map(a=>a[0]),.0039,54)
+ line(trim,lens.map(a=>a.at(-1)),.0037,54)
+ // Dark internal eyebrows and paired collimators sit under a single cover.
+ for(const t of [.382,.59]){
+  const opticRow=steps(21,t-.086,t+.086,(u,i)=>{
+   const y=Math.sin(i*Math.PI/21)**.464
+   return [optic(u,.571-.178*y,.0113),optic(u,.571+.194*y,.0118)]
+  })
+  surf(m.glass,opticRow)
+  line(metal,opticRow.map(row=>row[1]),.0018,21)
+  line(white,steps(8,t-.043,t+.043,u=>optic(u,.559,.0138)),.0029)
+ }
+ const guide=steps(45,.039,.962,u=>{
+  const r=.148+.48*u**5
+  return [optic(u,r+.068,.013),optic(u,r,.015),optic(u,r-.089,.013)]
+ })
+ surf(running,guide)
+ const drl=guide.map(row=>row[1])
+ line(running,drl,.0053,47)
+ line(chrome,guide.map(row=>row[2]),.0021,47)
  // Distinct lower lip, rolled intake edges and a short rising cheek crease.
  run(paint,0,1,46,t=>{
   const u=t*.986,h=.327+.087*u**4,v=1-t**4
@@ -53,12 +63,12 @@ function highland({shell,storage,stop,reflector,charge,silk,seam,m,kit,line,surf
   }
   // The backing meets the peak of the curved bumper. Neither plate floats
   // when viewed from the side or from the driver's free orbit camera.
-  box(shell,vent,0,.386,-2.319,.463,.145,.072)
-  badge(shell,0,.386,-2.357,.447,.132,'沪A·D38013','#abdcb7','#122739',Math.PI).name='frontLicense'
+  box(shell,vent,0,.386,-2.324,.463,.145,.072)
+  badge(shell,0,.386,-2.363,.447,.132,'沪A·D38013','#abdcb7','#122739',Math.PI).name='frontLicense'
  }
  // Lip and the inset seam of the boot lid across the full width of the car.
  const lip=steps(47,0,1,t=>{
-  const u=.943*t,h=tail.top(u),f=1-t**5
+  const u=.951*t,h=tail.top(u),f=1-t**5
   return [tail.hood(u,.461,.002),tail.hood(u,.117,.007*f),back(u,h,.046*f),
    back(u,h-.009,.045*f),back(u,h-.046,.007*f),back(u,h-.072,.002)]
  })
@@ -66,8 +76,8 @@ function highland({shell,storage,stop,reflector,charge,silk,seam,m,kit,line,surf
  line(seam,lip.map(row=>row.at(-1)),.0036)
  // Each C-shaped lamp follows a single curved lens, from the inner point
  // across the black bridge to the red marker under the outer edge.
- const upper=t=>.913+.036*t+.009*t**4
- const lower=t=>.806+.011*t-.02*t**3
+ const upper=t=>.925+.036*t+.007*t**4
+ const lower=t=>.822+.017*t-.01*t**3
  const light=steps(38,.356,1,(t,i)=>{
   const y=upper(t),b=lower(t)
   const low=y+(b-y)*Math.min(1,i/9)
@@ -75,31 +85,39 @@ function highland({shell,storage,stop,reflector,charge,silk,seam,m,kit,line,surf
  })
  const side=steps(16,tail.limit,1.841,(q,i)=>{
   const a=i/16
-  return [tail.side(q,.964+.038*a,.004),tail.side(q,.952+.05*a,.009),
-   tail.side(q,.88+.122*a,.011),tail.side(q,.797+.205*a,.007)]
+  return [tail.side(q,.976+.026*a,.004),tail.side(q,.958+.044*a,.009),
+   tail.side(q,.91+.092*a,.011),tail.side(q,.829+.173*a,.007)]
  })
  const lamp=[...light,...side.slice(1)]
  surf(silk,lamp)
  line(seam,lamp.map(row=>row[0]),.004,61)
  line(vent,lamp.map(row=>row[3]),.0051,57)
  const cTop=steps(29,.375,.827,t=>back(t,upper(t)-.012,.02))
- const corner=[back(.863,.926,.024),back(.872,.892,.025),back(.862,.842,.027),back(.851,.815,.027)]
+ const corner=[back(.853,.938,.023),back(.864,.921,.024),back(.865,.892,.025),back(.858,.863,.026),back(.851,.85,.026)]
  const cBottom=steps(22,.827,.54,t=>back(t,lower(t)+.017,.025))
  const tailPath=[...cTop,...corner,...cBottom]
- line(reflector,tailPath,.014,59)
- line(stop,tailPath.map(([x,y,z])=>[x+s*.002,y,z+.006]),.0108,59)
- line(chrome,[back(.48,.905,.023),back(.67,.915,.022),back(.774,.912,.022),
-   back(.807,.888,.021),back(.807,.843,.025)],.0068)
- line(white,[back(.478,.907,.024),back(.697,.914,.026),back(.764,.91,.026),
-   back(.803,.893,.025),back(.803,.849,.026)],.0046)
- line(stop,steps(14,.915,1,t=>back(t,.906+.008*t,.016)),.008)
- kit.signals(shell,s,drl.slice(4,34).map(([x,y,z])=>[x,y+.006,z-.006]),
+ line(reflector,tailPath,.013,59)
+ line(stop,tailPath.map(([x,y,z])=>[x+s*.002,y,z+.006]),.0096,59)
+ const returnPath=[back(.477,.905,.025),back(.66,.91,.024),back(.775,.914,.024),
+  back(.807,.906,.023),back(.814,.889,.023),back(.814,.857,.026)]
+ line(chrome,returnPath,.0068)
+ line(white,returnPath.map(([x,y,z])=>[x+.001*s,y,z+.002]),.0046)
+ // The outer lens is a reflector that narrows into the quarter panel.
+ const tab=steps(19,0,1,t=>{
+  const z=tail.limit-.156*t,u=.942+.011*t
+  return [tail.side(z,u,.016),tail.side(z,u-.042*(1-t**3),.016)]
+ })
+ surf(reflector,tab)
+ line(reflector,steps(11,.92,1,t=>back(t,.922+.009*t,.015)),.008)
+ kit.signals(shell,s,drl.slice(2,-1).map(([x,y,z])=>[x,y+.005,z-.002]),
   steps(19,.571,.822,t=>back(t,lower(t)+.018,.043)),steps(13,.466,.633,t=>back(t,.911,.028)))
- line(reflector,side.slice(1,14).map(row=>row[2]),.012)
- line(seam,[back(.553,.813,.006),back(.524,.73,.006),back(.51,.648,.006),
+ line(seam,[back(.553,.828,.006),back(.524,.73,.006),back(.51,.648,.006),
   back(.462,.61,.006),...steps(14,.393,0,t=>back(t,.601-.004*t,.006))],.003)
  line(seam,[tail.side(1.841,1.002,.004),tail.side(1.649,1.03,.003),
   tail.side(1.523,1.056,.001)],.0023)
+ // The bumper shut line curves forward to meet the rear wheel arch.
+ line(seam,[tail.side(2.052,.907,.003),tail.side(2.011,.715,.002),
+  tail.side(1.993,.628,.003),tail.side(1.935,.611,.003),tail.side(1.768,.598,.002)],.0025)
  // A satin rear diffuser wraps from the centre under the rear shoulders.
  run(trim,0,1,40,t=>[back(t,.166+.062*t**5,.006),back(t,.151,.011),back(t,.137,.007)])
  const valance=steps(42,0,1,k=>{

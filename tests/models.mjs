@@ -76,6 +76,17 @@ export function checkModels(){
   const display=state=>vehicle.animate({...stroke,...state,opening:0})
   display({blink:.12,turn:-1,speed:8})
   check(turn.length===2&&turn.every(o=>o.visible===(o.userData.indicator===-1)),'left indicator')
+  if(id==='model3'||id==='modely'){
+   const drl=['left DRL','right DRL'].map(name=>frame.children.find(o=>o.material?.name===name)?.material)
+   check(drl.every(Boolean),'missing running lights')
+   const [a,b]=drl.map(mat=>mat.color)
+   const day=b.getHex()
+   check(a.getHex()!==day&&b.b>.8,'signal overrides only the near side')
+   display({light:'off',engine:true,occupied:true,speed:0})
+   check(a.getHex()===day&&b.getHex()===day,'driving lights in daylight')
+   display({light:'off',engine:false,occupied:true,speed:0})
+   check(a.getHex()!==day&&b.getHex()===a.getHex(),'driving lights after engine off')
+  }
   display({blink:.05,turn:2,speed:-1})
   check(turn.every(o=>o.visible)&&reverse.visible,'hazards or reverse')
   display({blink:.5,turn:2,speed:0})
