@@ -1,11 +1,11 @@
 {
   "name":"pujiang-drive",
   "private":true,
-  "version":"2.0.0-beta.1",
+  "version":"2.0.0-beta.2",
   "type":"module",
   "scripts": {
     "build":"node build.mjs",
-    "test":"node tests/climate.mjs && node tests/traffic.mjs && node tests/mods.mjs && node tests/check.cjs && node tests/routes.mjs && node tests/orders.mjs && node tests/circuit.mjs && node tests/explore.mjs && node tests/region.mjs",
+    "test":"node tests/climate.mjs && node tests/traffic.mjs && node tests/mods.mjs && node tests/check.cjs && node tests/routes.mjs && node tests/orders.mjs && node tests/circuit.mjs && node tests/explore.mjs && node tests/region.mjs && node tests/navigation.mjs",
     "preview":"node tests/preview.cjs"
   },
   "dependencies":{"three":"0.174.0"},

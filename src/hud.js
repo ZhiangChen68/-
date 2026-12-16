@@ -1,4 +1,5 @@
 import {stations,bridges,overBridge} from './roads.js'
+import {homes,driveway} from './places.js'
 import {grades,channel,decks,outer} from './region.js'
 import {dist,clamp,swapStation} from './physics.js'
 import {samples,entryX,raceway,center} from './circuit.js'
@@ -111,6 +112,7 @@ function tag(c,x,y,k,col,r){
  disk(c,x,y,r+1.5,'#0b1929');disk(c,x,y,r,col)
  text(c,k,x,y+.8,'bold '+Math.round(r*1.28)+'px','#12253b')
 }
+export const mapScale=.049
 let cityPlan
 export function makePlan(blocks){
  cityPlan=document.createElement('canvas');cityPlan.width=cityPlan.height=2048
@@ -132,7 +134,7 @@ export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
  const c=canvas.getContext('2d'),size=canvas.width
  c.save();c.clearRect(0,0,size,size);c.translate(size/2,size/2)
  c.scale(size/400,size/400)
- const scale=large?.049:m?.track?.342:.445,centerX=large?0:p.x,centerZ=large?0:p.z
+ const scale=large?mapScale:m?.track?.342:.445,centerX=large?0:p.x,centerZ=large?0:p.z
  const f=(a,b)=>[(a-centerX)*scale,(b-centerZ)*scale]
  if(!large&&!rect){c.beginPath();c.arc(0,0,181,0,tau);c.clip()}
  if(!large)c.rotate(p.yaw)
@@ -186,7 +188,15 @@ export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
   if(m?.track)for(const bot of m.bots)if(!bot.finished)disk(c,...f(bot.x,bot.z),large?2:6.25,'#ff6147')
    }
  if(m?.duel)disk(c,...f(-260,p.z+(m.lead||0)),6,'#3497ff')
- if(m&&!m.track){
+ const route=p.guide
+ if(route){
+  const {path,progress}=route
+  c.beginPath();c.moveTo(...f(p.x,p.z))
+  for(let i=progress.idx+1;i<path.length;i++)c.lineTo(...f(path[i].x,path[i].z))
+  c.lineJoin='round';c.lineCap='round';c.strokeStyle='#134458';c.lineWidth=large?5:13;c.stroke()
+  c.strokeStyle='#4ff8cb';c.lineWidth=large?2.7:7;c.stroke()
+ }
+ if(m&&!m.track&&!route){
   c.beginPath();c.moveTo(...f(p.x,p.z));for(const v of m.points.slice(index))c.lineTo(...f(v.x,v.z))
   c.strokeStyle=orange;c.lineJoin='round';c.lineWidth=large?2:6;c.stroke()
   for(let j=index;j<m.points.length;j++)disk(c,...f(m.points[j].x,m.points[j].z),j===index?7:3.4,orange)
@@ -213,6 +223,18 @@ export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
   if(!large)tag(c,...u,j+1,orange,13)
  }
  for(const [j,o] of stations.entries())tag(c,...point(o.x,o.z),large?String.fromCharCode(65+j):'H',color,large?7.2:16)
+ for(const h of homes){
+  const a=driveway(h),q=point(a.x,a.z)
+  c.save();c.translate(...q);c.rotate(pi*.25)
+  const n=large?7.3:16
+  c.fillStyle=h.finish;c.fillRect(-n/2,-n/2,n,n);c.restore()
+ }
+ if(route){
+  const a=route.path.at(-1),q=point(a.x,a.z)
+  disk(c,...q,large?7.8:16,'#123141')
+  disk(c,...q,large?6.1:13.5,'#e8fff6')
+  disk(c,...q,large?3.58:8.1,'#00c299')
+ }
  if(p.parked)tag(c,...point(p.parked.x,p.parked.z),'P','#ffbd64',large?8:13)
  c.save();let pos=point(p.x,p.z)
  if(!large&&!rect){arc(c,178,0,tau,'#ffffff85',5);arc(c,171,0,tau,'#1420329a',5)}

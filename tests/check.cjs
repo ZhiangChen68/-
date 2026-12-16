@@ -112,7 +112,8 @@ async function smoke(channel){
   await p.goto(url)
   await p.waitForSelector('#boot',{state:'hidden'})
   const press=k=>p.keyboard.press(k)
-  const hit=a=>p.locator('[data-action="'+a+'"]').first().click()
+  // The paused HUD and an open menu can have actions with the same name.
+  const hit=a=>p.locator('[data-action="'+a+'"]:visible').first().click()
   const wait=async fn=>p.waitForFunction(fn)
   await wait(()=>document.querySelector('#keys').innerText.includes('手刹'))
   await checkClimate(p)
@@ -352,6 +353,18 @@ async function smoke(channel){
    await wait(()=>document.querySelector('#keys').innerText.includes('驾驶'))
   }
   console.log(channel,'passed walking, garage, address reload and four additional air pads')
+  await press('m');await hit('mapTab1');await hit('travel0')
+  await press('m');await hit('mapTab1');await p.click('[data-place="9"]')
+  assert.match(await p.locator('#navChoice').innerText(),/陆家嘴/)
+  await hit('navStart')
+  await wait(()=>document.querySelector('#navigationTip').innerText.includes('左转'))
+  await hit('navEnd')
+  await press('m')
+  const rect=await p.locator('#large').boundingBox()
+  await p.mouse.click(rect.x+.84*rect.width,rect.y+.14*rect.height)
+  assert.match(await p.locator('#navChoice').innerText(),/地图标记/)
+  await press('Escape')
+  console.log(channel,'map dial, fast travel and point-to-point routing passed')
   assert.deepEqual(problems,[])
   console.log(channel,'passed offline cold start, swap x4, takeoff/landing, controls, pause, settings, reload, retry, exit, cameras')
  }finally{await b.close()}

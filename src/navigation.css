@@ -1,0 +1,33 @@
+#menu.mapDesk{width:min(1030px,96%,calc(96vh + 200px));padding:20px 27px 25px}
+.mapDesk h2{font-size:24px}
+.mapSheet{display:grid;grid-template-columns:minmax(0,1fr) minmax(326px,.76fr);gap:22px;margin-top:13px}
+.mapSheet canvas{display:block;width:100%;max-height:calc(92vh - 152px);aspect-ratio:1;max-width:calc(92vh - 152px);border:1px solid var(--line);border-radius:15px;cursor:crosshair;margin:auto}
+.mapKey{display:flex;flex-wrap:wrap;font-size:12px;justify-content:space-between;color:#e0e5ee;margin:9px auto 0;gap:5px}
+.mapKey span:nth-child(2){color:#7bffe0}.mapKey span:nth-child(3){color:#ffcb9e}.mapKey span:nth-child(4){color:#a4e6fb}
+.mapSide{min-width:0;display:flex;flex-direction:column;gap:10px}
+#navChoice{padding:14px 16px;border:1px solid #69edcc44;background:linear-gradient(115deg,#154352,#14404b);border-radius:14px;min-height:103px}
+#navChoice h3{font-size:19px;line-height:1.5;letter-spacing:.03em;margin:2px 0 4px}
+#navChoice small{color:var(--a)}#navChoice span{color:#d3e6ec;font-size:12px}
+#navChoice div{display:flex;gap:8px;margin-top:8px}
+#navChoice button{font-size:13px;padding:7px 14px}
+.mapTabs{display:flex;border-bottom:1px solid var(--line)}
+.mapTabs button{flex:1;padding:8px 2px;font-size:14px;border-bottom:2px solid transparent;color:#b3c6db}
+.mapTabs [aria-pressed=true]{color:var(--a);border-bottom-color:var(--a)}
+.routeList{overflow:auto;flex:1 1 0;min-height:125px;scrollbar-width:thin;padding-right:4px}
+.routeList>div{display:flex;align-items:center;gap:5px;border-bottom:1px solid #c5ecff20;padding:1px 5px}
+.routeList>div:is(.chosen,:hover){background:#278a7942;border-radius:8px}
+.routeList button:first-child{flex:1;justify-content:flex-start;display:flex;padding:10px 0;gap:7px;font-size:14px;min-width:0}
+.routeList b{color:var(--a);display:block;min-width:22px}
+.routeList button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.routeList small{font-variant-numeric:tabular-nums;color:#bfd0de;font-size:11.5px;margin-left:auto;white-space:nowrap}
+.routeList .jump{padding:6px 8px;border-radius:6px;font-size:12px;color:var(--a);background:#82ffe411}
+.routeList .jump:hover{background:#235e67}
+.mapSide .muted{font-size:12px;margin:0}
+#navigationTip{position:absolute;pointer-events:auto;top:17%;left:50%;transform:translateX(-50%);display:flex;gap:11px;background:linear-gradient(110deg,#0c3542f7,#122536ee);box-shadow:0 7px 25px #08142933;border:1px solid #a4ffe055;border-radius:12px;padding:7px 14px;color:#fff;min-width:202px;text-align:left}
+#navigationTip b{font-size:32px;color:#61ffce;line-height:1}
+#navigationTip strong{font-size:15px;display:block}
+#navigationTip small{color:#a7e8df;font-size:11px}
+#navigationTip i{margin-left:auto;font:normal 21px Arial;color:#c8f7fe}
+@media(min-width:900px) and (min-height:720px){#navigationTip{top:13.5%}}
+@media(max-height:570px){#menu.mapDesk{padding:11px 16px}.mapSheet{margin-top:4px}.mapDesk .label{display:none}#navChoice{padding:7px 12px;min-height:67px}.mapSheet canvas{max-width:calc(92vh - 104px);max-height:calc(92vh - 104px)}.mapKey{font-size:10px}}
+@media(max-width:735px){.mapSheet{grid-template-columns:1fr;gap:10px}.mapSheet canvas{width:min(100%,410px)}.routeList{min-height:220px}#navigationTip{top:21%;min-width:166px;padding:6px 9px;gap:8px}#navigationTip strong{font-size:13px}}

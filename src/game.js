@@ -3,7 +3,8 @@ import {race,advanceRace,record,book,chrono} from './motorsport.js'
 import {club,leaders,podium} from './club.js'
 import {grid,raceway} from './circuit.js'
 import {buildRegion} from './region-view.js'
-import {homes,closeHome} from './places.js'
+import {homes,closeHome,destinations} from './places.js'
+import {navigation} from './navigation.js'
 import {residence} from './residence.js'
 import {makeCollection} from './collection.js'
 import {walking} from './walk.js'
@@ -33,7 +34,7 @@ import {modBook,tune} from './mods.js'
 import {makeGarage} from './garage.js'
 import {tireMarks} from './effects.js'
 import {makeAudio} from './audio.js'
-import {makePlan,heading,el,icon,btn,key,drawMap,fmtDist,hud} from './hud.js'
+import {makePlan,heading,el,icon,btn,key,fmtDist,hud} from './hud.js'
 
 function init(){
  const scene=new T.Scene(),canvas=el('scene')
@@ -132,6 +133,7 @@ function init(){
   clearTimeout(stopToast);el('notice').textContent=s;el('notice').classList.add('shown')
   stopToast=setTimeout(()=>el('notice').classList.remove('shown'),len)
  }
+ const navigator=navigation(scene,notify)
  const driving=makeDriving(saved?.driving,traffic,env,audio,save,notify)
  let reverse
  const weatherPanel=makeClimateUI(climate,save,notify)
@@ -163,6 +165,7 @@ function init(){
  }
  function setPlayer(v,intro=false){
   const foot=v.kind==='foot'
+  if(navigator.active&&(m||v.indoor||p.indoor||dist(p,v)>45))navigator.clear(p)
   if(p.indoor&&!v.indoor)collection.leave(vehicles.car.body)
   el('hud').classList.toggle('indoor',!!v.indoor)
   if(v.indoor){walk.clear();collection.reset()}
@@ -356,6 +359,7 @@ function init(){
   menuEl.classList.toggle('garage',mode==='garage'||mode==='workshop')
   menuEl.classList.toggle('climate',mode==='climate')
   menuEl.classList.toggle('hub',mode==='hub')
+  menuEl.classList.toggle('mapDesk',mode==='map')
   menuEl.scrollTop=0
   el('overlay').classList.toggle('climate',mode==='climate')
   if(!mode){lastFrame=performance.now();el('racebox').hidden=!m;return}
@@ -407,11 +411,7 @@ function init(){
    }
    html+='</div><div class="flex">'+btn('close','返回')+btn('map','查看地图')+'</div>'
   }
-  if(mode==='map'){
-   html=heading('PUJIANG　/　CITY MAP','城市地图')+'<div class="hdrMap"><canvas id="large" width="840" height="840"></canvas><div><h3>换乘站</h3><p class="muted">点选直达，停稳按 E 换乘</p>'
-   stations.forEach((s,i)=>{html+=btn('pad'+i,String.fromCharCode(65+i)+'　'+s.name+'<span>'+fmtDist(dist(s,p))+'</span>','')})
-   html+='<div class="sep"></div><p class="muted">白色箭头代表你，橙色标记为'+(m?'当前挑战路线。换站将退出挑战。':'挑战起点。')+'</p>'+btn('club','前往赛车场　→','')+btn('race','查看城市挑战　→','')+'</div></div>'
-  }
+  if(mode==='map')html=navigator.sheet(p,m)
   if(mode==='pause'){
    html=heading('P A U S E　/　'+(p.kind==='air'?'EV–X4':selectedCar.code),'已暂停')
     +'<div class="flex">'+btn('close','继续游戏','strong')+btn('hub','城市大厅')+btn('photo','拍照模式')+btn('garage','车库')+btn('map','城市地图')+btn('race','挑战')+btn('climate','时间与天气')+btn('driving','驾驶设置')+btn('help','操作说明')+'</div>'
@@ -431,7 +431,7 @@ function init(){
     +hot('U','时间与天气，设置昼夜周期和氛围灯')+hot('N Y','切换时段 / 天气')
     +hot('L K','开关大灯 / 切换远近光')+hot('T','切换雨刷速度，雨天默认自动开启')
     +hot('Shift','持续加速，松开后恢复能量')+hot('E','H 区停稳后换乘，其他位置打开地图')
-    +hot('C','驾驶舱 / 跟车视角，拖动鼠标环顾')+hot('G M','挑战列表 / 城市地图')
+    +hot('C','驾驶舱 / 跟车视角，拖动鼠标环顾')+hot('G M','挑战列表 / 地图选点导航与直达')
     +hot('R','恢复到安全位置 / 重试挑战')+hot('V Esc','声音 / 暂停')+'</div>'+btn('pause','返回设置')+' '+btn('close','继续游戏','strong')
   }
   if(mode==='result'&&m.track)html=podium(m,result)
@@ -441,7 +441,7 @@ function init(){
    html=heading('EVENT　0'+(m.id+1)+'　/　FINISH',m.name+' · '+medals[tier])+'<div class="bigNumber" style="color:'+colors[tier]+'">'+m.fmt(v)+'</div><h3>'+(better?'刷新个人纪录':'个人最佳　'+m.fmt(records[m.id]))+'</h3><div class="sep"></div><p class="muted">'+m.scores.map((v,i)=>medals[i]+' '+m.fmt(v)).join('　')+'</p>'+settlement(result.reward)+'<div class="flex">'+btn('retry','再来一次','strong')+btn('race','其他挑战')+btn('free','继续探索')+'</div>'
   }
   el('content').innerHTML=html
-  if(mode==='map')drawMap(el('large'),p,m,index,traffic.cars,true)
+  if(mode==='map')navigator.bind(el('content'),p,m,index,traffic.cars)
  }
  function action(k){
   if(mode==='workshop'){
@@ -453,6 +453,26 @@ function init(){
    return
   }
   if(k==='workshop'&&mode==='garage'&&!access.cost(garage.choice)){menu(k);return}
+  if(k==='navStart'&&mode==='map'){
+   const target=navigator.preview?.target
+   if(!target)return
+   clearMission()
+   if(p.indoor)depart()
+   menu('')
+   if(navigator.begin(p,target))notify('开始导航 · '+target.name)
+   return
+  }
+  if(k==='navEnd'){
+   navigator.clear(p)
+   if(mode==='map')menu('map')
+   else notify('已结束导航')
+   return
+  }
+  if(/^travel([0-9]|10)$/.test(k)){
+   const d=destinations[Number(k.slice(6))]
+   clearMission();navigator.clear(p)
+   setPlayer(spawn('car',d.x,d.z,d.yaw));menu('');notify(d.name+' · 按 W 出发');return
+  }
   if(k==='walk'){onFoot();return}
   if(k==='door'&&p.kind==='foot'){
    if(p.indoor?collection.door(p):walk.door(p))audio.ping('door')
@@ -548,6 +568,9 @@ function init(){
    audio.ping('mode');notify(p.kind==='air'?'已换乘 EV-X4 · 按住空格垂直起飞，X 下降':'已换乘 '+selectedCar.code+' · 按 W 出发')
   }
  }
+ function startCountdown(){
+  if(m?.track&&m.countdown>0&&!m.started){m.started=true;audio.ping('relay')}
+ }
  const bound={F2:'photo',Tab:'hub',KeyB:'garage',KeyE:'swap',KeyC:'cam',KeyV:'sound',KeyR:'retry',Escape:'pause',KeyG:'race',KeyM:'map',KeyH:'help',
   KeyU:'climate',KeyN:'time',KeyY:'weather',KeyL:'lights',KeyK:'beam',KeyT:'wipe'}
  const arrow={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
@@ -591,6 +614,8 @@ function init(){
    else if(k==='KeyM'||k==='KeyG')action(bound[k])
    return
   }
+  // A short press can begin and end before the next simulation frame.
+  if(k==='KeyW')startCountdown()
   if(k==='KeyQ'&&p.kind!=='air')onFoot()
   else if(k==='KeyO'&&p.kind==='foot')action('door')
   else if(carKeys[k]&&p.kind==='car')action(carKeys[k])
@@ -721,7 +746,7 @@ function init(){
   wasGT=gt
  }
  function goal(){
-  if(m?.track)return null
+  if(m?.track||navigator.active&&!m)return null
   let k=m?m.points[index]:stations[nearestPad()]
   const distance=dist(k,p)
   if(m?.landing&&index===m.points.length-1&&distance<23)return {x:innerWidth*.5,y:innerHeight*.37,title:distance<20?(p.y-k.y<11?'已对准 · 轻点 X 着陆':'已对准 · X 下降　'+fmtDist(Math.max(0,p.y-k.y))):'再靠近一点'}
@@ -741,7 +766,7 @@ function init(){
   if(p.indoor){collection.simulate(p,down,dt);return}
   if(p.kind==='foot'){walk.simulate(p,down,dt);return}
   if(m?.track&&m.countdown>0){
-   if(!m.started&&down('KeyW')){m.started=true;audio.ping('relay')}
+   if(!m.started&&down('KeyW'))startCountdown()
    if(!m.started)return
    const previous=Math.ceil(m.countdown)
    m.countdown=Math.max(0,m.countdown-dt)
@@ -787,6 +812,7 @@ function init(){
   while(lag>=step&&!mode){lag-=step;simulate(step)}
   if(mode)return
   climate.update(delta)
+  navigator.update(p,m,delta)
   env.sheltered=p.indoor||covered(p)
   traffic.update(delta,time,p,env);audio.update(delta,p,false,env,first)
   renderView();hudTick+=delta
@@ -796,7 +822,7 @@ function init(){
   if(fast>7&&qualityScale<1){qualityScale=Math.min(1,qualityScale+.06);fast=0;resize()}
  }
  if(typeof __TESTS__!=='undefined'&&__TESTS__){
-  window.testGame={property,get collection(){return collection},walk,racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
+  window.testGame={navigator,property,get collection(){return collection},walk,racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
  }
  setPlayer(initial(),true);tick(performance.now());el('boot').hidden=true
 }
