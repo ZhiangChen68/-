@@ -1,0 +1,15 @@
+#hud:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--impact,0);background:radial-gradient(ellipse farthest-side,#ff483400 60%,#ff493861)}
+#roadInfo{position:absolute;right:3.15%;top:calc(4% + 53px);background:#0b1426db;border:1px solid #ffffff27;border-radius:10px;padding:6px 11px;font-weight:600;gap:10px;pointer-events:auto;font-size:13px}
+#hud.gt #roadInfo{top:calc(1.6% + 41px);right:1.6%}
+.flash{color:#3c726b}.flash.lit{color:#6cffbc;text-shadow:0 0 10px #25f7ae}
+.limit{display:grid;place-items:center;background:white;color:#1a2029;font:900 14px Arial;width:32px;height:32px;border:3px solid #f43a33;border-radius:50%}
+.limit.over{background:#ee3825;color:white}
+.flex+.muted{margin-top:10px;line-height:1.65}
+.roadLedger{display:flex;gap:20px;flex-wrap:wrap;padding:18px 0;color:#aac0d6;font-size:14px}
+.roadLedger b{color:var(--a);font-size:17px;margin-left:7px}
+#rearCamera{position:absolute;top:3.4%;left:50%;transform:translateX(-50%);width:min(400px,38vw,61vh);aspect-ratio:2.6;box-shadow:0 0 0 4px #111c2a,0 0 0 5px #ffffff6b,0 7px 28px #09101855;border-radius:4px}
+#rearCamera svg{width:100%;height:100%;position:absolute;inset:0}
+#rearCamera span{position:absolute;top:5px;left:6px;padding:4px 6px;color:white;background:#0a192ccc;border-radius:4px;font:bold 11px Arial}
+#hud.reversing #upper,#hud.reversing #way{display:none}
+@media(max-width:1340px){#rearCamera{top:calc(4% + 57px)}}
+@media(max-width:760px){#rearCamera{top:calc(4% + 89px);width:min(260px,61vw,53vh)}#roadInfo{gap:4px;font-size:11px;padding:4px 6px}#roadInfo .limit{width:25px;height:25px;font-size:11px}}

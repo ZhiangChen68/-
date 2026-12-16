@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>浦江飞驰 · 上海不夜城 1.1</title>
+<title>浦江飞驰 · 真实驾驶 1.2</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -28,6 +28,11 @@
    <span id="weatherIcon"></span><time id="gameTime"></time><span id="weatherName"></span><kbd>U</kbd>
    <span id="lampState" hidden></span><span id="wiperState" hidden></span>
   </button>
+  <button id="roadInfo" hidden data-action="road" title="驾驶设置"></button>
+  <div id="rearCamera" hidden>
+   <svg viewBox="0 0 520 200" fill="none" stroke-width="3.5"><path id="reverseGuides" stroke="#fcde66"/><path d="M101 177H160M360 177H419" stroke="#ff5f42"/><path d="M160 131H202M318 131H360" stroke="#a7ffbe"/></svg>
+   <span>R　倒车影像</span>
+  </div>
   <div id="upper"><canvas width="600" height="82" id="compass"></canvas><div id="racebox" hidden></div></div>
   <div id="way" hidden></div>
   <div id="notice" role="status"></div>

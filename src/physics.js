@@ -31,6 +31,7 @@ export function solids(){
 }
 export function spawn(kind,x,z,yaw=0,y=.055){
  return {kind,car:kind==='car'?cars[0]:null,x,z,yaw,y,speed:0,steer:0,brake:false,throttle:0,boost:false,
+  engine:true,park:false,door:false,opening:0,turn:0,blink:0,damage:0,
   gear:'N',rpm:900,charge:1,roll:0,pitch:0,strafe:0,vy:0,vx:0,vz:0,landed:kind==='car'||y<=.23,
   deck:overBridge(x,z)&&H(x)<1,hitDelay:0}
 }
@@ -40,6 +41,7 @@ export function swapStation(p){
 // Keep both tachometers and the engine loop on the same automatic transmission.
 const limits=[13,23,35,48,62,75]
 function transmission(p){
+ if(!p.engine||p.park){p.gear='P';p.rpm=p.engine&&!p.car.ev?900:0;return}
  const v=abs(p.speed)
  if(p.car.ev){
   p.gear=v<.4?'N':p.speed<0?'R':'D'
@@ -66,6 +68,13 @@ export function fitCar(p,car){
 }
 function drive(p,i,dt,wet){
  const car=p.car
+ if(p.park||!p.engine||p.opening>.08){
+  p.speed=p.strafe=p.vx=p.vz=p.throttle=0
+  p.steer*=Math.exp(-dt*12);p.roll*=Math.exp(-dt*8)
+  p.brake=p.park;p.boost=false
+  return
+ }
+ const power=1-.48*p.damage
  let v=p.speed
  const s=abs(v),dir=(+i('KeyD'))-(+i('KeyA')),gas=i('KeyW'),reverse=i('KeyS')
  const drift=i('Space')
@@ -75,15 +84,15 @@ function drive(p,i,dt,wet){
  p.throttle=mix(p.throttle,gas||reverse?.95:0,dt*9)
  p.brake=(reverse&&v>0)||(gas&&v<-.5)||drift
  if(p.brake&&(!drift||reverse)){v=sign(v)*max(0,s-car.braking*dt*(1-.16*wet))}
- else if(gas)v+=dt*(acceleration(car,s)+(p.boost?car.boost:0))
+ else if(gas)v+=dt*(acceleration(car,s)+(p.boost?car.boost:0))*power
  else if(reverse)v-=8*dt
  const edge=smoothRoad(p.x,p.z)
  const off=min(...edge)>13.5
  const rolling=gas||reverse?.22:car.ev?4.6:1.9
  v=sign(v)*max(0,abs(v)-dt*(rolling+s*.028+(drift?10:0)+(off?(.14*s+2)*car.dirt:0)))
  if(v>car.cruise&&!p.boost)v=max(car.cruise,v-dt*15)
- p.speed=v=clamp(v,-14,car.max)
- const yawSpeed=p.steer*clamp(s*.16,0,1)*sign(v)*(1.84*car.turn/(1+s*.034))*(drift?1.45:1)*(1-.045*wet)
+ p.speed=v=clamp(v,-14,car.max*(1-.37*p.damage))
+ const yawSpeed=p.steer*clamp(s*.16,0,1)*sign(v)*(1.84*car.turn/(1+s*.034))*(drift?1.45:1)*(1-.045*wet)*(1-.19*p.damage)
  p.yaw-=yawSpeed*dt
  p.strafe=mix(p.strafe,-yawSpeed*s*(drift?car.slide:.072)*(1+.28*wet),1-Math.exp(-dt*(drift?3.8:8)*(1-.12*wet)))
  p.vx=-sin(p.yaw)*v+cos(p.yaw)*p.strafe;p.vz=-cos(p.yaw)*v-sin(p.yaw)*p.strafe
@@ -156,23 +165,23 @@ export function move(p,i,dt,world,cars,bump,wet=0){
   hit=true
  }
  for(const o of world.near(x,z))collide(o)
- if(y<2.1)for(const a of cars){
-   if(abs(x-a.x)>8||abs(z-a.z)>8)continue
-   const r=air?4.95:2.42
-   for(const j of [-.92,.92]){
+ for(const a of cars){
+   if(abs(y-a.y)>2.05||abs(x-a.x)>11||abs(z-a.z)>11)continue
+   const r=(air?3.85:1.32)+(a.radius||1.1)
+   for(const j of a.axles||[-.92,.92]){
     const dx=x-(a.x-j*sin(a.yaw)),dz=z-(a.z-j*cos(a.yaw)),d=hypot(dx,dz)
     if(d<r&&d>.001){x+=dx/d*(r-d+.03);z+=dz/d*(r-d+.03);hit=true}
    }
  }
  if(abs(x)>1982||abs(z)>1982){x=clamp(x,-1982,1982);z=clamp(z,-1982,1982);hit=true}
  if(hit){
-  if(!p.hitDelay&&s0>3){p.hitDelay=.75;bump()}
+  if(!p.hitDelay&&s0>3){p.hitDelay=.75;bump(s0,p.speed<0)}
   p.speed*=-.16;p.vx*=.05;p.vz*=.05;p.strafe*=.05
  }
  if(air){
   p.landed=y<=base+.04&&p.vy<=0
   if(p.landed){
-   if(p.vy<-14&&!p.hitDelay){p.hitDelay=.7;bump()}
+   if(p.vy<-14&&!p.hitDelay){p.hitDelay=.7;bump(-p.vy)}
    y=base;p.vy=0;p.vx*=.81;p.vz*=.81;p.speed*=.84;p.strafe*=.84
   }
  }else{

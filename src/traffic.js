@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {cityVehicle,dimensions} from './street-fleet.js'
 import {halos} from './lighting.js'
 
 // Right-hand lanes. A route consists of tangent straights and quarter circles,
@@ -52,31 +53,52 @@ function sample(car) {
   const e=edges[i], d=car.s-e.s, rad=Math.max(0,d-e.straight)/radius;
   const sn=Math.sin(rad), cs=Math.cos(rad);
   const fwd=Math.min(d,e.straight)+sn*radius, side=turn*radius*(1-cs);
-  car.x=e.x+e.dx*fwd-e.dz*side;
-  car.z=e.z+e.dz*fwd+e.dx*side;
+  car.x=e.x+e.dx*fwd-e.dz*(side+car.shift);
+  car.z=e.z+e.dz*fwd+e.dx*(side+car.shift);
   car.dx=e.dx*cs-e.dz*turn*sn;
   car.dz=e.dz*cs+e.dx*turn*sn;
-  car.yaw=Math.atan2(-car.dx,-car.dz);
+  car.yaw=Math.atan2(-car.dx,-car.dz)-Math.atan2(car.lateral,Math.max(5,car.speed));
+  car.freeRun=e.straight-d;
+  car.straight=d;
   car.curve=rad>0;
 }
 
 // A short all-red interval separates perpendicular traffic phases.
-function signal(time,node,ns){
+export function signal(time,node,ns){
   const t=(time+node.offset+(ns?0:15))%30;
   return t<11.8 ? 2 : t<13.6 ? 1 : 0;
 }
 
+// Check the destination lane in both directions. Finish overtaking before a junction.
+function clearance(car,others,player,delta){
+  for(let i=0;i<=others.length;i++){
+    const a=i===others.length?player:others[i]
+    if(!a||a===car||a.y>2.2)continue
+    const x=a.x-car.x,z=a.z-car.z
+    const gap=x*car.dx+z*car.dz
+    if(Math.abs(z*car.dx-x*car.dz-delta)<3.2&&Math.abs(gap)<car.half+(a.half||2.4)+4+.68*Math.max(car.speed,a.speed))return false
+  }
+  return true
+}
 function step(car,dt,time,player,cars) {
   const {route:r,speed:v}=car;
   if(car.claim && car.claim.remaining<=0){
     car.claim.node.owner=null;
     car.claim=null;
   }
-  const cornerSpeed=r.turn>0?6.4:9.7;
+  const cornerSpeed=(r.turn>0?6.4:9.7)*(car.half>3?.79:1);
   let target=car.curve?cornerSpeed:car.cruise;
   const stop=r.stops[car.next];
   let gap=stop.s-car.s;
-  if(gap<0) gap+=r.length;
+  if(gap<0)gap+=r.length
+  const nose=car.half-2.23
+  if(gap<r.length*.5)gap=Math.max(0,gap-nose)
+  const delta=-r.turn*6
+  car.signal=0
+  if(car.avoid>0)car.avoid=Math.max(0,car.avoid-dt)
+  const canShift=car.freeRun>88&&car.straight>20&&gap>88&&!car.claim&&car.model!==3
+  if(gap<44||car.freeRun<44)car.avoid=0
+  let overtake=false
   if(gap<60){
     const node=stop.node;
     if(stop.corner) target=Math.min(target, Math.sqrt(cornerSpeed**2+6.6*(gap+5)));
@@ -85,7 +107,7 @@ function step(car,dt,time,player,cars) {
       // A reservation keeps oncoming traffic out of a turning car's path.
       if(green && !node.owner && gap<Math.max(3,v*v/9+3)){
         node.owner=car.id;
-        car.claim={node,remaining:gap+stop.clearance};
+        car.claim={node,remaining:gap+stop.clearance+Math.max(0,2*nose)};
       }else if(!green || node.owner) target=Math.min(target,Math.sqrt(9.6*gap));
     }
   }
@@ -102,10 +124,22 @@ function step(car,dt,time,player,cars) {
       -(Math.sin(other.yaw)*car.dx+Math.cos(other.yaw)*car.dz):other.dx*car.dx+other.dz*car.dz;
     if(dot<0.4 && dist>10 && !wide) continue;
     const followSpeed=Math.max(0,other.speed*dot);
-    const room=dist-(wide?8.8:6.2);
+    const room=dist-car.half-(wide?6.57:(other.half||2.23)+1.74)
+    if(dot>.87 && room>3 && room<29 && followSpeed<car.cruise-2 && other!==player && !other.brake)overtake=true
+    if(other===player && !wide && dot>.8 && room>3 && room<26 && other.speed<2)overtake=true
     target=Math.min(target,Math.sqrt(followSpeed**2+11*Math.max(0,room)),
       Math.max(0,followSpeed+0.85*(room-0.6*v)));
   }
+  if(canShift&&!car.avoid&&Math.abs(car.shift)<.1&&(car.yieldUntil>time||overtake)
+    &&clearance(car,cars,player,delta))car.avoid=4.35
+  if(!car.avoid&&Math.abs(car.shift)>5.9&&gap>35&&car.freeRun>35&&!clearance(car,cars,player,-car.shift))car.avoid=.7
+  const desired=car.avoid?delta:0,remain=desired-car.shift
+  const rate=Math.min(3.7,v*.39)
+  const dx=THREE.MathUtils.clamp(remain*2.75,-rate,rate)*dt
+  car.shift+=dx
+  car.lateral=dx/dt
+  if(Math.abs(remain)>.28)car.signal=Math.sign(remain)
+  else if(stop.corner&&gap<31||car.curve)car.signal=r.turn
   car.brake=target<v-0.35 || v<0.45;
   car.speed=v+THREE.MathUtils.clamp(target-v,-7*dt,2.9*dt);
   // Keep a positive tolerance so a fractional final step cannot cross a red line.
@@ -259,27 +293,60 @@ function gradient(light){
 }
 
 export function makeTraffic(scene){
-  const nodes=new Map(), cars=[];
+  const nodes=new Map(), fleet=[],cars=[]
+  let density=2,peak=false
+  function setDensity(amount,hour=12){
+    density=amount
+    peak=(hour>=7&&hour<9.5)||(hour>=17&&hour<19.5)
+    const wanted=[0,24,64,128,peak?148:44][density]??64
+    if(cars.length===wanted)return
+    for(let i=wanted;i<cars.length;i++){
+      const a=cars[i]
+      if(a.claim?.node.owner===a.id)a.claim.node.owner=null
+      a.claim=null
+    }
+    cars.length=0;cars.push(...fleet.slice(0,wanted))
+  }
+  function honk(player,time){
+    const fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw)
+    for(const car of cars){
+      const dx=car.x-player.x,dz=car.z-player.z,d=dx*fx+dz*fz
+      if(d>1&&d<38&&Math.abs(dx*fz-dz*fx)<2.6&&fx*car.dx+fz*car.dz>.84)car.yieldUntil=time+2.5
+    }
+  }
+  function crossing(oldX,oldZ,p,time){
+    if(p.y>1||p.deck||p.speed<1)return false
+    const cx=Math.sign(p.x)*(264+240*Math.round((Math.abs(p.x)-264)/240)),cz=240*Math.round(p.z/240)
+    const node=nodes.get(cx+','+cz)
+    if(!node)return false
+    const ns=Math.abs(p.z-oldZ)>Math.abs(p.x-oldX)
+    const before=ns?oldZ-cz:oldX-cx,after=ns?p.z-cz:p.x-cx
+    const side=ns?p.x-cx:p.z-cz
+    return Math.abs(side)<=12.4&&Math.abs(before)>=21.9&&Math.abs(after)<21.9&&signal(time,node,ns)===0
+  }
   let seed=4581;
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
-  for(const bank of [-1,1]) for(const spec of LAYOUT){
+  for(let cycle=0;cycle<4;cycle++)for(const bank of [-1,1])for(const spec of LAYOUT){
     const path=route(bank,spec,nodes);
     for(let i=0;i<spec[5];i++){
-      const model=cars.length%5===0?2:cars.length%3===1?1:0;
-      const car={id:cars.length+1,route:path,x:0,y:.05,z:0,dx:0,dz:0,yaw:0,speed:10,cruise:11+random()*5.8,
-        claim:null,next:0,model,brake:false,paint:model===2?0xffbc36:PAINTS[Math.floor(random()*PAINTS.length)]};
+      const j=fleet.length
+      const model=j%17===7?3:j%13===9?4:j%9===3?5:j%5===0?2:j%3===1?1:0
+      const d=dimensions[Math.max(0,model-2)]
+      const car={id:j+1,route:path,x:0,y:.05,z:0,dx:0,dz:0,yaw:0,speed:10,cruise:(model>=3?7:11)+random()*5.8,
+        ...d,shift:0,lateral:0,avoid:0,yieldUntil:-1,signal:0,
+        claim:null,next:0,model,brake:false,paint:model===3?0x1eb497:model===4?0x47a6fa:model===5?0xfabe33:model===2?0xffbc36:PAINTS[Math.floor(random()*PAINTS.length)]};
       for(let trial=0;trial<50;trial++){
         car.s=random()*path.length;
-        if(bank===-1&&i===0&&spec===LAYOUT[0])car.s=path.edges[1].s+720-17+195;
-        if(bank===-1&&i===0&&spec===LAYOUT[1])car.s=path.edges[1].s+720-17-285;
+        if(!cycle&&bank===-1&&i===0&&spec===LAYOUT[0])car.s=path.edges[1].s+720-17+195;
+        if(!cycle&&bank===-1&&i===0&&spec===LAYOUT[1])car.s=path.edges[1].s+720-17-285;
         sample(car);
         if(Math.hypot(car.x+255,car.z-330)<42 || car.curve) continue;
         const along=car.dz?car.z:car.x-24*Math.sign(car.x);
         if(Math.abs(along-240*Math.round(along/240))<44) continue;
-        if(!cars.some(c=>(c.x-car.x)**2+(c.z-car.z)**2<58**2)) break;
+        if(!fleet.some(c=>(c.x-car.x)**2+(c.z-car.z)**2<(trial>30?15:cycle?30:58)**2)) break;
       }
       car.next=Math.max(0,path.stops.findIndex(p=>p.s>=car.s));
-      cars.push(car);
+      fleet.push(car);
     }
   }
 
@@ -288,7 +355,9 @@ export function makeTraffic(scene){
     if(i<2&&j%4===0)continue
     junction(nodes,side*(264+240*i),240*j)
   }
-  const glow=halos(scene,240)
+  setDensity(density)
+  const capacity=fleet.length
+  const glow=halos(scene,360)
   const group=new THREE.Group();
   group.name='滨江车流';
   scene.add(group);
@@ -302,16 +371,18 @@ export function makeTraffic(scene){
   }
   const paint=new THREE.MeshStandardMaterial({roughness:.32,metalness:.30,side:THREE.DoubleSide});
   const trim=new THREE.MeshStandardMaterial({roughness:.47,metalness:.18,vertexColors:true,side:THREE.DoubleSide});
-  const models=[0,1,2].map(model=>carShape(model).map((g,i)=>inst(g,i?trim:paint,cars.length)));
-  const front=inst(lampShape(true),new THREE.MeshBasicMaterial({color:0xfff2ce,toneMapped:false}),cars.length);
-  const rear=inst(lampShape(false),new THREE.MeshBasicMaterial({toneMapped:false}),cars.length);
+  const models=[0,1,2,3,4,5].map(model=>(model<3?carShape(model):cityVehicle(model,batch)).map((g,i)=>inst(g,i?trim:paint,capacity)));
+  const amber=inst(new THREE.BoxGeometry(.237,.128,.076),new THREE.MeshBasicMaterial({color:0xffab14,toneMapped:false}),capacity)
+  const stretch=new THREE.Matrix4()
+  const front=inst(lampShape(true),new THREE.MeshBasicMaterial({color:0xfff2ce,toneMapped:false}),capacity);
+  const rear=inst(lampShape(false),new THREE.MeshBasicMaterial({toneMapped:false}),capacity);
   const shade=inst(new THREE.PlaneGeometry(3.15,6.55).rotateX(-Q).translate(0,.031,0),
-    new THREE.MeshBasicMaterial({color:0x150e1e,map:gradient(false),transparent:true,opacity:.74,depthWrite:false}),cars.length);
+    new THREE.MeshBasicMaterial({color:0x150e1e,map:gradient(false),transparent:true,opacity:.74,depthWrite:false}),capacity);
   const groundLight=inst(new THREE.PlaneGeometry(5.8,15.6).rotateX(-Q).translate(0,.018,-9.3),
-   new THREE.MeshBasicMaterial({color:0xa7d6ff,map:gradient(false),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),cars.length)
+   new THREE.MeshBasicMaterial({color:0xa7d6ff,map:gradient(false),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),capacity)
   groundLight.layers.disable(1)
   shade.layers.disable(1)
-  const mobile=[...models.flat(),front,rear,shade,groundLight];
+  const mobile=[...models.flat(),front,rear,shade,groundLight,amber];
   const red=new THREE.Color(0xe32615), brake=new THREE.Color(2.12,.085,.032);
   const m=new THREE.Matrix4(), tint=new THREE.Color();
   const poles=inst(signalMast(),trim,nodes.size*4);
@@ -347,6 +418,8 @@ export function makeTraffic(scene){
   function update(dt,time,player,env){
     const x=player?.x??-255, z=player?.z??330;
     const lit=env?.lit??0
+    if(density===4)setDensity(4,env?.hour??12)
+    amber.count=0
     front.material.color.setRGB(.36+.64*lit,.43+.55*lit,.51+.49*lit)
     groundLight.visible=lit>.02
     groundLight.material.opacity=.29*lit
@@ -360,15 +433,23 @@ export function makeTraffic(scene){
       a.setColorAt(a.count,tint.setHex(car.paint));
       a.setMatrixAt(a.count++,m);
       b.setMatrixAt(b.count++,m);
+      if(car.signal&&time%.8<.4){
+        lens.makeTranslation(car.signal*(car.radius*.76),car.height+.1,car.half+.065)
+        amber.setMatrixAt(amber.count++,stretch.multiplyMatrices(m,lens))
+      }
+      if(car.model>=3){
+        lens.makeScale(car.model===5?.26:1.36,car.height/.63,car.half/2.17)
+        m.multiply(lens)
+      }
       front.setMatrixAt(n,m);
       rear.setMatrixAt(n,m);
       rear.setColorAt(n,car.brake?brake:red);
       shade.setMatrixAt(n,m);
       groundLight.setMatrixAt(n,m)
       if(lit>.02 && (car.x-x)**2+(car.z-z)**2<250**2){
-        for(const side of [-.57,.57]){
-          glow.add(car.x+2.34*car.dx+side*car.dz,.68,car.z+2.34*car.dz-side*car.dx,2.3,0xcee5ff,lit)
-          glow.add(car.x-2.26*car.dx+side*car.dz,.76,car.z-2.26*car.dz-side*car.dx,1.65,0xff2127,lit*(car.brake?.95:.58))
+        for(const side of [-car.radius*.5,car.radius*.5]){
+          glow.add(car.x+(car.half+.1)*car.dx+side*car.dz,car.height+.05,car.z+(car.half+.1)*car.dz-side*car.dx,2.3,0xcee5ff,lit)
+          glow.add(car.x-(car.half+.1)*car.dx+side*car.dz,car.height+.14,car.z-(car.half+.1)*car.dz-side*car.dx,1.65,0xff2127,lit*(car.brake?.95:.58))
         }
       }
       n++;
@@ -393,5 +474,5 @@ export function makeTraffic(scene){
     glow.flush()
   }
   update(0,0,null);
-  return {update,cars};
+  return {update,cars,crossing,honk,setDensity,get peak(){return peak}};
 }

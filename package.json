@@ -1,11 +1,11 @@
 {
   "name":"pujiang-drive",
   "private":true,
-  "version":"1.1.0",
+  "version":"1.2.0",
   "type":"module",
   "scripts": {
     "build":"node build.mjs",
-    "test":"node tests/climate.mjs && node tests/check.cjs && node tests/routes.mjs",
+    "test":"node tests/climate.mjs && node tests/traffic.mjs && node tests/check.cjs && node tests/routes.mjs",
     "preview":"node tests/preview.cjs"
   },
   "dependencies":{"three":"0.174.0"},
