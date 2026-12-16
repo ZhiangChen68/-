@@ -81,7 +81,8 @@ function createGraph(ctx){
   // Two reeds with a bright attack. Reuse the voices even for rapid taps.
   const horn=[tone([1,.75,.42,.59,.21,.24,.13,.09,.07],400,out),
               tone([1,.61,.53,.41,.24,.15,.12,.08],500,out)];
-  return {out,driving,air,rumble,slide,motor,intake,rotor,hub,flutter,rubber,horn,
+  const peerHorn=[tone([1,.69,.53,.29,.11],400),tone([1,.61,.46,.23],500)]
+  return {out,driving,air,rumble,slide,motor,intake,rotor,hub,flutter,rubber,horn,peerHorn,
           rain,spray,wipe,patter:patter.gain};
 }
 
@@ -131,6 +132,12 @@ export function makeAudio(){
     if(tick<.022)return;
     tick=0;
     const set=(param,value,tau=.065)=>param.setTargetAtTime(value,now,tau);
+    const q=p.partner
+    const near=q?.horn&&!q.paused&&!p.indoor?clamp(1-Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)/100):0
+    g.peerHorn.forEach(({level,freq},i)=>{
+      if(near)set(freq,q.car.horn[i],.012)
+      set(level,near*.093,.023)
+    })
     const flying=p.kind==='air', v=Math.abs(p.speed||0);
     const load=clamp(p.throttle||0), boost=p.boost?1:0, turn=clamp(Math.abs(p.steer||0));
     const wind=clamp(v/65), lift=clamp(Math.abs(p.vy||0)/12);

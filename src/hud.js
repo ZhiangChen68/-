@@ -8,6 +8,7 @@ import {jobHint} from './jobs.js'
 import {missions} from './routes.js'
 export const el=id=>document.getElementById(id)
 const paths={
+ group:'M13 8A4 4 0 1 1 5 8A4 4 0 1 1 13 8ZM2 21V19A7 5 0 0 1 16 19V21M16 4A4 4 0 0 1 16 12M18 15Q22 16 22 20V21',
  house:'M2 11L12 3L22 11M5 9V21H19V9M9 21V14H15V21',
  camera:'M2 7H7L9 4H15L17 7H22V20H2ZM16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13ZM18 10H19',
  hub:'M3 21V9H9V4H15V12H21V21ZM9 9V21M15 12V21M12 8V9M12 13V14M12 17V18M6 12V13M6 17V18M18 16V17',
@@ -235,6 +236,7 @@ export function drawMap(canvas,p,m,index,ai,large=false,rect=false){
   disk(c,...q,large?6.1:13.5,'#e8fff6')
   disk(c,...q,large?3.58:8.1,'#00c299')
  }
+ if(p.partner)tag(c,...point(p.partner.x,p.partner.z),'友','#d0adff',large?9:16)
  if(p.parked)tag(c,...point(p.parked.x,p.parked.z),'P','#ffbd64',large?8:13)
  c.save();let pos=point(p.x,p.z)
  if(!large&&!rect){arc(c,178,0,tau,'#ffffff85',5);arc(c,171,0,tau,'#1420329a',5)}

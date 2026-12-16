@@ -36,6 +36,7 @@ export function cityHub(life,m,property){
   hubCard('ledger','ledger','生涯账本','收入、改装、维修与罚单')+
   hubCard('club','wheel','赛事中心','大奖赛、计时、漂移与排行')+
   hubCard('map','map','城市地图','查看路线与换乘站')+
+  hubCard('party','group','双人车队','局域网邀请 · 与好友同行')+
   hubCard('photo','camera','拍照模式','自由环绕 · 无界面照片')+
   hubCard('driving','wheel','驾驶设置','交通、车辆维修与倒车影像')+'</div>'+
   '<div class="flex">'+btn('close','继续游戏','strong')+(m?btn('free',m.job!=null?'取消订单':'退出挑战'):'')+btn('help','操作说明')+'</div>'

@@ -4,6 +4,7 @@ import {club,leaders,podium} from './club.js'
 import {grid,raceway} from './circuit.js'
 import {buildRegion} from './region-view.js'
 import {homes,closeHome,destinations} from './places.js'
+import {makeParty} from './party.js'
 import {navigation} from './navigation.js'
 import {residence} from './residence.js'
 import {makeCollection} from './collection.js'
@@ -138,13 +139,16 @@ function init(){
  let reverse
  const weatherPanel=makeClimateUI(climate,save,notify)
  const hornButton=el('horn'),hornInputs=new Set()
+ const party=makeParty(scene,()=>({p,mode,light:env.light,horn:!!hornInputs.size}),()=>{
+  if(mode==='party')party.show(el('content'))
+ },notify)
  function startHorn(id){
   if(mode||p.kind!=='car')return
   gesture()
   traffic.honk(p,time)
   if(!sound){notify('已静音，按 V 开启声音后即可鸣笛',1800);return}
   if(!hornInputs.size){
-   audio.horn(selectedCar.horn)
+   audio.horn(selectedCar.horn);party.honk()
    hornButton.setAttribute('aria-pressed','true')
   }
   hornInputs.add(id)
@@ -359,6 +363,7 @@ function init(){
   menuEl.classList.toggle('garage',mode==='garage'||mode==='workshop')
   menuEl.classList.toggle('climate',mode==='climate')
   menuEl.classList.toggle('hub',mode==='hub')
+  menuEl.classList.toggle('party',mode==='party')
   menuEl.classList.toggle('mapDesk',mode==='map')
   menuEl.scrollTop=0
   el('overlay').classList.toggle('climate',mode==='climate')
@@ -372,6 +377,7 @@ function init(){
    photo.begin(p.indoor?collection.nearest(p)||p:p)
    return
   }
+  if(mode==='party'){party.show(el('content'));return}
   if(mode==='climate'){
    weatherPanel.open(el('content'),p.kind==='air')
    menuEl.scrollTop=0
@@ -414,7 +420,7 @@ function init(){
   if(mode==='map')html=navigator.sheet(p,m)
   if(mode==='pause'){
    html=heading('P A U S E　/　'+(p.kind==='air'?'EV–X4':selectedCar.code),'已暂停')
-    +'<div class="flex">'+btn('close','继续游戏','strong')+btn('hub','城市大厅')+btn('photo','拍照模式')+btn('garage','车库')+btn('map','城市地图')+btn('race','挑战')+btn('climate','时间与天气')+btn('driving','驾驶设置')+btn('help','操作说明')+'</div>'
+    +'<div class="flex">'+btn('close','继续游戏','strong')+btn('hub','城市大厅')+btn('party','双人车队')+btn('photo','拍照模式')+btn('garage','车库')+btn('map','城市地图')+btn('race','挑战')+btn('climate','时间与天气')+btn('driving','驾驶设置')+btn('help','操作说明')+'</div>'
     +'<div class="sep"></div><div class="flex">画质 '
     +['流畅','均衡','精细'].map((label,i)=>btn('quality'+i,label,'soft'+(quality===i?' active':''))).join('')
     +btn('sound',icon(sound?'sound':'mute')+(sound?'有声':'静音'))+'</div>'
@@ -422,7 +428,7 @@ function init(){
   }
   if(mode==='help'){
    html=heading('PILOT MANUAL','操作说明')+'<div class="hotkeys">'
-    +hot('Tab','城市大厅、订单、生涯、住所与收支')+hot('Enter','在住所门前进入私人车库，Q 选择身边的车，E 驶出')+hot('G','城市挑战和专业赛道入口')+hot('F2','拍照模式，拖动环绕、滚轮变焦、Enter 保存')+hot('W S','前进 / 刹车或后退')+hot('A D','转向')+hot('Space','汽车手刹漂移 / 飞行器垂直上升')
+    +hot('Tab','城市大厅、订单、生涯、住所与双人车队')+hot('Enter','在住所门前进入私人车库，Q 选择身边的车，E 驶出')+hot('G','城市挑战和专业赛道入口')+hot('F2','拍照模式，拖动环绕、滚轮变焦、Enter 保存')+hot('W S','前进 / 刹车或后退')+hot('A D','转向')+hot('Space','汽车手刹漂移 / 飞行器垂直上升')
     +hot('X Ctrl','飞行下降，推荐 X 以免触发浏览器快捷键')+hot('Q F','飞行器向左 / 右平移')+hot('Q','停稳后上下车，步行时拖动转向')+hot('WASD Shift','步行与奔跑，空格跳跃')
     +hot('B','进入车库选车，飞行时可预选换乘车型')+hot('1–4','超跑 / 漂移街车 / 越野 SUV / 纯电轿跑')
     +hot('5–8','Model 3 / Model Y / 911 GT3 / F8 Tributo')
@@ -453,6 +459,16 @@ function init(){
    return
   }
   if(k==='workshop'&&mode==='garage'&&!access.cost(garage.choice)){menu(k);return}
+  if(k==='party'){menu(k);return}
+  if(mode==='party'&&party.handle(k))return
+  if(k==='followPeer'&&mode==='party'){
+   const target=party.location()
+   if(!target){menu('');notify('还未收到好友位置，请稍后再试');return}
+   clearMission();if(p.indoor)depart()
+   menu('')
+   if(navigator.begin(p,target))notify('前往好友当前位置')
+   return
+  }
   if(k==='navStart'&&mode==='map'){
    const target=navigator.preview?.target
    if(!target)return
@@ -580,6 +596,7 @@ function init(){
   if(e.metaKey||e.altKey||e.ctrlKey&&!['ControlLeft','ControlRight'].includes(k))return
   if(mode==='photo'){photo.key(e);return}
   if(k==='Tab'&&mode&&mode!=='hub')return
+  if(mode==='party'&&e.target.matches('textarea')&&k!=='Escape')return
   if(mode==='workshop'&&e.target.matches('input')&&k!=='Escape')return
   if(mode==='climate'&&e.target.matches('input')&&!bound[k])return
   if(k==='KeyJ'||(e.target===hornButton&&(k==='Enter'||k==='Space'))){
@@ -675,6 +692,7 @@ function init(){
   rain(p,env,quality,canvas.height,first)
   if(car&&dist(car,p)<130)paintProbe(renderer,scene,car,veh,quality,env,mode==='photo')
   sky.reflect(renderer,scene,cam,p,quality,env);renderer.render(scene,cam)
+  party.project(cam,p,mode==='photo')
   driving.show(p)
  }
  function renderView(){
@@ -683,6 +701,7 @@ function init(){
   el('cityHub').classList.toggle('active',profile.active)
   const badge='Lv.'+(life.level()+1)
   if(el('level').textContent!==badge)el('level').textContent=badge
+  party.update(p,delta,time,mode==='photo')
   updateRivals();region(p,env,quality)
   if(m?.duel){
    const speed=opponentSpeed(clock)
@@ -732,6 +751,7 @@ function init(){
   if(!first&&!air)paintProbe(renderer,scene,p,veh,mode==='photo'?2:quality,env,mode==='photo')
   sky.reflect(renderer,scene,cam,p,quality,env)
   renderer.render(scene,cam)
+  party.project(cam,p,mode==='photo')
   if(gt){
    windshield??=makeWindscreen()
    windshield(renderer,p,env,quality)
@@ -822,7 +842,7 @@ function init(){
   if(fast>7&&qualityScale<1){qualityScale=Math.min(1,qualityScale+.06);fast=0;resize()}
  }
  if(typeof __TESTS__!=='undefined'&&__TESTS__){
-  window.testGame={navigator,property,get collection(){return collection},walk,racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
+  window.testGame={party,navigator,property,get collection(){return collection},walk,racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
  }
  setPlayer(initial(),true);tick(performance.now());el('boot').hidden=true
 }

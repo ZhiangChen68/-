@@ -1,0 +1,22 @@
+#menu.party{width:min(605px,94%);background:radial-gradient(ellipse at top right,#342f5d,transparent 55%),linear-gradient(137deg,#19273f,#111c2c)}
+#menu.party h3{margin:13px 0}
+#menu.party .muted{line-height:1.76;font-size:13px}
+#menu.party textarea{font:13px/1.4 Consolas,monospace;color:#dff9ff;width:100%;resize:vertical;max-height:135px;background:#0c1629bd;border:1px solid #7ac1da4d;border-radius:10px;padding:11px;margin:10px 0;display:block;overflow-wrap:anywhere}
+#menu.party textarea:focus{outline:2px solid var(--a)}
+#menu.party #peerOutput{color:#beb5ff}
+#menu.party #copyNote{font-size:12px;display:block;color:var(--a);margin-bottom:10px}
+#menu.party .codeHead{margin:18px 0 3px;display:flex;justify-content:space-between;align-items:center}
+#menu.party .codeHead button{font-size:13px;padding:8px 12px}
+.pairSteps{display:grid;grid-template-columns:1fr 1fr;margin:18px 0 22px;gap:15px}
+.pairSteps>div,.partyReady{border:1px solid #cbb1ff55;background:linear-gradient(130deg,#a57df126,#747aea0b);border-radius:16px;padding:19px;display:flex;flex-direction:column}
+.pairSteps b,.partyReady small{color:#ded2ff}
+.pairSteps p{color:#d3deea;line-height:1.76;font-size:14px;margin:9px 0 18px}
+.pairSteps button{margin-top:auto}
+.partyReady{margin:18px 0}
+.partyReady h3{font-size:22px}
+.peerError{margin:12px 0;color:#ffce9f;background:#c767321c;border-radius:8px;padding:10px 14px;font-size:14px}
+#crewStatus,#crewTag{position:absolute;align-items:center;border:1px solid #e8e1ff66;border-radius:10px;background:linear-gradient(108deg,#4b336ddc,#201d3dda);padding:7px 12px;font-size:13px;color:white}
+#crewStatus{pointer-events:auto;right:3.2%;top:15.5%}
+#crewStatus b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#24173d;background:#ccb1ff}
+#crewTag{pointer-events:none;transform:translate(-50%,-100%);font-size:12px;padding:4px 11px;border-top:2px solid #dcb8ff;white-space:nowrap}
+@media(max-width:600px){.pairSteps{grid-template-columns:1fr}.pairSteps>div{padding:14px}.pairSteps p{margin:6px 0 10px}#crewStatus{padding:5px 7px;top:14%;font-size:11px}}

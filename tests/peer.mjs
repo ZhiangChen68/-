@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict'
+import {packet,receive,interpolate} from '../src/presence.js'
+import {decode,encode} from '../src/peer.js'
+import {cars} from '../src/cars.js'
+import {spawn} from '../src/physics.js'
+import {modValues,tune} from '../src/mods.js'
+
+const car=spawn('car',-310,360,Math.PI-.07)
+car.opening=.95;car.turn=-1
+car.car=tune(cars[5],modValues({plate:'A66666',color:'#ee0203',rim:2}))
+car.wallet=87349
+const data=packet(car,1,'high',true,false)
+const v=receive(data)
+assert(v.horn&&v.car.id==='modely'&&v.opening===.95&&v.car.mods.plate==='A66666'&&v.light==='high')
+assert(!data.includes('87349'))
+assert(!receive(data,v))
+for(const s of ['{' , '[]','42','null',data.replace('-310','999999'),data.replace('modely','fake')])assert(!receive(s))
+const unsafe=JSON.parse(data);unsafe[15]=[['#FFFFFF'],'<script>',-20,555,[],null,'3',80]
+const clean=receive(JSON.stringify(unsafe))
+assert(clean.car.mods.color===''&&clean.car.mods.rim===0&&clean.car.mods.plate==='SCRIPT')
+const ped=spawn('foot',-311.9,360)
+ped.parked=car
+const q=receive(packet(ped,2,'low',false,true),v)
+assert(q.paused&&q.kind==='foot'&&q.parked.car.id==='modely'&&!q.parked.engine)
+const air=spawn('air',-310,360,0,120)
+const pilot=receive(packet(air,3,'off',false,false),q)
+assert(pilot.kind==='air'&&pilot.y===120)
+assert(Math.abs(interpolate(v,{...v,yaw:-Math.PI+.07},.5).yaw-Math.PI)<.01)
+assert.equal(interpolate(v,{...v,x:250},.5).x,250)
+for(const bad of ['PJ2-I.','pj2','a'.repeat(33000),encode({type:'offer',sdp:'v=0\r\nm=video 0\r\n'})]){
+ assert.throws(()=>decode(bad,'offer'))
+}
+console.log('Peer packet round-trip, appearance, no save data, invalid codes, ordering and wraparound verified')
