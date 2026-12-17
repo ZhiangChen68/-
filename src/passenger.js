@@ -211,8 +211,10 @@ export function cabinDetail(body,m,kit,id){
    const path=[p(.64,.395,.427),p(.63,.728,.447),p(.578,1.016,.486),p(.519,1.105,.511),
     p(.39,1.128,.514),p(0,1.143,.519)]
    rail(main,cage,path,.022,25)
-   strut(main,cage,p(.523,1.08,.512),p(.471,.839,1.237),.021)
-   strut(main,cage,p(.487,1.082,.521),p(-.425,.859,1.097),.017)
+   strut(main,cage,p(.539,1.085,.505),p(.471,.846,1.217),.021)
+   // The two diagonals join the hoop and the opposite mounting foot.
+   // Keep their crossing under the centre of the rearview mirror.
+   strut(main,cage,p(.574,1.024,.488),p(-.473,.853,1.192),.017)
    box(main,satin,s*.461,.835,1.197,.104,.023,.161,-.072)
    box(main,m.metal,s*.464,.855,1.208,.069,.011,.091)
    for(const t of sides)cyl(main,m.chrome,s*(.461+.032*t),.865,1.226,.006,.006,.006,0,0,6)
@@ -384,11 +386,11 @@ export function cabinDetail(body,m,kit,id){
   kit.mesh(wheel,revStrip,kit.led(0xffffff,{vertexColors:true})).name='shift lights'
  }
  // Mirror stalk and a separate silvered insert under the windscreen header.
- const mirrorZ=ev?-.541:suv?-.564:f8||id==='gt'?-.326:-.381,headerZ=mirrorZ-.052
+ const mirrorZ=ev?-.541:suv?-.528:id==='gt'?-.296:f8?-.326:-.381,headerZ=mirrorZ-.052
  const pane=body.children[0].children.filter(o=>o.material?.name==='glazing')
  const ray=new T.Raycaster(new T.Vector3(.013,2.65,headerZ),new T.Vector3(0,-1,0))
  const mountY=(ray.intersectObjects(pane,false)[0]?.point.y??height+.333)-.032
- const mirrorY=mountY-(suv?.109:.074)
+ const mirrorY=mountY-(suv?.055:f8?.081:id==='gt'?.057:.074)
  mirrorBase(main,pane,kit,id,headerZ,mountY,satin,shadow)
  // A stepped rubber foot seals the stalk against the curved screen.
  pod(main,satin,0,mountY+.017,headerZ,.041,.024,.024)
@@ -400,7 +402,7 @@ export function cabinDetail(body,m,kit,id){
  }))
  strut(main,satin,[0,mountY,headerZ],[0,mirrorY,mirrorZ],.016,.012)
  main.userData.seat={floor,x:dx,y:base+.135,z:z-.032,wheelY:dy,wheelZ:dz,scale:sport?.819:.923,eye:suv?-.076:sport?.018:-.014,map:ev||gt,pitch:suv?-.414:-.266}
- const sight={model3:.014,modely:-.011,gt:.019,ferrari:.088,porsche:.016,drift:-.024,trail:.06,electric:.006}
+ const sight={model3:.009,modely:-.011,gt:.003,ferrari:.002,porsche:.006,drift:-.024,trail:.007,electric:.002}
  interiorMirror(main,m,kit,new T.Vector3(0,mirrorY,mirrorZ+.018),main.userData.seat,sight[id])
  const seat=main.userData.seat
  if(sportTrim)sportBelts(main,kit,m,id,seat,{satin,mat,leather,shadow})

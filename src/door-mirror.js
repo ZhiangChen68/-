@@ -2,7 +2,7 @@ import * as T from 'three'
 
 const V=T.Vector3
 const lenses=new WeakMap()
-const outsideRadius=.83,insideRadius=2.965
+const outsideRadius=.83,insideRadius=45
 
 // Each housing supplies cross-sections from the inboard to the outboard tip.
 // Return the lip into a rubber channel, with a polished edge around the glass.
@@ -10,7 +10,8 @@ export function mirrorPane(group,m,kit,s,rows,tilt=s<0?.055:.024,inside=false){
  const radius=inside?insideRadius:outsideRadius
  const glass=kit.std(0xbacbdb,.941,.058,{side:T.DoubleSide,envMapIntensity:1.06})
  glass.name=inside?'rearview glass':'door mirror glass'
- const contour=[...rows.map(r=>r[0]),...rows.map(r=>r.at(-1)).reverse()]
+ const returnSide=inside?rows.slice(1,-1):rows
+ const contour=[...rows.map(r=>r[0]),...returnSide.map(r=>r.at(-1)).reverse()]
  contour.push(contour[0])
  const centre=rows[Math.floor(rows.length/2)]
  const mid=centre[0].map((x,i)=>(x+centre.at(-1)[i])/2)
@@ -121,7 +122,10 @@ export function mirrorRender(renderer,ground){
   const virtual=1/(1/range+2/radius)
   camera.position.copy(c).addScaledVector(dir,-virtual)
   camera.lookAt(c)
-  camera.fov=T.MathUtils.radToDeg(2*Math.atan(.154/virtual))
+  // Fill more of the capture with useful pixels for the wide, shallow
+  // interior glass. Leave guard bands for oblique views of either end.
+  camera.aspect=lens.inside?2.67:1.54
+  camera.fov=T.MathUtils.radToDeg(2*Math.atan((lens.inside?.067:.154)/virtual))
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld(true)
   // Sample by direction. Ignore translation to avoid a false shift when the
@@ -135,9 +139,10 @@ export function mirrorRender(renderer,ground){
   clip.multiplyScalar(2/clip.dot(q))
   a[2]=clip.x;a[6]=clip.y;a[10]=clip.z+1;a[14]=clip.w
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
-  const res=span>180?512:span>82?256:128
-  const target=targets[side]??=new T.WebGLRenderTarget(res,res*.625,{colorSpace:T.SRGBColorSpace})
-  target.setSize(res,res*.625)
+  const res=lens.inside?(span>341?1024:span>149?512:256):span>180?512:span>82?256:128
+  const h=lens.inside?res*.375:res*.625
+  const target=targets[side]??=new T.WebGLRenderTarget(res,h,{colorSpace:T.SRGBColorSpace})
+  target.setSize(res,h)
   renderer.setRenderTarget(target)
   renderer.render(scene,camera)
   view.value=target.texture
@@ -226,13 +231,21 @@ export function interiorMirror(parent,m,kit,position,seat,sight){
  const axis=towardEye.add(new V(0,sight,1)).normalize()
  mount.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(axis,new V(),new V(0,1,0)))
  parent.add(mount)
- const shell=kit.steps(56,0,Math.PI,a=>{
-  const t=-Math.cos(a),round=Math.pow(1-Math.abs(t)**8,.33)
-  const p=(h,d)=>[t*(.121+.046*h),h*round,d*round]
-  return [p(-.032,.002),p(-.035,-.006),p(-.033,-.015),p(-.021,-.026),p(0,-.032),
-   p(.017,-.03),p(.032,-.018),p(.036,-.009),p(.034,.002)]
+ // Follow a closed perimeter all the way around the mirror. Shrinking
+ // the depth to zero at the two end caps leaves a split in each bevel.
+ const sections=kit.steps(64,0,Math.PI,a=>{
+  const k=-Math.cos(a),r=Math.pow(Math.max(0,1-Math.abs(k)**7),.41)
+  return [[(.1205-.0015*r)*k,-.032*r,0],[(.1205+.0015*r)*k,.032*r,0]]
  })
- kit.loft(mount,m.trim,shell)
- mirrorPane(mount,m,kit,1,shell,0,true)
+ const rim=[...sections.map(r=>r[0]),...sections.slice(1,-1).map(r=>r[1]).reverse()]
+ rim.push(rim[0])
+ const cover=rim.map(([x,y])=>{
+  const p=(sx,sy,d)=>[sx*x,sy*y,d-x*x/(2*insideRadius)]
+  return [p(.974,.927,.0005),p(1,1,.0016),p(1.018,1.059,-.0019),
+   p(1.017,1.072,-.008),p(.973,.923,-.021),p(.753,.641,-.029),
+   p(.462,.347,-.033),p(.158,.151,-.0348),p(0,0,-.035)]
+ })
+ kit.loft(mount,m.trim,cover)
+ mirrorPane(mount,m,kit,1,sections,0,true)
  kit.bake(mount)
 }

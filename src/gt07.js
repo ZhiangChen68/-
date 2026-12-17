@@ -8,8 +8,60 @@ const mix=(a,b,t)=>a+(b-a)*t
 const sat=t=>THREE.MathUtils.clamp(t,0,1)
 const smooth=THREE.MathUtils.smoothstep
 
+// One continuous airfoil. The low centre preserves the driver's sight
+// line above the trailing edge. Curve the tips into painted end plates.
+function gtWing(frame,{paint,chrome,metal,trim},carbon,kit){
+ const {steps,loft,rail,cyl,collectWing}=kit,start=frame.children.length
+ const point=(x,t,dy)=>{
+  const tip=smooth(Math.abs(x),.586,1.003)
+  const z=2.047+.053*tip+.201*t
+  const y=.953+.009*x*x+.051*tip+t*(.024+.013*tip)
+  return [x,y+dy,z]
+ }
+ const section=x=>{
+  const side=(t,q)=>point(x,t,q*Math.pow(Math.sin(Math.PI*t),.557)*(.024-.017*t))
+  return [...steps(21,0,1,t=>side(t,1)),...steps(21,1,0,t=>side(t,-1)).slice(1)]
+ }
+ const wing=steps(64,-.996,.996,section)
+ loft(frame,carbon,wing)
+ rail(frame,trim,wing.map(row=>row[21]),.0039,64)
+ for(const s of sides){
+  const contour=(y,z,w)=>[s*(.99+w+.036*(y-1)),y,z]
+  const tip=steps(45,0,2*Math.PI,t=>{
+   const a=Math.cos(t),b=Math.sin(t),q=Math.sign(a)*Math.pow(Math.abs(a),.562),p=Math.sign(b)*Math.pow(Math.abs(b),.604)
+   const outline=(t,d)=>contour(1.036+t*(.019*q+.062*p+.011*p*q),2.192+t*(.139*q-.006*p),d)
+   return [outline(0,-.008),outline(.925,-.008),outline(1,-.005),outline(1,.003),
+    outline(.949,.008),outline(.74,.0095),outline(0,.01)]
+  })
+  loft(frame,paint,tip,s<0)
+  rail(frame,trim,tip.map(r=>r[2]),.0021,45)
+  for(const t of [.174,.691]){
+   const [,h,z]=point(.983,t,0)
+   cyl(frame,chrome,s*1.003,h,z,.005,.005,.008,0,halfPi,10)
+  }
+  const post=(h,t,v)=>{
+   const rise=h*.166,dx=.523+h*.045+.015*t
+   return [s*(dx+v),.803+rise+.009*t,2.047+.077*h+.119*t-.031*Math.sin(h*Math.PI)]
+  }
+  const profile=steps(16,0,1,t=>{
+   const w=.012+.013*(1-t)**2
+   return [post(t,-.042,0),post(t,.082,-w),post(t,.81,-w),post(t,1,0),post(t,.81,w),post(t,.082,w),post(t,-.042,0)]
+  })
+  loft(frame,carbon,profile.map(row=>row.slice(0,2)),s>0)
+  loft(frame,metal,profile.map(row=>row.slice(1,3)),s>0)
+  loft(frame,carbon,profile.map(row=>row.slice(2)),s>0)
+  const pad=steps(32,0,2*Math.PI,t=>{
+   const x=.53+.042*Math.sin(t),z=2.105+.083*Math.cos(t)
+   return [[s*x,.788,z],[s*x,.828,z],[s*(.53+.879*(x-.53)),.838,z],[s*.53,.838,2.105]]
+  })
+  loft(frame,trim,pad,s>0)
+  for(const t of sides)cyl(frame,metal,s*(.53+t*.029),.838,2.111,.005,.005,.005,0,0,6)
+ }
+ collectWing(frame,start)
+}
+
 export function coupe(body,m,kit) {
-  const {led,steps,sample,loft,rail,box,facet,pod,strut,signals,collectWing,cyl,badge,bake,bloom,contact}=kit
+  const {led,steps,sample,loft,rail,box,facet,pod,strut,signals,cyl,badge,bake,bloom,contact}=kit
   const windows=glazing()
   const {paint,trim,chrome,vent,metal,red,white}=m;
   const lamps=led('#ff3739'),boost=led('#45e5ff',{transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
@@ -288,11 +340,27 @@ export function coupe(body,m,kit) {
         [s*(.83+.035*(z-.57)),sample(shape,z)[3]+.009,z]];
     }),s<0);
   }
-  // Vented rear engine cover.
-  for(let i=0;i<6;i++) {
-    const z=1.256+i*.133, y=sample(canopy,z)[2];
-    box(frame,trim,0,y+.005,z,1.02-.034*i,.016,.058,.217);
-    box(frame,metal,0,y+.017,z+.018,.982-.034*i,.01,.012,.217);
+  // Keep a clear centre channel through the engine cover. Twin banks of
+  // curved slats follow the rear glass and roll down into the outer rails.
+  for(const s of sides){
+    const lid=(t,z,k)=>{
+      const [,w,h]=sample(canopy,z)
+      const u=.291+.457*t
+      const y=h-(u<.45?.005*u/.45:.005+.022*(u-.45)/.28)
+      return [s*w*u,y+k,z]
+    }
+    for(const t of [0,1])rail(frame,trim,steps(36,1.163,1.921,z=>lid(t,z,.013)),.012,36)
+    for(let i=0;i<6;i++){
+      const bank=steps(17,0,1,t=>{
+        const z=1.233+i*.114+.07*t
+        const edge=.009*Math.sin(Math.PI*t)
+        return [lid(t,z-.045,.009),lid(t,z-.029,.024+edge),
+          lid(t,z+.021,.031+edge),lid(t,z+.028,.027+edge),
+          lid(t,z+.028,.02+edge),lid(t,z-.045,.009)]
+      })
+      loft(frame,carbon,bank,s>0)
+      rail(frame,metal,bank.map(row=>row[2]),.0027,19)
+    }
   }
   // Recessed rear lamps, diffuser, rear deck and wing.
   const lowerBumper=steps(91,-.942,.942,x=>{
@@ -319,6 +387,7 @@ export function coupe(body,m,kit) {
     box(frame,carbon,x,.125,2.279,.022,.102,.334,-.078)
   }
   box(frame,vent,0,.361,2.399,.491,.154,.025)
+  gtWing(frame,m,carbon,kit)
   for(const s of sides){
     const band=(t,k=0)=>[s*t,.706+.048*t**4+k,2.416-.012*t*t]
     rail(frame,lamps,steps(41,0,.956,t=>band(t)),.016,43)
@@ -328,13 +397,7 @@ export function coupe(body,m,kit) {
       strut(frame,lamps,[x*s,h,2.41],[(x+.032)*s,h+.019,2.41],.0055)
     }
     rail(frame,lamps,[[s*.472,.609,2.407],[s*.704,.622,2.407],[s*.887,.657,2.407]],.008)
-    const start=frame.children.length
-    strut(frame,trim,[s*.522,.822,2.045],[s*.589,.996,2.158],.031,.042);
-    rail(frame,trim,[[0,.992,2.15],[s*.69,.997,2.155],[s*.998,1.043,2.179]],.025);
-    facet(frame,trim,[[0,.998,2.032],[s*.754,1.015,2.026],[s*1.009,1.048,2.125],
-      [s*1.002,1.05,2.271],[s*.612,1.025,2.228],[0,1.017,2.227]],.033);
-    box(frame,paint,s*.995,1.038,2.19,.033,.11,.239,-.104);
-    collectWing(frame,start)
+
     const extreme=(x,y,z)=>[s*x,y,z]
     const wrap=steps(24,0,1,t=>{
       const z=2.408-.515*t,x=sample(shape,Math.min(z,2.367))[1],blend=smooth(t,0,.318)

@@ -50,7 +50,7 @@ export function f8Engine(shell,m,kit,roof){
  partition.name='glazing'
  const cap=z=>sample(roof,z)[2]
  const divider=steps(34,-1,1,t=>{
-  const h=cap(.527)-.044-.019*t*t,x=.536*t
+  const h=cap(.527)-.025-.022*t*t,x=.536*t
   return [[x,.876,.624],[x,.926,.603],[x,h,.527],[x,h+.032,.512]]
  })
  loft(bay,partition,divider.map(a=>a.slice(1,3)))
@@ -237,11 +237,12 @@ export function f8Engine(shell,m,kit,roof){
    return [hatch(a,t),hatch(z-.032,t,.01*h),hatch(z+.006,t,.018*h),
     hatch(z+.014,t,.014*h),hatch(z+.015,t,-.024*h),hatch(b,t,-.032*h),hatch(b,t)]
   })
+  // The front edge rolls over the opening. The second, recessed leaf
+  // resumes behind it. Keep the slot open through the depth of the screen.
   loft(lid,smoke,louvers.map(row=>row.slice(0,4)))
-  loft(lid,dark,louvers.map(row=>row.slice(3,6)))
-  loft(lid,smoke,louvers.map(row=>row.slice(5)))
-  rail(lid,satin,louvers.map(r=>r[2]),.0042,41)
-  rail(lid,composite,louvers.map(r=>r[5]),.0024,41)
+  loft(lid,smoke,louvers.map(row=>row.slice(4)))
+  rail(lid,satin,louvers.map(r=>r[2]),.00175,41)
+  rail(lid,composite,louvers.map(r=>r[5]),.0016,41)
   start=b
  }
  loft(lid,smoke,span(start,2.044,19))
