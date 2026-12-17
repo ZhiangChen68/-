@@ -1,9 +1,9 @@
 import * as T from 'three'
-import {brakeSet} from './brake-set.js'
+import {roadTyre} from './tyres.js'
+import {brakeSet,wheelBolts} from './brake-set.js'
 import {horse,gt3Letters,teslaBadge} from './insignia.js'
 const pi=Math.PI,tau=pi*2
 const sides=[-1,1]
-const tireMaps=new Map()
 
 // Rolled perimeter, flat face and a shaped rear flange. Heights and depths
 // are in final body space, so the bumper taper never warps the plate.
@@ -39,65 +39,6 @@ export function runningLamps({led}){
   }
  }
  return {guide:s=>guides[s>0?1:0],update}
-}
-let treadMap
-// Smooth tread blocks and fine shoulder sipes share a repeating strip.
-// The sidewall has its own circular UV layout, so lettering never stretches.
-function treadTexture(texture){
- if(treadMap)return treadMap
- treadMap=texture(256,512,c=>{
-  c.fillStyle='#1b1c1e';c.fillRect(0,0,256,512)
-  for(const x of [56,102,154,200]){
-   c.fillStyle='#0b0c0d';c.fillRect(x-3.5,0,7,512)
-   c.fillStyle='#282a2c';c.fillRect(x+3,0,1.25,512)
-  }
-  const line=(shape)=>{
-   const path=new Path2D(shape)
-   c.lineWidth=3.8;c.strokeStyle='#09090b';c.stroke(path)
-   c.save();c.translate(0,2.4);c.lineWidth=1.8;c.strokeStyle='#36373a';c.stroke(path);c.restore()
-  }
-  for(let j=-1;j<=8;j++){
-   c.save()
-   c.translate(0,64*j)
-   line('M-1 2 Q21 32 57 42 M199 66 Q243 64 259 20')
-   line('M55 12 L86 21 L97 40 M199 32 L166 40 L158 52')
-   line('M104 16 L124 26 L128 36 L150 53')
-   c.restore()
-  }
- })
- treadMap.wrapT=T.RepeatWrapping
- treadMap.repeat.y=10
- return treadMap
-}
-export function tireSidewall(mark,texture){
- if(tireMaps.has(mark))return tireMaps.get(mark)
- const map=texture(512,512,c=>{
-  c.translate(256,256)
-  const radial=c.createRadialGradient(0,0,168,0,0,256)
-  ;[[0,'#17181b'],[.14,'#303137'],[.38,'#292a2e'],[.72,'#222529'],[.94,'#313339'],[1,'#16181a']].forEach(([p,s])=>radial.addColorStop(p,s))
-  c.fillStyle=radial;c.fillRect(-257,-257,514,514)
-  for(const r of [192,195,200,228,231,243]){
-   c.strokeStyle='#131518';c.lineWidth=1.7;c.beginPath();c.arc(0,0,r,0,tau);c.stroke()
-  }
-  c.lineWidth=1.4;c.strokeStyle='#414246'
-  for(let i=0;i<80;i++){
-   c.rotate(tau/80)
-   c.beginPath();c.moveTo(0,232);c.quadraticCurveTo(5,236,12,252)
-   c.strokeStyle='#121315';c.lineWidth=2.4;c.stroke()
-   c.save();c.translate(-1.2,0);c.strokeStyle='#414245';c.lineWidth=1;c.stroke();c.restore()
-  }
-  c.font='bold 15px Arial';c.textAlign='center'
-  for(const label of ['P U J I A N G    S P O R T',mark]){
-   c.save();c.rotate(-label.length*.021)
-   for(const letter of label){
-    c.fillStyle='#141516';c.fillText(letter,1,-207)
-    c.fillStyle='#45474b';c.fillText(letter,0,-209);c.rotate(.043)
-   }
-   c.restore();c.rotate(pi)
-  }
- })
- tireMaps.set(mark,map)
- return map
 }
 // One of the seven satin petals and the deep pocket next to it. The lip
 // rolls continuously into the barrel. The narrow centre rib ends beneath
@@ -170,7 +111,16 @@ function crossoverCover(ctx,a){
    at(r,c,y),at(r,c+.028,y-.0017*fade),at(r,b-.023,z-.016*fade),at(r,b-.008,z-.019*fade),at(r,b,z)]
  })
  const section=(mat,i,j)=>loft(hub,mat,cut.map(row=>row.slice(i,j+1)),s>0)
- section(black,0,4);section(dark,4,6);section(alloy,6,7);section(dark,7,10)
+ section(black,0,2);section(black,3,4)
+ // Keep the throat of each inlet open to the spinning rotor. Round
+ // the top and bottom of the pocket under the lip, out of the light.
+ for(const part of [cut.slice(0,5),cut.slice(9)]){
+  loft(hub,black,part.map(r=>r.slice(2,4)))
+  const end=part[0]===cut[0]?part.at(-1):part[0]
+  const inner=end.slice(2,4)
+  loft(hub,dark,[inner,inner.map(([x,y,z])=>[x-.008*s,y,z])])
+ }
+ section(dark,4,6);section(alloy,6,7);section(dark,7,10)
  // A pair of shallow facets fan out from each deep channel. Rounded
  // edges return under the rim. The black scallop stays open to the rotor.
  const fan=data.map(([r,l,c,b,x,y,z])=>{
@@ -215,11 +165,10 @@ export function roadWheels(body,m,kit,axles,style){
  })}):null
  const alloy=std(cap?0x44464b:style==='gt3'?0xb29465:style==='f8'?0xc9ccd2:0xa0a6af,.62,.244,ds)
  const dark=std(cap?0x181a20:0x292c31,.46,.27,ds),machined=std(cap?0x74777f:0xd2d4d6,.72,.213,ds)
- const aero=cap?std(crossover?0x303035:0x525256,.316,.326,ds):null
+ const aero=cap?std(crossover?0x3b3c41:0x505154,.309,.31,ds):null
  if(aero)aero.name='aero cover'
  const black=std(0x18191c,.07,.82,ds)
  const barrelWall=std(0x35363b,.65,.692,{...ds,envMapIntensity:.14})
- const tread=new T.MeshStandardMaterial({...ds,roughness:.834,map:treadTexture(kit.texture)})
  const caliper=std(cap?0x56595f:['gt3','f8'].includes(style)?0xffbc00:['drift','gt'].includes(style)?0xd31318:0x55575d,.29,.31,ds)
  const gold=std(0xffd12a,.14,.34,ds)
  const brakes=brakeSet(kit,style,{dark,black,caliper,brand})
@@ -236,19 +185,7 @@ export function roadWheels(body,m,kit,axles,style){
    const disk=(mat,x,rad,d,n=52)=>cyl(hub,mat,s*x,0,0,rad,rad,d,0,pi/2,n)
    const ring=(mat,x,rad,d)=>hoop(hub,mat,s*x,0,0,rad,d,0,pi/2,58)
    const polar=(x,y,t)=>[s*x,y*Math.cos(t),s*y*Math.sin(t)]
-   const profile=[[-h+.01,edge*.96],[-h,edge+.029],[-h-.002,r-.044],[-h+.006,r-.017],[-h+.018,r-.005],[-h+.032,r-.001]]
-   for(const u of [-.57,-.2,.2,.57])profile.push([u*h-.005,r],[u*h-.003,r-.007],[u*h+.003,r-.007],[u*h+.005,r])
-   profile.push([h-.028,r-.001],[h-.012,r-.007],[h-.003,r-.019],[h+.001,r-.034],[h+.002,edge+.022],[h-.004,edge*.93])
-   const skin=loft(hub,tread,steps(76,0,tau,t=>profile.map(([x,y])=>polar(x,y,t))),s<0)
-   const strip=[]
-   for(let j=0;j<=76;j++)for(const [x] of profile)strip.push((x/h+1)/2,j/76)
-   skin.geometry.setAttribute('uv',new T.Float32BufferAttribute(strip,2))
-   const lettering=new T.MeshStandardMaterial({...ds,map:tireSidewall(mark,kit.texture),roughness:.79})
-   const wall=loft(hub,lettering,steps(76,0,tau,t=>[[h+.0001,r-.018],[h+.004,r-.033],[h+.005,(edge+r)/2],[h+.004,edge+.016],[h+.0001,edge-.002]].map(([x,y])=>polar(x,y,t))),s<0)
-   const p=wall.geometry.attributes.position,uv=[]
-   for(let i=0;i<p.count;i++)uv.push(.5-s*p.getZ(i)/(2*r),.5+p.getY(i)/(2*r))
-   wall.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-   skin.name='tyre tread';wall.name='tyre wall'
+   roadTyre(hub,kit,polar,h,r,edge,mark,style)
    loft(hub,barrelWall,steps(76,0,tau,t=>[[-h+.004,edge+.003],[-h+.005,edge-.013],[-h+.018,edge-.02],
     [h-.062,edge-.023],[h-.023,edge-.023],[h-.018,edge-.008]].map(([x,y])=>polar(x,y,t))))
    ring(dark,h-.012,edge,.012)
@@ -276,7 +213,13 @@ export function roadWheels(body,m,kit,axles,style){
    }else if(style==='3'){
     ring(dark,h+.0003,edge-.005,.0044)
     ring(alloy,h+.001,edge-.0008,.0026)
-   }else ring(dark,h+(crossover?-.012:.003),edge-(crossover?.011:.015),.009)
+   }else if(crossover){
+    ring(dark,h-.025,edge-.012,.009)
+    loft(hub,dark,steps(96,0,tau,t=>[
+     [h-.011,edge+.001],[h+.002,edge+.001],[h+.004,edge-.002],
+     [h+.005,edge-.0033],[h+.005,edge-.005],[h+.003,edge-.0058],[h-.025,edge-.007]
+    ].map(([x,r])=>polar(x,r,t))))
+   }else ring(dark,h+.003,edge-.015,.009)
    const count=style==='3'?7:style==='drift'?8:['gt','electric'].includes(style)?6:5
    function rib(mat,t,pts){
     const row=pts.map(([len,a,b,x,d])=>[polar(x,len*edge,t+a),polar(x+d,len*edge,t+b)])
@@ -376,10 +319,17 @@ export function roadWheels(body,m,kit,axles,style){
     cyl(hub,black,...q,.0084,.008,.031,0,pi/2,14)
     const tip=polar(h+.009,edge*.868,a)
     cyl(hub,dark,...tip,.005,.007,.007,0,pi/2,12)
+   }else{
+    const a=tau*(.5+Math.floor(count*.5))/count+(f8?.46:style==='electric'?.326:0)
+    const base=drift?.89:.94
+    const stem=(r,d)=>polar(h+d,r*edge,a)
+    const post=(t)=>stem(base-.071*t,-.023+.034*t)
+    for(const [mat,from,to,r] of [[black,0,.353,.008],[machined,.353,.797,.0043],[black,.781,1,.0056]]){
+     kit.strut(hub,mat,post(from),post(to),r)
+    }
    }
    disk(f8?alloy:dark,h-.01,f8?.058:forged?.045:.071,.027)
-   if(!cap&&style!=='gt3')for(let j=0;j<5;j++){
-    const b=j*tau/5+(f8?.46+pi/5:0),r=f8?.0545:.049
+   if(!cap)for(const [b,r] of wheelBolts(body.name)){
     const [x,y,z]=polar(h+.004,r,b)
     if(f8){
      cyl(hub,alloy,x,y,z,.019,.025,.008,0,pi/2,22)
@@ -388,15 +338,18 @@ export function roadWheels(body,m,kit,axles,style){
     }
     cyl(hub,f8?m.metal:alloy,s*(h+.009),y,z,.01,.011,.011,0,pi/2,6)
    }
-   if(crossover)disk(aero,h+.003,.042,.017,44)
+   if(crossover){
+    disk(aero,h+.008,.041,.014,56)
+    ring(aero,h+.013,.041,.0023)
+   }
    else{
-    disk(cap?aero:dark,h+.004,cap?.032:f8?.027:.034,.017,48)
+    disk(cap?black:dark,h+.004,cap?.032:f8?.027:.034,.017,48)
     ring(cap?black:alloy,h+.014,cap?.032:f8?.029:.034,f8?.002:cap?.0024:.0035)
    }
    if(style==='electric')ring(m.blue,h+.019,.031,.006)
    else if(cap){
     const emblem=new T.ExtrudeGeometry(teslaBadge(),{depth:2.7,curveSegments:5,bevelEnabled:false})
-    const relief=kit.mesh(hub,emblem,crossover?alloy:black,s*(h+(crossover?.0117:.0133)),0,0,0,s*pi/2)
+    const relief=kit.mesh(hub,emblem,crossover?dark:alloy,s*(h+(crossover?.0154:.0133)),0,0,0,s*pi/2)
     relief.scale.setScalar(.00046)
    }else if(style==='gt3'){
     disk(alloy,h-.009,.06,.006,64);ring(dark,h,.051,.0034)

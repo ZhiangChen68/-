@@ -10,6 +10,15 @@ const sizes={
  gt3:[[410,36,223],[390,32,229]],
  f8:[[398,38,223],[360,32,233]]
 }
+// All slots on a hub share the same bolt circle, including replacement
+// wheels. These are mounting points in the game, not workshop dimensions.
+export function wheelBolts(id){
+ if(id==='porsche')return []
+ const count=id==='trail'?8:5
+ const pitch=({trail:.073,ferrari:.0545,model3:.057,modely:.057})[id]||.049
+ const offset=id==='ferrari'?.46+Math.PI/5:0
+ return Array.from({length:count},(_,i)=>[i*tau/count+offset,pitch])
+}
 const tracks=new Map(),rings=new Map()
 function surface(texture,ceramic){
  if(tracks.has(ceramic))return tracks.get(ceramic)
@@ -183,20 +192,21 @@ export function brakeSet(kit,style,materials){
    hoop(rotor,bolt,s*(plane+.0317),0,0,size-.0018,.00095,0,Math.PI/2,44)
    disk(housing,.024,.015,.008,lock?16:6)
    disk(black,.028,.007,.002,6)
+   const seats=wheelBolts(joint.parent.name)
    if(lock){
     for(let i=0;i<16;i++){
      const a=tau*i/16
      box(rotor,housing,...point(.026,size+.00075,a),.01,.0026,.006,s*a)
     }
    }else if(forged){
-    for(let i=0;i<5;i++){
-     const p=point(.0147,.0545,(i+.5)*tau/5+.46)
+    for(const [a,r] of seats){
+     const p=point(.0147,r,a)
      cyl(rotor,black,...p,.0086,.0086,.001,0,Math.PI/2,18)
     }
    }
-   const n=forged?12:5
-   for(let i=0;i<n;i++){
-    const p=point(forged?.006:.016,inside*(forged?.937:.632),i*tau/n)
+   const fasteners=forged?Array.from({length:12},(_,i)=>[i*tau/12,inside*.937]):seats
+   for(const [a,r] of fasteners){
+    const p=point(forged?.006:.016,r,a)
     cyl(rotor,dark,...p,.0086,.0086,.005,0,Math.PI/2,14)
     cyl(rotor,bolt,p[0]+s*.003,p[1],p[2],.0058,.0058,.0054,0,Math.PI/2,6)
    }

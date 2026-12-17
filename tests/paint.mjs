@@ -10,6 +10,7 @@ import {makeVehicle} from './src/vehicles.js'
 import {cars} from './src/cars.js'
 import {modValues} from './src/mods.js'
 import {lightStudio} from './src/studio-stage.js'
+import {tyreContact} from './tests/tyres.js'
 const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 const W=168,H=112
 r.setSize(W,H);r.toneMapping=T.NeutralToneMapping
@@ -17,6 +18,7 @@ const gl=r.getContext(),scene=new T.Scene(),cam=new T.OrthographicCamera(-.5,.5,
 const flat=new T.Data3DTexture(new Uint8Array([128,128]),1,1,1)
 flat.format=T.RGFormat;flat.needsUpdate=true
 lightStudio(scene)
+window.rubberCheck=()=>tyreContact(r)
 window.check=id=>{
  const car=makeVehicle('car',id),obj=car.body
  scene.add(obj)
@@ -70,6 +72,7 @@ try{
  await p.setContent('<script>'+bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')+'</script>')
  let frames=0
  for(const id of ['model3','modely'])frames+=await p.evaluate(id=>window.check(id),id)
+ console.log(await p.evaluate(()=>window.rubberCheck()))
  if(errors.length)throw Error(errors.join('\n'))
  console.log('Paint filtering, matte finish and repeatability passed in',frames,'views')
 }finally{await b.close()}

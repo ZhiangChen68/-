@@ -1,53 +1,8 @@
-import {glazing,cabinDetail,tireSidewall,sinkCabin} from './automotive.js'
+import {trailWheel} from './trail-wheel.js'
+import {glazing,cabinDetail,sinkCabin} from './automotive.js'
 import {greenhouse} from './coachwork.js'
 import * as T from 'three'
 import {brakeSet} from './brake-set.js'
-
-// RX-4. The same knobbly tyre serves on all four corners and on the swing gate.
-// Build the rim facing +Z, then turn it outboard when mounting it on the truck.
-function tyre(m,{mesh,cyl,box,hoop,bake,texture}){
-  const {paint,rubber,vent,trim,chrome,metal}=m
-  const wheel=new T.Group(),shoe=new T.Group(),right=Math.PI/2
-  wheel.name='off-road rim';shoe.name='tyre tread'
-  const disk=(mat,z,r,h)=>cyl(wheel,mat,0,0,z,r,r,h,right,0,28)
-  const contour=[[.25,-.145],[.38,-.146],[.417,-.12],[.432,-.086],
-    [.432,.087],[.423,.116],[.393,.149],[.361,.156],[.268,.151],[.25,.14],[.25,-.145]]
-  mesh(shoe,new T.LatheGeometry(contour.map(([r,z])=>new T.Vector2(r,z)),40),rubber,0,0,0,right)
-  const at=(mat,a,r,z,w,h,d,group=wheel)=>box(group,mat,r*Math.sin(a),r*Math.cos(a),z,w,h,d,0,0,-a)
-  for(let i=0;i<32;i++){
-    const a=i*Math.PI/16
-    for(const s of [-1,1]){
-      at(trim,a+s*.026,.427,s*.068,.067,.042,.144,shoe)
-      at(rubber,a+s*.026,.389,s*.136,.054,.067,.041,shoe)
-    }
-  }
-  // The drum is hollow. Leave a view of the rotor between the spokes.
-  const lining=new T.LatheGeometry([[.25,-.145],[.23,-.139],[.229,.132],[.225,.154]].map(([r,z])=>new T.Vector2(r,z)),64)
-  mesh(wheel,lining,vent,0,0,0,right)
-  hoop(wheel,metal,0,0,.148,.223,.006,0,0,64)
-  hoop(wheel,trim,0,0,.154,.249,.028,0,0,32)
-  hoop(wheel,paint,0,0,.171,.252,.01,0,0,32)
-  hoop(wheel,metal,0,0,.158,.279,.005,0,0,32)
-  hoop(wheel,rubber,0,0,.154,.345,.006,0,0,32)
-  for(let i=0;i<8;i++){
-    const a=i*Math.PI/4
-    at(trim,a,.147,.16,.08,.177,.027)
-    at(metal,a,.15,.175,.047,.14,.008)
-    at(chrome,a,.076,.185,.016,.013,.01)
-    for(const t of [-.16,.16])at(chrome,a+t,.238,.18,.011,.013,.009)
-  }
-  disk(trim,.167,.093,.027)
-  disk(metal,.187,.054,.017)
-  disk(vent,.196,.046,.008)
-  at(paint,-.47,0,.202,.045,.015,.006)
-  const wall=new T.RingGeometry(.282,.394,64,3)
-  const tex=new T.MeshStandardMaterial({roughness:.89,map:tireSidewall('285 / 70 R19   A / T',texture)})
-  mesh(shoe,wall,tex,0,0,.157)
-  bake(shoe);bake(wheel)
-  const assembly=new T.Group()
-  assembly.add(wheel,shoe)
-  return assembly
-}
 
 export function trail(body,m,kit){
   const {box,mesh,facet,strut,loft,rail,sample,steps,contact,badge,led,std,bake,bloom}=kit
@@ -67,7 +22,7 @@ export function trail(body,m,kit){
   const brakeLight=led('#ff2330')
   const tow=std('#f94b23',.32,.32,{emissive:0x5d0400})
   const jet=led('#4be3ff',{transparent:true,depthWrite:false,blending:T.AdditiveBlending})
-  const spare=tyre(m,kit)
+  const spare=trailWheel(m,kit)
   const brakes=brakeSet(kit,'trail',{dark:trim,black:vent,caliper:std(0x7a7a76,.33,.405,{side:T.DoubleSide})})
   const axlesMoving=[]
   const halos=[]

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {wheelBolts} from './brake-set.js'
 
 const tau=2*Math.PI,half=Math.PI/2
 // A set of interchangeable rims uses the same bead seat as the factory
@@ -59,13 +60,12 @@ export function interchangeableRims(body,kit,id){
     [.87,.026,.151,.009],[.944,.035,.161,.003]],metal,-1)
   }
   const disc=(mat,d,radius,thickness,n=52)=>cyl(frame,mat,s*(h+d),0,0,radius,radius,thickness,0,half,n)
-  const mid=id==='porsche'?.055:.074
+  const mid=id==='porsche'?.055:id==='trail'?.092:.074
   disc(dark,-.019,mid,.035)
   disc(gold?dark:metal,.001,mid,.014)
   if(id!=='porsche'){
-   const count=id==='trail'?6:5
-   for(let j=0;j<count;j++){
-    const [,y,z]=point(j*tau/count+Math.PI/count,.053/r,0)
+   for(const [angle,distance] of wheelBolts(id)){
+    const [,y,z]=point(angle,distance/r,0)
     const fastener=(mat,d,size,sides)=>cyl(frame,mat,s*(h+d),y,z,size,size,.006,0,half,sides)
     fastener(recess,.011,.0154,18);fastener(polish,.0145,.01,6);fastener(dark,.018,.0051,6)
    }
