@@ -104,7 +104,7 @@ function frictionTrack(outer,inner,width,pattern){
 // An upright, wishbones and a coil-over sit behind the ventilated rotor.
 // These parts stay with the knuckle when the inspection view hides a rim.
 function suspension(joint,kit,materials,params){
- const {s,h,r,plane,width,dir}=params
+ const {s,h,r,plane,width,dir,lowTower}=params
  const {loft,steps,cyl,rail,strut,box,bake}=kit
  const {dark,bolt,housing,black,spring}=materials
  const group=new T.Group()
@@ -131,12 +131,14 @@ function suspension(joint,kit,materials,params){
   cyl(group,bolt,...at(root,y),.027,.027,.013,0,0,12)
   cyl(group,black,...at(root,y+.011),.018,.018,.014,0,0,10)
  }
- const top=Math.min(.327,joint.position.y-.084),bottom=.088
+ // The GT's bonnet drops between the front wheel arches. Tuck the top
+ // mount below that trough even at full compression and steering lock.
+ const top=lowTower?.235:Math.min(.327,joint.position.y-.084),bottom=.088
  connect(dark,[stem,-.073],[stem,bottom+.031],.028)
  connect(bolt,[stem,bottom],[stem,top],.014)
  connect(housing,[stem,-.057],[root,-.092],.021)
  connect(housing,[stem,top],[stem-.048,top+.043],.044,.034)
- connect(dark,[stem-.045,top+.042],[stem-.121,top+.037],.037,.032)
+ connect(dark,[stem-.045,top+.042],[stem-(lowTower?.092:.121),top+(lowTower?.014:.037)],.037,.032)
  for(const y of [bottom,top])cyl(group,housing,...at(stem,y),.052,.049,.013,0,0,34)
  const coil=steps(108,0,1,k=>{
   const a=k*tau*5.77
@@ -265,6 +267,6 @@ export function brakeSet(kit,style,materials){
   bake(fixed)
   joint.add(fixed)
   joint.userData.disc=Math.round(diameter)
-  suspension(joint,kit,{dark,bolt,housing,black,spring:forged?bolt:housing},{s,h,r,plane,width,dir})
+  suspension(joint,kit,{dark,bolt,housing,black,spring:forged?bolt:housing},{s,h,r,plane,width,dir,lowTower:style==='gt'&&!rear})
  }
 }

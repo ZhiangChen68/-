@@ -147,10 +147,7 @@ function makeDoors(frame,shape,m,kit,originals,id,deform){
  return {pose,openShell}
 }
 
-export function bodywork(body,id,m,kit){
- const frame=body.children[0],shape=outline[id]
- const setPulls=fitPulls(frame)
- const [w]=shape
+function lineWheels(body,frame,id,w,kit){
  // A dark arched liner closes the gap above each tyre. It stays fixed to
  // the unsteered body so the wheel can turn or move with the suspension.
  const wells=new T.Group(),felt=kit.std(0x101218,.03,.92,{side:T.DoubleSide,envMapIntensity:.22})
@@ -177,6 +174,14 @@ export function bodywork(body,id,m,kit){
   }
  }
  kit.bake(wells);frame.add(wells)
+}
+
+export function bodywork(body,id,m,kit){
+ const frame=body.children[0],shape=outline[id]
+ const setPulls=fitPulls(frame)
+ const [w]=shape
+ // The GT's wheel wells follow the custom low hood inside its body mesh.
+ if(id!=='gt')lineWheels(body,frame,id,w,kit)
  const originals=frame.children.filter(a=>a.isMesh&&(!a.material.map||a.geometry.attributes.position.count>50&&a.position.lengthSq()===0))
  // Each model supplies front and rear paths at the actual lens depths.
  const indicators=frame.children.filter(o=>o.userData.indicator).map(lights=>({side:lights.userData.indicator,lights}))

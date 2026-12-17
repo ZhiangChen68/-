@@ -132,7 +132,7 @@
 - [GT3 内饰实拍](https://www.caranddriver.com/photos/g63545753/2025-porsche-911-gt3-gt3-touring-drive-interior-gallery/)里的门板有倾斜拉手、分体扬声器、下部网兜和两道缝线。中控参考[保时捷的 PDK 挡杆设计](https://newsroom.porsche.com/en/press-kits/911-GT3/Cockpit-and-interior.html)，挡杆移动时防尘套会一起弯折，挡位旁的灯会随之移动。F8 的弧形门板和上拱的碳纤维中控参照了[内饰选装资料](https://iacpfa.org/wp-content/uploads/2023/01/Ferrari-F8-Tributo-Communication-2019_10_05-21_09_21-UTC.pdf#page=35)及[中控实拍](https://asset.moto.it/pricelist/auto/10465b96546814f9302c27265d7fff5a/brochure.pdf#page=8)。[实车的变速箱控制](https://www.motortrend.com/features/2020-ferrari-f8-tributo-test-drive-10-cool-things-you-didnt-know)做了游戏化简化，前进时点亮 AUTO，倒车时点亮 R，氮气加速时点亮 LAUNCH，红色三角键随双闪变化。
 - [GT3 轻量化桶椅](https://newsroom.porsche.com/en/press-kits/911-GT3/Cockpit-and-interior.html)与 [F8 运动座椅](https://www.caranddriver.com/photos/g32703148/2020-ferrari-f8-tributo-us-drive-gallery/)参考了各自的内饰实拍。[GT3 座椅](https://www.caranddriver.com/photos/g63545753/2025-porsche-911-gt3-gt3-touring-drive-interior-gallery/)带肩部双开口、头枕字标、红色缝线和安全带。F8 选用金色跃马、中央纵向色带与连续的弧形侧翼。座椅随改装工坊的内饰主题变化，安全带在车手离座后收回。
 - 5–8 号车都配有独立的左右日行灯。911 GT3 的每个椭圆灯罩里有四道导光条和四颗透镜，F8 每侧三颗透镜，后方接导流槽。照明和转向使用不同的灯片，踩刹车会点亮贯穿式灯带或四个环形尾灯。灯具和保险杠按车身曲面布置，游戏光束和亮度为视觉模拟。
-- GT-07、DR-86、RX-4 和 E-9 为原创车型。GT-07 的侧进气口、前唇、尾灯和扩散器按跑车比例制作。DR-86 和 RX-4 带车窗框，RX-4 的四个轮胎和后置备胎共用立体越野胎纹。
+- GT-07、DR-86、RX-4 和 E-9 为原创车型。GT-07 的轮拱与翼子板连成一体，前后保险杠沿车身曲面收拢。刹车时左右各 16 片灯组和中间高位灯一起点亮。车尾下方有四个卷边排气口与七片扩散器导流板。DR-86 和 RX-4 带车窗框，RX-4 的四个轮胎和后置备胎共用立体越野胎纹。
 - DR-86 的车头带有两组可升降的双灯。展厅选 **2 → 车头**，按 **L** 可以看跳灯收进前盖，再按一次可中途反转。上路后自动灯光也会带动跳灯，开启大灯后按 **K** 切换远近光。车尾采用四枚圆形尾灯和双支架尾翼，从侧面可见八辐轮圈和随转向摆动的刹车卡钳。
 
 下表给出建模参照。参考了车厂的公开尺寸，游戏模型没有使用厂商 CAD 数据。轮距、轴距按米布置，保险杠、牌照、灯具、内饰和外形细节仍有近似。舱内管线、储物空间和盖板机构用来表现外观，不模拟实车机械结构或容积。
@@ -243,7 +243,7 @@ npm test
 ```
 
 - `npm run build` 会在 outputs 中生成独立的游戏网页，随附 Three.js MIT 许可。首次进入城市和车库时，会批量编译可见材质的着色器。
-- 原厂缩略图随游戏内嵌，更改过外观的车辆会根据自己的存档实时生成预览。修改原厂造型、车漆或展厅灯光后，可以先运行 `npm run cards` 用游戏的三维模型重新拍摄八张缩略图，再执行构建。
+- 原厂缩略图随游戏内嵌，更改过外观的车辆会根据自己的存档实时生成预览。修改原厂造型、车漆或展厅灯光后，可以先运行 `npm run cards` 用游戏的三维模型重新拍摄八张缩略图，再执行构建。只重拍指定车辆可运行 `npm run cards -- gt`，多个车型用空格分开。
 - `npm test` 在电脑已安装的 Chrome、Edge 上验证断网启动、车库选车、驾驶、鸣笛和存档，并在测试构建中检查车身尺寸、模拟按键跑完六条挑战、六类订单、两圈大奖赛、单圈与漂移赛，并检查 PNG 下载。只装了一种浏览器时，可将环境变量 BROWSER 设置为 chrome 或 msedge。
 - `npm run test:lan` 在两个临时浏览器页面间实际建立本地数据通道，检查邀请、应答、换车、鸣笛、步行、飞行、导航和离队。需要允许浏览器局域网通信。
 - `npm run compare` 生成独立对比页。此可选构建需要本地 Git 历史包含 [V1.3 旧模型](https://github.com/ZhiangChen68/-/commit/a33b9bd479afe69d82415364b98f1887334be196)，通过 `git show` 读取文件，不切换工作区。`npm run test:compare` 构建后检查双版本、触屏缩放、旋转和 PNG 导出。已打包的网页可以直接离线使用。

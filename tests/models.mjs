@@ -632,6 +632,49 @@ export function checkModels(){
   check(turn.every(o=>o.visible)&&reverse.visible,'hazards or reverse')
   display({blink:.5,turn:2,speed:0})
   check(turn.every(o=>!o.visible)&&!reverse.visible,'lamps did not turn off')
+  if(id==='gt'){
+   // Inspect the lamp faces from the road. A light behind a bumper can
+   // change colour correctly yet never appear on screen.
+   display({brake:false,light:'off',steer:0})
+   const solid=frame.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent)
+   const stops=solid.find(o=>o.material.name==='GT stop lights')
+   const line=solid.find(o=>o.material.name==='GT running lights')
+   const dull=stops.material.color.g
+   display({brake:false,light:'low',steer:0})
+   const lit=line.material.color.g
+   display({brake:true,light:'low',steer:0})
+   body.updateWorldMatrix(true,true)
+   check(stops.material.color.g>dull+.3&&line.material.color.g>lit,'brake intensity')
+   const back=eye.clone().set(0,0,-1).transformDirection(frame.matrixWorld)
+   const at=(x,y)=>{
+    g.cast.set(frame.localToWorld(eye.clone().set(x,y,2.74)),back)
+    return g.cast.intersectObjects(solid,false)[0]?.object
+   }
+   const p=stops.geometry.attributes.position
+   for(let i=0;i<32;i++){
+    const x=(p.getX(4*i+1)+p.getX(4*i+2))*.5,y=(p.getY(4*i+1)+p.getY(4*i+2))*.5
+    check(Math.sign(x)===(i<16?-1:1)&&at(x,y)===stops,'blocked rear brake segment '+i)
+   }
+   check(at(.014,.808)===stops,'blocked high stop')
+   for(const s of [-1,1])for(const x of [.461,.657])
+    check(at(s*x,.302)?.material.name==='GT exhaust bores','closed outlet '+[s,x])
+   const bonnet=solid.find(o=>o.material.isMeshPhysicalMaterial)
+   const towers=mounts.filter(j=>j.position.z<0).map(j=>j.getObjectByName('hub carrier'))
+   // Check both front towers with the car lowered, under braking and in a turn.
+   vehicle.customize({...g.p.car.mods,ride:1})
+   for(const steer of [-1,0,1]){
+    display({brake:true,squat:-.024,roll:steer*.04,steer})
+    body.updateWorldMatrix(true,true)
+    const down=eye.clone().set(0,-1,0).transformDirection(frame.matrixWorld)
+    for(const s of [-1,1])for(const x of [.588,.616,.643])for(const z of [-1.51,-1.41,-1.302]){
+     g.cast.set(frame.localToWorld(eye.clone().set(s*x,1,z)),down)
+     const hit=g.cast.intersectObjects([bonnet,...towers],true)[0]
+     check(hit?.object===bonnet,'front tower through hood '+[s,x,z,steer])
+    }
+   }
+   vehicle.customize(g.p.car.mods)
+   display({brake:false,steer:0})
+  }
   if(id==='drift'){
    const hinges=frame.children.filter(o=>o.name==='headlamp hinge')
    const lampParts=name=>hinges.map(o=>o.children[0].children.find(obj=>obj.material.name===name))
@@ -1063,5 +1106,5 @@ export function checkModels(){
    check(named('rear deck lid').length===1,'duplicated hatch geometry')
   }
  }
- return '8 exteriors, hinges, 20 sliding windows, 32 tint settings, 7 printed windscreens, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 12 trimmed doors, 2 sport consoles, 34 cup samples, 24 sliding cover and cup well samples, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 72 fender samples, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
+ return '8 exteriors, hinges, 20 sliding windows, 32 tint settings, 7 printed windscreens, 8 driver views and belts, 16 moving hands, 4 bucket seats, 2 upholstered benches, 12 trimmed doors, 2 sport consoles, 34 cup samples, 24 sliding cover and cup well samples, 66 cushion samples, 96 helmet and shoulder clearances, 96 footwell samples, 48 shoe contacts and 160 pedal transfer samples, 24 mirror sight lines, sky/asphalt probes, close reflections, suspension travel, 72 fender samples, 216 ride height and steering setups, wiper linkages and water masks, steering, seats, 8 lamp controls, 33 GT stop and 4 outlet rays, 54 lowered hood samples, 22 pop-up travel samples, 4 daytime light pairs, 4 optical assemblies, lens clearance, 2 wheel cover designs, GT3 rear glass, 16 wing mount samples, 648 plate checks through front and rear impacts, 160 ring lamp samples, panel joints, 6 lids, 12 struts, 2 folding floors, repairs and 33 metric dimensions verified'
 }

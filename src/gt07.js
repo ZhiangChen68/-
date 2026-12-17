@@ -1,3 +1,4 @@
+import {gtRear} from './gt07-tail.js'
 import * as THREE from 'three'
 import {greenhouse,sportMirror} from './coachwork.js'
 import {glazing,cabinDetail,roadWheels,sinkCabin,panelNormals} from './automotive.js'
@@ -61,10 +62,10 @@ function gtWing(frame,{paint,chrome,metal,trim},carbon,kit){
 }
 
 export function coupe(body,m,kit) {
-  const {led,steps,sample,loft,rail,box,facet,pod,strut,signals,cyl,badge,bake,bloom,contact}=kit
+  const {led,steps,sample,loft,rail,facet,pod,strut,signals,bake,bloom,contact}=kit
   const windows=glazing()
-  const {paint,trim,chrome,vent,metal,red,white}=m;
-  const lamps=led('#ff3739'),boost=led('#45e5ff',{transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+  const {paint,trim,chrome,vent,metal,white}=m;
+  const lamps=led('#ff3739',{side:THREE.DoubleSide,name:'GT stop lights'}),boost=led('#45e5ff',{transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
   const frame=new THREE.Group();body.add(frame)
   const screen=meshScreen(kit,frame,'#414245',.01)
   const clear=glazing();clear.color.set(0x59748e);clear.opacity=.21;clear.name='lens cover'
@@ -91,9 +92,10 @@ export function coupe(body,m,kit) {
   }
   // Resolve the circular lip by angle. Sampling uniformly by depth leaves
   // long diagonal triangles below the centre of the wheel.
-  const stations=steps(139,-2.35,2.367,z=>z)
+  const stations=steps(139,-2.285,2.312,z=>z).filter(z=>axles.every(a=>Math.abs(z-a)>.54))
   for(const a of axles){
-    stations.push(...steps(46,0,Math.PI,t=>a-(radius-.0001)*Math.cos(t)))
+    for(const sign of sides)stations.push(...steps(16,.418,.54,d=>a+sign*d))
+    stations.push(...steps(58,0,Math.PI,t=>a-(radius-.0001)*Math.cos(t)))
     for(const s of sides)stations.push(a+s*(radius+.0001))
   }
   stations.sort((a,b)=>a-b)
@@ -102,13 +104,34 @@ export function coupe(body,m,kit) {
     const section=z=>{
       const [,w,top,f,b]=sample(shape,z),base=arch(z),edge=Math.max(b,base+.019)
       const at=(x,y)=>ext(w*x,y,z)
-      return [[0,top,z],at(.302,top-.001),at(.494,top-.008),at(.542,top-.006),
+      const row=[[0,top,z],at(.302,top-.001),at(.494,top-.008),at(.542,top-.006),
         at(.659,Math.max(top-.018,f-.063)),at(.739,Math.max(top-.017,f-.031)),
         at(.813,f-.004),at(.857,f+.002),at(.907,f-.002),at(.964,Math.max(edge+.003,f-.032)),
         at(.993,Math.max(edge+.002,f-.084)),at(1,edge),at(.999,edge*.94+base*.06),
         at(.993,edge*.855+base*.145),at(.967,edge*.539+base*.461),
         at(.956,edge*.387+base*.613),at(.958,edge*.251+base*.749),
         at(.973,edge*.073+base*.927),at(.978,base),at(.899,base-.007)]
+      // Shape the lip and the stamped quarter panel as one surface.
+      // Width follows height independently of how much of a vertical
+      // section the opening removes, so the shoulder stays continuous.
+      const dz=Math.min(...axles.map(a=>Math.abs(z-a)))
+      if(dz<.535){
+        const fall=1-smooth(dz,.439,.535)
+        const crown=f-.002
+        const wall=[.046,.118,.229,.386,.537,.69,.816,.911,.978,1]
+        for(let i=9;i<=18;i++){
+          const pt=row[i],y0=Math.max(base,.354-.198*smooth(dz,radius,radius+.09))
+          const y=mix(crown,y0,wall[i-9])-(y0-base)*(i<17?0:i===17?.42:1)
+          const d=Math.hypot(dz,Math.max(0,y-.354))-radius
+          const q=1-smooth(d,.011,.114)
+          const under=.044*smooth(b-y,-.01,.279)-.019*(1-smooth(y,.153,.344))
+          const width=w*(1-.093*Math.exp((y-crown)/.037)-under)
+          pt[0]=mix(pt[0],s*mix(width,w+.005-.006*smooth(d,.011,.079),q),fall)
+          pt[1]=mix(pt[1],y,fall)
+        }
+        row[19][0]=s*mix(w*.899,w-.014,1-smooth(dz,radius+.001,radius+.061))
+      }
+      return row
     }
     function hullTop(x,z){
       const row=section(z)
@@ -120,21 +143,39 @@ export function coupe(body,m,kit) {
     }
     const hull=stations.map(section)
     sinkCabin(hull,-.882,1.043,.836)
-    panelNormals(loft(frame,paint,hull,s<0),hull[0].length)
+    // Carry the same painted strip right around the bumper corners. The
+    // last few rings cushion the highlights as the skin rolls onto the face.
+    for(const a of sides){
+      const z=a<0?-2.35:2.367,bound=a<0?stations[0]:stations.at(-1)
+      const depth=Math.abs(z-bound),front=a<0
+      const bevel=steps(13,0,halfPi,t=>{
+        const dz=depth*Math.sin(t),u=1-Math.cos(t)
+        return section(bound+a*dz).map(([x,y,z],j)=>{
+          const side=smooth(j,6,12)
+          const r=(front?.033:.025)+(front?.026:.021)*side
+          return [x-s*u*r*side,y-u*r*(1-side),z]
+        })
+      }).slice(1)
+      const rim=bevel.at(-1)
+      rim[19]=[0,.145,z]
+      const face=steps(12,1,0,t=>rim.map(([x,y])=>{
+        // Keep the centre below the rising fenders so the fan never folds.
+        const h=front?.201:.344
+        return [x*t,mix(h,y,t),z+a*.003*(1-t*t)]
+      })).slice(1)
+      const panel=[...bevel,...face]
+      if(front)hull.unshift(...panel.reverse())
+      else hull.push(...panel)
+    }
+    loft(frame,paint,hull,s<0).userData.columns=hull[0].length
     for(const axle of axles){
-      const inner=(z,y)=>{
-        const w=sample(shape,z)[1]
-        return [[s*(w+.004),y,z],[s*(w-.014),y-.013,z],[s*(w-.235),y-.016,z]]
-      }
-      const flange=steps(42,0,Math.PI,t=>inner(axle-radius*Math.cos(t),.355+radius*Math.sin(t)))
-      flange.unshift(inner(axle-radius,.157));flange.push(inner(axle+radius,.157))
-      loft(frame,trim,flange,s>0)
-      rail(frame,paint,flange.map(row=>row[0]),.011,55)
-      for(const end of [flange[0],flange.at(-1)]){
-        const [,,z]=end[0]
-        const w=sample(shape,z)[1]
-        loft(frame,paint,steps(9,.154,.387,h=>[ext(w+.005,h,z),ext(w*.987,h,z),ext(w*.953,h,z+(z<axle?-.031:.031))]))
-      }
+      const opening=hull.filter(r=>Math.abs(r[18][2]-axle)<=radius+.000101)
+      const flange=opening.map(row=>{
+        const [x,y,z]=row[19]
+        return [row[19],[x-s*.021,y-.008,z],[s*.79,Math.min(y-.011,hullTop(.79,z)-.023),z],
+          [s*.637,Math.min(y-.017,hullTop(.637,z)-.051),z],[s*.622,.131,z]]
+      })
+      loft(frame,underside,flange,s>0)
     }
     // Lower edges, intakes, mirrors, and inset running lights.
     const rocker=steps(48,-.992,1.027,z=>{
@@ -200,16 +241,37 @@ export function coupe(body,m,kit) {
       rail(frame,vent,seam,.0036,49)
     }
     sportMirror(frame,kit,s,m,[.849,.754,-.689],[1.069,.875,-.667],[.121,.058,.079])
-    // Air channels across the engine lid and black hood blades.
-    rail(frame,trim,steps(17,-2.256,-.973,z=>ext(.33+.148*(z+2.256),sample(shape,z)[2]-.004,z)),.006,18);
-    for(let j=0;j<4;j++) {
-      const z=-1.752+.084*j;
-      const [,w,h,f]=sample(shape,z);
-      strut(frame,trim,ext(.691*w,f-.048,z),ext(.829*w,f-.003,z-.037),.011);
+    // The shut line follows the crown, then wraps across the front.
+    const shut=steps(18,0,halfPi,t=>{
+      const x=.336*Math.sin(t)**.548,z=-2.145-.129*Math.cos(t)**.609
+      return ext(x,hullTop(x,z)+.0008,z)
+    })
+    shut.push(...steps(34,-2.145,-.973,z=>{
+      const x=.336+.153*(z+2.145)
+      return ext(x,hullTop(x,z)+.0008,z)
+    }).slice(1))
+    rail(frame,vent,shut,.0034,59)
+    // Thin aero blades over dark slots in the crown of each fender.
+    function ventBlade(x0,w,z0,slant){
+      const blade=steps(24,0,Math.PI,t=>{
+        const c=Math.cos(t),q=Math.sin(t)**.475
+        const x=x0+w*c,z=z0+slant*c
+        const point=(p,h)=>{
+          const d=z+p*q
+          return ext(x,hullTop(x,d)+.002+h*q,d)
+        }
+        return [point(-.03,.001),point(-.024,.008),point(-.014,.014),
+         point(.009,.021),point(.013,.021),point(.013,.016),point(.017,.005),
+         point(.027,.002),point(.03,.001)]
+      })
+      loft(frame,carbon,blade.map(r=>r.slice(0,4)),s<0)
+      loft(frame,metal,blade.map(r=>r.slice(3,6)),s<0)
+      loft(frame,underside,blade.map(r=>r.slice(5)),s<0)
+      rail(frame,trim,blade.map(r=>r[0]),.0024,25)
     }
-    for(let j=0;j<4;j++) {
-      const z=1.16+.098*j;
-      box(frame,vent,s*.94,sample(shape,z)[3]-.007,z,.128,.019,.047,-.12,0,s*-.03);
+    for(let j=0;j<4;j++){
+      ventBlade(.798+.004*j,.091-.004*j,-1.742+.082*j,-.021)
+      ventBlade(.938,.069,1.16+.098*j,.012)
     }
     // A lens curls from the fascia over the wheel arch. Cross sections
     // sample the painted hood so the optic cannot float over the fender.
@@ -230,41 +292,21 @@ export function coupe(body,m,kit) {
     rail(frame,white,guide(.027,.961,-.784),.009,33)
     rail(frame,white,guide(.101,.651,.681),.005,23)
     for(let j=0;j<3;j++){
-      const x=.19+.084*j,pt=lens(x,-.04,.013)
-      pod(frame,metal,...pt,.036,.018,.015)
-      pod(frame,m.emitter,pt[0],pt[1]+.005,pt[2]-.008,.026,.01,.012)
+      const x=.19+.084*j,pt=lens(x,-.04,.01)
+      pod(frame,chrome,...pt,.035,.016,.017)
+      pod(frame,black,pt[0],pt[1]+.003,pt[2]-.005,.032,.016,.016)
+      pod(frame,m.emitter,pt[0],pt[1]+.008,pt[2]-.011,.023,.012,.015)
     }
     for(let j=0;j<5;j++){
       const t=.508+.07*j
       strut(frame,metal,lens(t,-.409,.008),lens(t-.035,.396,.006),.003)
     }
+    const lampRow=(a,b,h,rise)=>steps(13,0,1,t=>{
+      const x=mix(a,b,t)
+      return ext(x,h+rise*t**2,2.393-.011*(x/.934)**2)
+    })
     signals(frame,s,guide(.11,.69,.71,.022),
-      [ext(.57,.618,2.42),ext(.703,.618,2.42),ext(.856,.664,2.418)],
-      [ext(.282,.618,2.415),ext(.348,.618,2.415),ext(.404,.618,2.415)],.011)
-    // Base fascia with a radiused outer corner and a pair of brake ducts.
-    for(const a of [-1,1]){
-      const z=a<0?-2.35:2.367,w=sample(shape,z)[1]
-      const wall=section(z).slice(11,19)
-      const nodes=steps(53,0,1,t=>t)
-      for(const pt of section(z).slice(1,11))nodes.push(s*pt[0]/w)
-      const fascia=nodes.sort((a,b)=>a-b).map(t=>{
-        const x=w*t,y=hullTop(x,z),h=a<0?.426:.61
-        const taper=smooth(t,.88,1)
-        return wall.map(([xx,yy],i)=>{
-          const u=[0,.06,.145,.461,.613,.749,.927,1][i]
-          const bulge=1-taper
-          return ext(mix(x,s*xx,taper),mix(mix(y,.156,u),yy,taper),
-            z+a*(.007*Math.sin(Math.PI*u)+.003*smooth(h-.03,h+.03,y))*bulge*Math.min(1,u*6))
-        })
-      })
-      panelNormals(loft(frame,paint,fascia,a*s<0),8)
-      const seal=section(z).slice(7,14).map(([x,y,d])=>[[x,y,d-.001*a],[x*.995,y,d],[x*.955,y-.053,d-.022*a]])
-      loft(frame,paint,seal,s*a<0)
-      loft(frame,underside,fascia.map(r=>{
-        const end=r.at(-1)
-        return [end,[end[0],.137,z],[.94*end[0],.135,z-a*.399]]
-      }))
-    }
+      lampRow(.568,.861,.596,.044),lampRow(.275,.404,.618,.001),.0085)
     const face=(x,y,k=0)=>ext(x,y,-2.359-k)
     const scoopRow=(a,b,c,d,lo,hi)=>steps(24,0,1,t=>[face(mix(a,b,t),lo,.01),face(mix(c,d,t),hi,.01)])
     const inlet=scoopRow(0,.623,0,.462,.179,.405)
@@ -285,8 +327,8 @@ export function coupe(body,m,kit) {
     loft(frame,paint,frameRail,s<0)
     for(let j=0;j<3;j++){
       const y=.237+j*.068
-      loft(frame,carbon,steps(18,.661-.032*j,.881,x=>[face(x,y,.007),face(x,y+.009,.038),face(x,y+.02,.038),face(x,y+.018,.003)]),s<0)
-      rail(frame,metal,steps(12,.661-.032*j,.881,x=>face(x,y+.019,.039)),.003,12)
+      loft(frame,carbon,steps(18,.661-.032*j,.862,x=>[face(x,y,.007),face(x,y+.009,.038),face(x,y+.02,.038),face(x,y+.018,.003)]),s<0)
+      rail(frame,metal,steps(12,.661-.032*j,.862,x=>face(x,y+.019,.039)),.003,12)
     }
     const splitter=steps(32,0,1,t=>{
       const x=t*1.003,y=.151+.011*t**4,z=-2.467+.027*t+.261*smooth(t,.866,1)
@@ -295,12 +337,16 @@ export function coupe(body,m,kit) {
     loft(frame,carbon,splitter,s>0)
     rail(frame,metal,splitter.map(r=>r[2]),.003,33)
     // Flared outer lip, aligned to the brake duct's outer edge.
-    const corner=steps(22,0,1,t=>{
-      const y=.183+.263*t,z=-2.401+.014*t
-      const x=.858+.011*t
-      return [ext(x,y,z),ext(x+.009,y,z-.001),ext(x+.023,y,z+.012),ext(x+.038,y,z+.078),ext(x+.048,y,z+.16)]
+    const corner=steps(26,0,1,t=>{
+      const y=.165+.276*t,z=-2.41+.018*t
+      const x=.851+.011*t-.019*t**11
+      return [ext(x-.012,y,z+.045),ext(x,y,z+.002),ext(x+.008,y,z),ext(x+.019,y,z+.004),
+        ext(x+.032,y,z+.018),ext(x+.042,y,z+.034),ext(x+.049,y,z+.058),ext(x+.058,y,z+.119),
+        ext(x+.046,y,z+.186)]
     })
-    loft(frame,paint,corner,s<0)
+    loft(frame,black,corner.map(row=>row.slice(0,2)),s<0)
+    loft(frame,paint,corner.map(row=>row.slice(1)),s<0)
+    for(const row of [corner[0],corner.at(-1)])facet(frame,paint,row)
     const skirt=steps(23,0,1,t=>{
       const z=-2.306+t*.482,x=sample(shape,z)[1]
       return [ext(x*.964,.173,z),ext(x*.993,.16,z),ext(x,.129,z),ext(x*.96,.113,z),ext(.657,.119,z)]
@@ -312,7 +358,11 @@ export function coupe(body,m,kit) {
     }),s<0)
     rail(frame,chrome,steps(15,0,.055,x=>face(x,.465+.023*x/.055,.011)),.004,15)
   }
-  box(frame,vent,0,.185,0,1.706,.123,4.465);
+  // The chassis narrows behind each wheel, leaving the inner liners exposed.
+  loft(frame,underside,stations.map(z=>{
+    const w=.622+.242*smooth(Math.min(...axles.map(a=>Math.abs(z-a))),radius,radius+.076)
+    return [[-w,.231,z],[-w,.131,z],[w,.131,z],[w,.231,z],[-w,.231,z]]
+  }))
   // Canopy cross sections.
   const canopy=[
     [-1.022,.752,.737,.728],[-.827,.812,.816,.731],[-.344,.85,1.123,.756],
@@ -362,78 +412,14 @@ export function coupe(body,m,kit) {
       rail(frame,metal,bank.map(row=>row[2]),.0027,19)
     }
   }
-  // Recessed rear lamps, diffuser, rear deck and wing.
-  const lowerBumper=steps(91,-.942,.942,x=>{
-    const k=smooth(Math.abs(x),.645,.962)
-    return [[x,.484+.032*k,2.373],[x,.463+.021*k,2.395],
-      [x,.322,2.39],[x,.192-.067*k,2.408],[x,.139,2.426],[x,.119,2.179]]
-  })
-  loft(frame,carbon,lowerBumper)
-  rail(frame,trim,lowerBumper.map(r=>r[1]),.009,86)
-  rail(frame,metal,lowerBumper.map(r=>r[4]),.005,86)
-  const fasciaTop=steps(99,-.958,.958,x=>{
-    const k=smooth(Math.abs(x),.57,.996)
-    return [[x,.798+.004*k,2.361],[x,.786+.011*k,2.388],[x,.768+.018*k,2.396],
-      [x,.577+.058*k,2.397],[x,.552+.051*k,2.388],[x,.546+.05*k,2.363]]
-  })
-  loft(frame,trim,fasciaTop)
-  screen(fasciaTop.map(r=>r.slice(2,4).map(([x,y,z])=>[x,y,z+.002])),1)
-  rail(frame,black,fasciaTop.map(r=>r[1]),.009,99)
-  const lensRows=fasciaTop.map(r=>r.slice(2,4).map(([x,y,z])=>[x,y,z+.03]))
-  loft(frame,clear,lensRows)
-  for(let i=-3;i<=3;i++){
-    const x=.116*i
-    facet(frame,carbon,[[x,.129,2.091],[x,.171,2.405],[x,.082,2.453],[x,.075,2.363]],.015)
-    box(frame,carbon,x,.125,2.279,.022,.102,.334,-.078)
-  }
-  box(frame,vent,0,.361,2.399,.491,.154,.025)
   gtWing(frame,m,carbon,kit)
-  for(const s of sides){
-    const band=(t,k=0)=>[s*t,.706+.048*t**4+k,2.416-.012*t*t]
-    rail(frame,lamps,steps(41,0,.956,t=>band(t)),.016,43)
-    rail(frame,red,steps(41,0,.952,t=>band(t,-.037)),.0075,42)
-    for(let k=0;k<13;k++){
-      const x=.465+.035*k,h=.609+.053*x*x
-      strut(frame,lamps,[x*s,h,2.41],[(x+.032)*s,h+.019,2.41],.0055)
-    }
-    rail(frame,lamps,[[s*.472,.609,2.407],[s*.704,.622,2.407],[s*.887,.657,2.407]],.008)
-
-    const extreme=(x,y,z)=>[s*x,y,z]
-    const wrap=steps(24,0,1,t=>{
-      const z=2.408-.515*t,x=sample(shape,Math.min(z,2.367))[1],blend=smooth(t,0,.318)
-      const w=mix(.941,x*.976,blend)
-      const q=.042*smooth(t,0,.096)*(1-smooth(t,.237,.51))
-      return [extreme(w-.009,.498-.328*blend,z),extreme(w+.003+q*.55,.438-.279*blend,z),
-        extreme(w+.006+q,.265-.127*blend,z),extreme(w+.014+q,.139,z),extreme(.75,.116,z)]
-    })
-    loft(frame,carbon,wrap.map(row=>row.slice(0,4)),s<0)
-    loft(frame,underside,wrap.map(row=>row.slice(3)),s<0)
-    loft(frame,carbon,steps(12,0,1,t=>{
-      const y=.119+.35*t
-      return [extreme(.911,y,2.389),extreme(.947,y,2.407),extreme(.961,y,2.378)]
-    }),s<0)
-    const tailEdge=fasciaTop[s<0?0:fasciaTop.length-1]
-    loft(frame,black,tailEdge.map(([x,y,z])=>[[x,y,z],[x,y,z+.031],[x+s*.018,y,z-.032],[x+s*.024,y,z-.078]]))
-    const exhaust=steps(22,.34,.794,x=>[[s*x,.405,2.399],[s*x,.398,2.415],[s*x,.389,2.409]])
-    loft(frame,metal,exhaust,s<0)
-    screen(steps(26,.285,.805,x=>[[s*x,.185,2.413],[s*x,.386,2.402]]),s)
-    box(frame,trim,s*.824,.403,2.388,.069,.239,.04,0,0,-s*.727);
-    for(const x of [.471,.661]) {
-      cyl(frame,chrome,s*x,.291,2.391,.088,.088,.103,halfPi);
-      kit.hoop(frame,metal,s*x,.291,2.44,.083,.006)
-      kit.hoop(frame,chrome,s*x,.291,2.446,.079,.004)
-      cyl(frame,vent,s*x,.291,2.432,.076,.076,.031,halfPi);
-      cyl(frame,boost,s*x,.291,2.544,.012,.065,.254,halfPi);
-    }
-  }
-  badge(frame,0,.367,2.414,.449,.131,'P J   •   0 7','#152637','#ecf8ff');
-  badge(frame,0,.614,2.411,.393,.079,'P U J I A N G','#070913','#b7c4cf');
-  box(frame,lamps,0,.841,2.364,.54,.024,.018);
+  const tail=gtRear(frame,m,kit,{carbon,clear,black,screen,lamps,boost})
   bake(frame);
   // Bend grille inserts, signal paths and bulbs with the bumper. Rotate the
   // normals by the inverse transpose of the same local deformation.
   function roundEnds(obj){
     if(!obj.isMesh||obj.position.lengthSq()||obj.parent.name==='stockWing')return
+    for(const panel of obj.geometry.userData.panels||[])panelNormals(obj,...panel)
     const {position:p,normal:n}=obj.geometry.attributes
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
@@ -446,14 +432,14 @@ export function coupe(body,m,kit) {
     }
   }
   frame.traverse(roundEnds)
-  const glow=bloom(frame,'#ff1323',0,.694,2.439,2.731,.483);
+  const glow=sides.map(s=>bloom(frame,'#ff1525',s*.667,.685,2.424,.911,.318))
   cabinDetail(body,m,kit,'gt')
   const drive=roadWheels(body,m,kit,[[-1.407,.9,.36,.285,20,'285 / 35 ZR20'],[1.442,.93,.36,.315,21,'315 / 30 ZR21']],'gt')
   contact(body,false);
-  return ({speed,steer,brake,boost:on,dt})=>{
+  return ({speed,steer,brake,boost:on,dt,light='off'})=>{
     drive(dt,speed,steer);
-    lamps.color.set(brake?'#ffb4ad':'#ff4245');
-    glow.opacity=brake ? .69 : .19;
+    tail(brake,light);
+    for(const side of glow)side.opacity=brake?.578:light==='off'?.052:.217
     boost.opacity=on ? .99 : 0;
   };
 }
