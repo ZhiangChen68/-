@@ -1,4 +1,5 @@
 import {checkModels} from './models.mjs'
+import {checkPulls} from './pulls.mjs'
 import {checkWheels} from './wheels.mjs'
 import {launch} from './harness.mjs'
 // Real simulation with a deterministic keyboard driver on all six courses.
@@ -6,6 +7,7 @@ const {page,finish}=await launch()
 try{
  console.log(await page.evaluate(checkModels))
  console.log(await page.evaluate(checkWheels))
+ console.log(await page.evaluate(checkPulls))
 }catch(error){await finish();throw error}
 const res=await page.evaluate((opts)=>{
  const g=window.testGame, out=[];

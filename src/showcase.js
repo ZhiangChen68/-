@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {handleView} from './handle-view.js'
 import {wheelStudy} from './wheel-view.js'
 import {glassKeys,glassState,hasRearWindows,switchGlass,moveGlass} from './windows.js'
 import {cardCamera,consoleCamera} from './detail-camera.js'
@@ -52,7 +53,7 @@ const chrome='<div class="showcaseTools">'+
 // controls change the road camera, save data, engine or parked vehicle state.
 export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  let root,menu,tools,active=false,night=false,lamps=true,popup=1,open=false,opening=0
- const luggage=cargoMotion(),wheel=wheelStudy(),driver=driverPreview()
+ const luggage=cargoMotion(),wheel=wheelStudy(),driver=driverPreview(),handles=handleView(canvas)
  const dome=new T.PointLight(0xffebcf,1,1.82,2)
  let secondRow=false,buckets=false,lookingBack=false
  const frontSeat=()=>view==='bucket'||secondRow&&view==='seats'
@@ -65,7 +66,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  const displayGear=()=>view==='console'&&buckets?options()[selector]:undefined
  let bayName='俯视',canLift=false,raised=false,lift=0,sweep=0
  let view='whole',model,heading=-.867,pitch=.158,zoom=1,reference=3,span=3,dirty=false
- let drag=null,pinch=null,floor,timer
+ let drag=null,pinch=null,floor,timer,lastHandle=-Infinity
  const focus=new T.Vector3()
  const illuminate=studioExposure(renderer,studio)
  const pointers=new Map()
@@ -147,11 +148,13 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   else if(frontSeat())text='P 切换主副驾　·　H 门板　·　Q 车手　·　滚轮变焦'
   else if(view==='row')text='拖动环顾　·　P 前后换向　·　O 后门　·　滚轮变焦'
   else if(view==='dash')text='驾驶席预览　·　仪表使用演示数据'
+  else if(handles.enabled)text=matchMedia('(pointer:coarse)').matches?'点把手开关车门　·　单指环绕　·　双指缩放':'点击把手单独开门　·　拖动环绕　·　滚轮缩放'
   else text=matchMedia('(pointer:coarse)').matches?'单指环绕　·　双指缩放和移动':'拖动环绕　·　滚轮缩放　·　右键平移　·　双击复位'
   if(!wheels)tools.querySelector('.viewerHint').textContent=text
   tools.querySelector('output').textContent=Math.round(zoom*100)+'%'
  }
  function select(index,car,label,count){
+  if(handles.enabled){handles.reset();open=false;opening=0}
   model=car;popup=+lamps
   secondRow=hasRearWindows(car.id)
   glazing=glassState()
@@ -181,7 +184,10 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function preset(k){
   const h=model.height,high=Math.max(0,h-1.42)
   if(!hasView(k))return
+  const interactive=!driver.angle&&(secondRow||buckets)&&['whole','side','front','rear'].includes(k)
+  if(handles.enabled&&!interactive){handles.reset();open=false;opening=0}
   if(cabinView())open=false
+  if(interactive&&!handles.enabled)handles.reset(secondRow?4:2,open,open?opening:0)
   panel=covered=false;cover=selector=0
   wheel.reset()
   view=k;zoom=1;raised=k==='bay'&&canLift;sweep=0
@@ -231,7 +237,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   zoom=1
  }
  function activate(value){
-  glazing=glassState()
+  glazing=glassState();handles.reset()
   active=value;menu.classList.toggle('inspecting',active)
   menu.scrollTop=0;drag=pinch=null;pointers.clear()
   panel=covered=false;cover=0
@@ -250,7 +256,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  }
  function close(){
   if(menu)menu.classList.remove('inspecting','nightStudio','dashStudio')
-  driver.close()
+  driver.close();handles.reset()
   root=menu=tools=null;active=dirty=night=open=false;opening=0;view='whole'
   drag=pinch=null;pointers.clear()
  }
@@ -328,7 +334,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    if(view!=='trunk')preset('trunk')
    luggage.toggleBoard()
   }
-  else if(k==='door'&&view!=='dash')open=!open
+  else if(k==='door'&&view!=='dash')open=handles.enabled?handles.set(!open):!open
   else if(k==='light'&&view!=='dash')lamps=!lamps
   else if(k==='wiper'&&view!=='dash'&&!button('wiper').hidden&&!sweep)sweep=.0001
   else if(k==='reset')preset(cabinView()?view:'whole')
@@ -368,7 +374,9 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    cover+=clamp(+covered-cover,-step,step)
    dirty=true
   }
-  if(opening!==+open){
+  if(handles.enabled){
+   if(handles.tick(dt)){opening=handles.opening;dirty=true}
+  }else if(opening!==+open){
    const delta=clamp(dt,0,.12)*(panel?1.29:2.75)
    opening=open?Math.min(1,opening+delta):Math.max(0,opening-delta)
    dirty=true
@@ -457,6 +465,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    floor??=polishedFloor(renderer,studio)
    if(wheels)wheel.render(body,()=>floor(body,camera,night))
    else floor(body,camera,night)
+   if(handles.enabled)handles.project(camera,body)
   }finally{
    dome.removeFromParent()
    camera.near=near;camera.fov=fov;camera.updateProjectionMatrix()
@@ -493,17 +502,24 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
   e.preventDefault()
   magnify(Math.exp(-clamp(e.deltaY*(e.deltaMode?12:1),-270,270)*.0013),e.clientX,e.clientY)
  },{passive:false})
- canvas.addEventListener('dblclick',()=>{if(active)alter('reset')})
+ canvas.addEventListener('dblclick',e=>{if(active&&e.timeStamp-lastHandle>480)alter('reset')})
+ canvas.addEventListener('pointerleave',()=>handles.preview(-1))
  canvas.addEventListener('contextmenu',e=>{if(active)e.preventDefault()})
  canvas.addEventListener('pointerdown',e=>{
   if(!active||view==='dash')return
   const x=e.clientX,y=e.clientY
   canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[x,y])
-  if(pointers.size===1)drag={id:e.pointerId,x,y,pan:!cabinView()&&(e.button!==0||e.shiftKey)}
-  else{drag=null;pinch=fingers()}
+  if(pointers.size===1){
+   const pan=!cabinView()&&(e.button!==0||e.shiftKey)
+   drag={id:e.pointerId,x,y,pan,hit:pan?-1:handles.hit(e)}
+  }else{handles.preview(-1);drag=null;pinch=fingers()}
  })
  canvas.addEventListener('pointermove',e=>{
-  if(!active||view==='dash'||!pointers.has(e.pointerId))return
+  if(!active||view==='dash')return
+  if(!pointers.has(e.pointerId)){
+   if(handles.enabled&&!e.buttons&&e.pointerType==='mouse')handles.preview(handles.hit(e))
+   return
+  }
   pointers.set(e.pointerId,[e.clientX,e.clientY])
   if(pinch&&pointers.size>=2){
    const next=fingers()
@@ -512,6 +528,11 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
    pan((pinch.x-next.x)*scale,(next.y-pinch.y)*scale);pinch=next
   }else if(drag?.id===e.pointerId){
    const x=e.clientX-drag.x,y=e.clientY-drag.y
+   if(drag.hit>=0){
+    if(Math.hypot(x,y)<7)return
+    drag.hit=-1
+   }
+   handles.preview(-1)
    if(driver.angle){
     heading=clamp(heading+x*2.6/(canvas.clientWidth*zoom),-.76,.76)
     pitch=clamp(pitch-y*1.8/(canvas.clientHeight*zoom),-.74,.77)
@@ -529,7 +550,13 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  function end(e){
   pointers.delete(e.pointerId)
   if(pointers.size<2)pinch=null
-  if(drag?.id===e.pointerId)drag=null
+  if(drag?.id===e.pointerId){
+   if(e.type==='pointerup'&&active&&handles.enabled&&drag.hit>=0&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7){
+    lastHandle=e.timeStamp
+    open=handles.toggle(drag.hit);dirty=true;update()
+   }
+   drag=null
+  }
   if(pointers.size===1){
    const [id,[x,y]]=[...pointers][0];drag={id,x,y,pan:false}
   }
@@ -538,6 +565,7 @@ export function makeShowcase(renderer,studio,platform,canvas,repaint,pick){
  return {mount,close,select,draw,alter,key,tick,
   get active(){return active},
   get demo(){return active?driver.state:null},
+  get handles(){return active?handles.state:null},
   get inside(){return active&&view==='dash'},
   get rearView(){return active&&view==='row'},
   get panes(){return glazing.panes},

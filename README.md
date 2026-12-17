@@ -76,6 +76,7 @@
 点击预览区右上角的**放大看车**进入展厅。底部可以切换整车、车头、侧面、车尾、轮毂、俯视、内饰和驾驶席。5–8 号车的俯视会自动对准前备箱或机舱并打开盖板。选择「内饰」会自动开门。Model 3 和 Model Y 提供前排、后排和后备箱视角。点击「雨刮」或按 **T** 试刮一次，不影响上路时的设置。驾驶席预览的仪表使用演示数据。展厅和独立对比页会根据零件的深度绘制接触阴影、顶光投影和地面倒影，开门开盖时同步变化。
 
 - 左键拖动环绕，右键或按住 Shift 拖动平移，滚轮对准细节缩放，双击复位。触屏可用一指旋转、双指缩放及平移。
+- 选 **5–8** 号车，点「侧面」后直接点车门外把手，就能单独开关对应的车门。还可以在整车、车头或车尾视角下拖动找另一侧。鼠标悬停可预览拉手动作，触屏轻点即可。**O** 统一开关车门。切换车型或结束预览后复位。
 - 选 5、6 号车，点「前排」近看座椅。按 **P** 切换主驾和副驾，按 **Q** 让车手入座，按 **O** 打开当前一侧的前门。
 - 点「轮毂」后，**P** 切换前后轮，**H** 隐藏或装回当前车轮，**R** 开始或停止慢转。可以近看盘面、卡钳和避震弹簧，滚轮放大后按 **F2** 存图。此处只改变展厅预览，离开展厅会复位。
 - 选 5、6 号车，点「中控」或按 **V** 查看双手机充电板、储物格和杯架。按 **P** 或点「合盖」滑动两块盖板，再按一次打开。离开展厅后盖板恢复打开状态。
@@ -120,6 +121,7 @@
 - 放大看轮胎，可以看到胎肩上的细槽、轮圈护边和胎侧的凸字。GT3 和 F8 的前后胎尺寸不同，改装轮圈沿用原车的胎侧标记和安装孔位。七款公路车的轮胎在接地处会压平一些，滚动时压平区留在地面。这是外观模拟，不影响抓地设定。RX-4 用四列交错的独立越野胎块，后门的备胎也能看到同样的花纹。PUJIANG 是游戏中的虚构轮胎品牌。
 - 轮毂内的制动盘随车轮转动，卡钳固定在转向节上。前、后盘直径分别参考[非高性能版 Model 3](https://www.tesla.cn/ownersmanual/model3/zh_cn/GUID-E414862C-CFA1-4A0B-9548-BE21C32CAA58.html) 的 320 / 335 毫米、[五座 Model Y](https://www.tesla.com/ownersmanual/modely/en_cn/Owners_Manual.pdf#page=210) 的 355 / 335 毫米、[911 GT3 选装 PCCB](https://newsroom.porsche.com/dam/jcr%3A94dbeef5-0a13-4fd2-95e7-9f05de55d62d/PAG_Porsche_911_GT3_EN.pdf.PDF?pubDate=20250614#page=18) 的 410 / 390 毫米和 [F8 Tributo 技术资料](https://www.ferrari.org.nz/ferrari-f8-tributo/)的 398 / 360 毫米。卡钳轮廓、散热孔和材质按外观近似绘制。
 - 参考[特斯拉 Model 3 选配页](https://www.tesla.cn/model3/design#overview)与[Model Y 选配页](https://www.tesla.cn/modely/design#overview)区分 Model 3 的 18 英寸七片式轮盖与 Model Y 的 19 英寸五片式轮盖。两车分别建了上挑式日行灯和贯穿灯带，启动后白天也会亮，转向时只有对应侧会切换为琥珀色。游戏中两车的近光与远光使用独立灯芯，Model Y 的贯穿灯带在两端分成上下两道，灯罩沿车头弧线包到翼子板上。黑色的下灯组内有两个带银色反光碗的灯芯，外侧饰条向下折回前唇，中央摄像头位于车牌上方。
+- [Model 3 车门说明](https://www.tesla.cn/ownersmanual/model3/zh_cn/GUID-7A32EC01-A17E-42CC-A15B-2E0A39FD07AB.html)和 [Model Y 车门说明](https://www.tesla.cn/ownersmanual/modely/en_cn/Owners_Manual.pdf#page=29)里的外把手先压下宽端，再转出另一端。GT3 的外拉手参考[这一代 911 的伸缩设计](https://newsroom.porsche.com/en_US/products/new-2020-porsche-911-carreras-4s-18363.html)。F8 使用短柄。展厅对行程、触发方式和回弹速度做了简化。
 - 车顶、侧窗、镜壳、隐藏门把、前舱盖切线和前后轮拱按侧面和斜前视图校准。Model 3 轮拱是车身同色的折面，Model Y 多一层深色护板。两车的门板下折线分别向后上方延伸，车门与保险杠的分缝沿着翼子板曲面转折。前盖的曲面从车头一直延伸到挡风玻璃，Model 3 前标的两片金属件贴着盖板弧度起伏，轮心使用同一车标轮廓。Model 3 的灯罩从舱盖尖角包到前翼子板，前杠下方有带三道横条的进气口。七片式轮盖留有独立开孔，打方向时可从斜侧看到轮辐内侧的刹车盘。开盖能看到配合锁扣的斜面锁座。
 - 前后牌照支架贴合保险杠，下包围一直绕到轮拱。后保险杠下方有两层弧形饰板和内嵌反光片。两车后盖的立体字标与方向盘共用字形，Model 3 采用 C 形双层尾灯，Model Y 用贯穿灯带和下缘反光面。Model Y 轮盖沿五道折脊向内收窄，开口可以看到制动盘。前舱参考了 [Model 3](https://www.tesla.cn/ownersmanual/model3/zh_cn/GUID-356E0168-47E5-400F-AD83-4F1B86C7D991.html) 和 [Model Y](https://www.tesla.cn/ownersmanual/modely/zh_cn/GUID-356E0168-47E5-400F-AD83-4F1B86C7D991.html) 的车主手册插图。
 - 对照 [Model 3 内饰实拍](https://www.caranddriver.com/photos/g62500629/2024-tesla-model-3-long-range-rwd-test-interior-gallery/)和 [Model Y 内饰实拍](https://www.caranddriver.com/photos/g65567289/2026-tesla-model-y-long-range-awd-test-interior-gallery/)，两排座椅都做了带缝线的弧形侧翼、打孔面料和一体式外侧头枕。打开前门可以看到座椅调节开关，后排能看到前椅背板和储物袋。游戏默认给 Model 3 配深色内饰，Model Y 配浅色内饰。四片门板的织物随座椅配色改变，内侧拉手带开门键，主驾和乘客侧的车窗按键数量不同。扶手下方有储物袋和扬声器。中控台前方的两块手机托板带挡边，杯架内有夹片，两个滑盖分别收进充电板和中央扶手下方。按键与充电板是模型细节。

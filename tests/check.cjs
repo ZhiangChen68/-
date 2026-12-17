@@ -103,6 +103,7 @@ async function checkShowcase(p){
  const button=k=>p.locator('[data-studio="'+k+'"]')
  const on=k=>button(k).getAttribute('aria-pressed')
  await button('expand').click()
+ await require('./handle-input.cjs')(p)
  assert.equal(await on('whole'),'true')
  assert.equal(await on('glass'),'false')
  await press('[')

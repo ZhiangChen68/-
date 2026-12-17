@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fitPulls} from './door-pulls.js'
 import {crumple} from './crumple.js'
 import {rearStorage} from './tesla-luggage.js'
 import {doorLayout,doorTrim,rearDoor,teslaOpenings,sportOpenings,driftOpening} from './doors.js'
@@ -130,12 +131,13 @@ function makeDoors(frame,shape,m,kit,originals,id,deform){
   doorTrim(s,layout.shape||shape,layout,trim,jamb,m,kit)
  }
  for(const mesh of openShell.children)if(mesh.isMesh)deform.push(mesh)
- function pose(front,side,aft,interior){
+ function pose(front,side,aft,interior,openings){
   openShell.visible=front>0||aft>0||interior
   for(const mesh of hidden)mesh.visible=!openShell.visible
   for(const {joint,panel,s,rear,windows} of doors){
    panel.visible=openShell.visible
-   const k=side&&side!==s?0:rear?aft:front
+   const slot=(rear?2:0)+(s>0?1:0)
+   const k=openings?.[slot]??(side&&side!==s?0:rear?aft:front)
    const angle=rear?1.121:1.035
    joint.rotation.y=s*k*k*(3-2*k)*angle
    // Clear the upper seal before the frameless window swings away.
@@ -147,6 +149,7 @@ function makeDoors(frame,shape,m,kit,originals,id,deform){
 
 export function bodywork(body,id,m,kit){
  const frame=body.children[0],shape=outline[id]
+ const setPulls=fitPulls(frame)
  const [w]=shape
  // A dark arched liner closes the gap above each tyre. It stays fixed to
  // the unsteered body so the wheel can turn or move with the suspension.
@@ -179,7 +182,7 @@ export function bodywork(body,id,m,kit){
  const indicators=frame.children.filter(o=>o.userData.indicator).map(lights=>({side:lights.userData.indicator,lights}))
  const back=frame.getObjectByName('reverse lamps')
  back.visible=false
- let open,cargo,wasOpen=0,wasSide=0,wasRear=0,wasInside=false
+ let open,cargo,previousDoors,wasOpen=0,wasSide=0,wasRear=0,wasInside=false
  // Keep the open shell and the lenses on the same deformation curve as the
  // closed body. The undeformed geometry remains available after a repair.
  const lid=frame.getObjectByName('deck lid')
@@ -188,19 +191,22 @@ export function bodywork(body,id,m,kit){
  if(id==='drift')for(const hinge of frame.children.filter(o=>o.name==='headlamp hinge'))groups.push(hinge.children[0])
  const {deform,dent}=crumple(frame,groups,id)
  function animate(state){
+  setPulls(state.handlePull)
   for(const {side,lights} of indicators)lights.visible=(state.turn===side||state.turn===2)&&state.blink<.4
   back.visible=state.speed<-.4
-  const k=state.opening||0
-  const rear=teslaOpenings[id]?state.rearOpening??(state.doorSide?0:k):0
+  const doors=state.doorOpenings
+  const k=doors?Math.max(doors[0],doors[1]):state.opening||0
+  const rear=teslaOpenings[id]?(doors?Math.max(doors[2],doors[3]):state.rearOpening??(state.doorSide?0:k)):0
   const hatch=teslaOpenings[id]?state.hatch||0:0
   if(!hatch&&cargo)cargo(0,0)
   const interior=!!state.rearView||hatch>0||!!state.panes?.some(v=>v>0)
-  if(interior!==wasInside||k!==wasOpen||rear!==wasRear||(k||rear)&&wasSide!==(state.doorSide||0)){
+  if(interior!==wasInside||k!==wasOpen||rear!==wasRear||(k||rear)&&(wasSide!==(state.doorSide||0)||doors!==previousDoors)){
    if(!open){
     dent()
     open=makeDoors(frame,shape,m,kit,originals,id,deform)
    }
-   wasSide=state.doorSide||0;open.pose(k,wasSide,rear,interior);wasOpen=k;wasRear=rear;wasInside=interior
+   previousDoors=doors
+   wasSide=state.doorSide||0;open.pose(k,wasSide,rear,interior,doors);wasOpen=k;wasRear=rear;wasInside=interior
   }
   if(hatch){
    if(!cargo){

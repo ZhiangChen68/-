@@ -1,3 +1,4 @@
+import {outerPull} from './door-pulls.js'
 import {sportOpenings,doorLayout} from './doors.js'
 import {gt3Wing} from './gt3-wing.js'
 import {screenPrint} from './screen-print.js'
@@ -290,16 +291,7 @@ export function porsche(body,m,kit){
    })
    rail(trim,filler,.0019,70)
   }
-  const release=steps(38,0,PI,t=>{
-   const z=.384-.095*cos(t),round=sin(t)**.546
-   const h=.72+.003*cos(t),w=.019*round
-   return [flank(z,h-w,.003),flank(z,h-w*.706,.006),flank(z,h-w*.394,.01),
-    flank(z,h+w*.335,.011),flank(z,h+w*.891,.005),flank(z,h+w,.001)]
-  })
-  loft(frame,trim,release.map(r=>r.slice(0,3)),s<0)
-  loft(frame,paint,release.map(r=>r.slice(2)),s<0)
-  rail(vent,release.map(r=>r[0]),.002,40)
-  rail(trim,release.map(r=>r.at(-1)),.0018,40)
+  outerPull(frame,kit,m,'porsche',s,flank)
   const sill=steps(40,axles[0]+arch,axles[1]-arch,z=>{
    const x=sample(hull,z)[1]
    return [pt(x-.036,.182,z),pt(x+.009,.153,z),pt(x+.019,.105,z),pt(x-.29,.122,z)]

@@ -1,3 +1,4 @@
+import {outerPull} from './door-pulls.js'
 import * as T from 'three'
 import {teslaArches} from './tesla-arches.js'
 import {screenPrint} from './screen-print.js'
@@ -288,18 +289,7 @@ export function tesla(body,m,kit,suv,finish){
    const t=T.MathUtils.clamp((y-v[1])/(w[1]-v[1]),0,1)
    return [mix(v[0],w[0],t)+push*s,mix(v[1],w[1],t),z]
   }
-  for(const z of [suv?.087:.044,suv?1.134:1.087]){
-   const outline=steps(34,0,1,t=>{
-    const a=2*t-1,r=Math.sin(Math.PI*t)**.37
-    const h=(suv?.973:.853)+z*.055+.007*a
-    const q=z+.108*a
-    const heel=smooth(.56,.88,t)
-    return [flank(q,h+.008*r+.015*heel*r,.004),flank(q,h+.005*r+.014*heel*r,.007),
-     flank(q,h-.005*r,.008),flank(q,h-.009*r,.004)]
-   })
-   surf(trim,outline)
-   for(const a of [0,3])line(silk,outline.map(p=>p[a]),.0023,36)
-  }
+  for(const rear of [false,true])outerPull(shell,kit,m,suv?'modely':'model3',s,flank,rear)
   // A short triangular sail runs into the lower bezel. The painted
   // cap wraps over the lens and tucks underneath the rear opening.
   const mw=suv?1.064:1.044,my=suv?1.166:1.028,mz=suv?-.708:-.716
@@ -396,7 +386,8 @@ export function tesla(body,m,kit,suv,finish){
   half=Math.max(half,o.geometry.boundingBox.max.x,-o.geometry.boundingBox.min.x)
  }
  const correction=half-edge
- for(const o of [...panels,...repeaters]){
+ const grips=shell.children.filter(o=>o.userData.handle).flatMap(o=>o.children)
+ for(const o of [...panels,...repeaters,...grips]){
   const g=o.geometry,p=g.attributes.position
   if(!g.boundingBox)g.computeBoundingBox()
   if(g.boundingBox.max.x<edge-.067&&g.boundingBox.min.x>-edge+.067)continue

@@ -1,3 +1,4 @@
+import {outerPull} from './door-pulls.js'
 import {doorLayout,sportOpenings} from './doors.js'
 import {screenPrint} from './screen-print.js'
 import {coupeMirrors} from './door-mirror.js'
@@ -261,15 +262,7 @@ export function ferrari(body,m,kit){
   const shut=steps(44,bottom,.853,y=>seam(1,y))
   line(ink,shut,.0027)
   line(ink,steps(24,0,1,t=>flank(.37+.55*t,.407+.011*t,.001)),.00145)
-  const grip=steps(29,0,1,t=>{
-   const a=Math.sin(t*pi)**.271,z=.156+.152*t
-   const h=.635+.002*t,b=h+a*(.019+.031*t),w=.027*a
-   return [flank(z,h,.002),flank(z,h+.001,w+.004),flank(z,h+.008*a,w+.01),
-    flank(z,h+.016*a,w+.008),flank(z,b-.009*a,w*.893+.004),flank(z,b,w*.491+.002),flank(z,b,-.001)]
-  })
-  surface(paint,grip)
-  line(ink,grip.map(row=>row[0]),.0028)
-  line(trim,grip.map(row=>row.at(-1)),.002)
+  outerPull(shell,kit,m,'ferrari',s,flank)
   if(s>0)line(ink,steps(56,0,2*pi,t=>{
    const z=1.037+.065*Math.cos(t),y=.833+.06*Math.sin(t)
    return flank(z,y,.0015)
