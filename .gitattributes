@@ -1,4 +1,5 @@
 * text=auto eol=lf
 *.png binary
+*.webp binary
 *.jpg binary
 /outputs/浦江飞驰.html binary

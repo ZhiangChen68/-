@@ -240,7 +240,8 @@ npm run build
 npm test
 ```
 
-- `npm run build` 会在 outputs 中生成独立的游戏网页，随附 Three.js MIT 许可。
+- `npm run build` 会在 outputs 中生成独立的游戏网页，随附 Three.js MIT 许可。首次进入城市和车库时，会批量编译可见材质的着色器。
+- 原厂缩略图随游戏内嵌，更改过外观的车辆会根据自己的存档实时生成预览。修改原厂造型、车漆或展厅灯光后，可以先运行 `npm run cards` 用游戏的三维模型重新拍摄八张缩略图，再执行构建。
 - `npm test` 在电脑已安装的 Chrome、Edge 上验证断网启动、车库选车、驾驶、鸣笛和存档，并在测试构建中检查车身尺寸、模拟按键跑完六条挑战、六类订单、两圈大奖赛、单圈与漂移赛，并检查 PNG 下载。只装了一种浏览器时，可将环境变量 BROWSER 设置为 chrome 或 msedge。
 - `npm run test:lan` 在两个临时浏览器页面间实际建立本地数据通道，检查邀请、应答、换车、鸣笛、步行、飞行、导航和离队。需要允许浏览器局域网通信。
 - `npm run compare` 生成独立对比页。此可选构建需要本地 Git 历史包含 [V1.3 旧模型](https://github.com/ZhiangChen68/-/commit/a33b9bd479afe69d82415364b98f1887334be196)，通过 `git show` 读取文件，不切换工作区。`npm run test:compare` 构建后检查双版本、触屏缩放、旋转和 PNG 导出。已打包的网页可以直接离线使用。

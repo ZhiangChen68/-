@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {paintFinish} from './paint-finish.js'
+import {warmMaterials} from './warm-materials.js'
 import {laminate} from './screen-print.js'
 import {rainSurface,surfaceUpdate,addWetSurface} from './wet-coat.js'
 
@@ -59,7 +60,8 @@ export function makePaintProbe(){
   u.strength.value=quality===0?0:1
   if(!quality)return
   rain(u.rain,env)
-  if(!target){
+  const cold=!target
+  if(cold){
    target=new T.WebGLCubeRenderTarget(192,{
     generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
     type:T.UnsignedByteType,colorSpace:T.SRGBColorSpace
@@ -79,6 +81,7 @@ export function makePaintProbe(){
    for(let i=0;i<n;i++){
     target.texture.generateMipmaps=i===n-1
     renderer.setRenderTarget(target,face)
+    if(cold&&!i)warmMaterials(renderer,scene,camera.children[face],true)
     renderer.render(scene,camera.children[face])
     face=(face+1)%6
    }

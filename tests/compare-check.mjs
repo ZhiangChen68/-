@@ -103,7 +103,9 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
   assert.equal(await button('bay').getAttribute('aria-label'),'前备箱')
   await key('U');await finishMotion()
   assert(await active('trunk'))
-  const tail=await digest()
+  // A second identical WebGL draw can vary by one channel level along
+  // antialiased edges. Use the same bounded comparison as the camera reset.
+  const tail=await digest('store')
   await key('F');await finishMotion()
   assert(await active('board'))
   const board=await digest()
@@ -112,7 +114,7 @@ for(const channel of process.env.BROWSER?[process.env.BROWSER]:['chrome','msedge
   assert(!await active('board'))
   assert.equal(await button('trunk').getAttribute('aria-expanded'),'false')
   await select('trunk');await finishMotion()
-  assert.deepEqual(await digest(),tail,'return to raised hatch')
+  assert.deepEqual(await digest('reset'),[true,true],'return to raised hatch')
   await key('5');await finishMotion()
   assert(await active('trunk'))
   assert.equal(await button('trunk').getAttribute('aria-expanded'),'true')

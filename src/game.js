@@ -35,6 +35,8 @@ import {cars} from './cars.js'
 import {makeWorkshop} from './workshop.js'
 import {modBook,tune} from './mods.js'
 import {makeGarage} from './garage.js'
+import {stockCards} from './stock-cards.js'
+import {warmMaterials} from './warm-materials.js'
 import {tireMarks} from './effects.js'
 import {makeAudio} from './audio.js'
 import {makePlan,heading,el,icon,btn,key,fmtDist,hud} from './hud.js'
@@ -124,7 +126,7 @@ function init(){
  let p=initial(),lastSafe=p,mode='',m=null,index=0,clock=0,active=false,top=0,result=null
  let time=0,lag=0,lastFrame=0,delta=0,hudTick=0,step=1/90
  let yaw=p.yaw,look=-.29,elev=.045,pointer=null,relax=0,shake=0,stopToast,liftTime=0
- let qualityScale=1,slow=0,fast=0,landingView=0
+ let qualityScale=1,slow=0,fast=0,landingView=0,coldStart=true
  const keys=new Set()
  function resize(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
@@ -389,7 +391,7 @@ function init(){
    return
   }
   if(mode==='garage'||mode==='workshop'){
-   garage??=makeGarage(getCar,effective,env,access)
+   garage??=makeGarage(getCar,effective,env,access,stockCards)
    const choice=garage.choice
    if(mode==='workshop'){
     workshop??=makeWorkshop(garage,effective,access)
@@ -793,6 +795,7 @@ function init(){
   if(mode==='photo')photo.camera(cam,p,world)
   sky.update(cam,p,first,env);street(p.x,p.z,quality,time,env);city.update(p.x,p.z,quality);circuit(p,m,env)
   rain(p,env,quality,canvas.height,first)
+  if(coldStart){warmMaterials(renderer,scene,cam);coldStart=false}
   if((!first||onboard)&&!air)paintProbe(renderer,scene,p,veh,mode==='photo'?2:quality,env,mode==='photo')
   if(onboard)veh.reflections.strength.value*=.12
   sky.reflect(renderer,scene,cam,p,quality,env)

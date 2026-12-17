@@ -452,9 +452,17 @@ async function smoke(channel){
   }
   await hit('garage')
   assert.equal(await title(),'GT-07')
-  const thumbs=p.locator('.carOption canvas')
+  const thumbs=p.locator('.carOption :is(canvas,img)')
   assert.equal(await thumbs.count(),shortcuts.length)
-  assert.equal(await thumbs.evaluateAll(nodes=>new Set(nodes.map(c=>c.toDataURL())).size),shortcuts.length,'Each car has a distinct preview')
+  assert.equal(await thumbs.evaluateAll(async nodes=>{
+   const images=await Promise.all(nodes.map(async node=>{
+    if(node.tagName!=='IMG')throw Error('Unexpected live thumbnail on an unmodified car')
+    await node.decode()
+    if(node.naturalWidth!==400||node.naturalHeight!==166)throw Error('Broken car preview')
+    return node.src
+   }))
+   return new Set(images).size
+  }),shortcuts.length,'Each car has a distinct preview')
   const surface=p.locator('.studio canvas')
   const box=await surface.boundingBox()
   const before=await surface.screenshot()
@@ -638,7 +646,11 @@ async function smoke(channel){
   await hit('mod-trim-3')
   await hit('section3');await hit('mod-engine-3');await hit('mod-tyres-2')
   assert((await p.locator('#reading').innerText()).includes('原厂'))
-  await hit('applyMods');await press('Enter')
+  await hit('applyMods')
+  const yCard=p.locator('.carOption[data-action=pick5]')
+  assert.equal(await yCard.locator('canvas').count(),1)
+  assert.equal(await p.locator('.carOption img').count(),7)
+  await press('Enter')
   const mods=(await stored()).mods
   assert.equal(mods.modely.film,3)
   assert.equal(mods.modely.ride,1);assert.equal(mods.modely.rim,2);assert.equal(mods.modely.plate,'B66666');assert.equal(mods.modely.engine,3)
@@ -646,7 +658,9 @@ async function smoke(channel){
   await p.reload();await press('c');await cockpit(false)
   await press('b');await hit('workshop');await hit('factory');await press('Escape');await press('Escape')
   assert.deepEqual((await stored()).mods,mods)
-  await press('b');await hit('workshop');await hit('factory');await hit('applyMods');await press('Enter')
+  await press('b');await hit('workshop');await hit('factory');await hit('applyMods')
+  assert.equal(await yCard.locator('img').count(),1)
+  await press('Enter')
   await cockpit(true)
   assert.equal((await stored()).mods.modely.rim,0)
   assert.equal((await stored()).mods.modely.film,0)

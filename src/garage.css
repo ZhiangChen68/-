@@ -29,7 +29,7 @@
 .cardTop,.cardBottom{justify-content:space-between;line-height:1.2}
 .cardTop kbd{min-width:21px;text-align:center;border:1px solid #ffffff48;font-weight:500;line-height:18px;font-size:11px}
 .cardTop em{color:var(--a);font-size:12px;font-weight:bold;font-style:normal}
-.carOption canvas{width:100%;height:clamp(60px,9.5vh,90px);object-fit:contain;margin:0 0 1px}
+.carOption :is(canvas,img){width:100%;height:clamp(60px,9.5vh,90px);object-fit:contain;margin:0 0 1px}
 .cardBottom strong{font:bold italic 19px/1.2 Arial;letter-spacing:-.02em}
 .cardBottom span{font-size:12px;color:#b9c9da}
 .garageFoot{margin-top:clamp(12px,2.2vh,22px);gap:14px;justify-content:space-between;font-size:13px;color:#b3c6da}
@@ -75,7 +75,7 @@
  .metrics strong{font-size:21px}
  .carOption{padding:7px 8px 6px}
  .cardTop{top:5px;left:6px;right:6px}
- .carOption canvas{height:clamp(38px,9.3vh,66px)}
+ .carOption :is(canvas,img){height:clamp(38px,9.3vh,66px)}
  .garageFoot{margin-top:14px}
  .driveBtn{padding:10px 16px;font-size:14px}
 }
@@ -102,7 +102,7 @@
  .cardTop kbd{display:none}
  .cardTop{position:absolute;right:5px;top:6px}
  .carOption{display:grid;grid-template-columns:50% 50%;align-items:center;padding:5px 3px}
- .carOption canvas{height:clamp(39px,6.6vh,60px);margin:0}
+ .carOption :is(canvas,img){height:clamp(39px,6.6vh,60px);margin:0}
  .cardTop{left:5px;right:auto;top:2px}
  .cardTop em{font-size:9px}
  .cardBottom{align-items:center;flex-direction:column;text-align:center}

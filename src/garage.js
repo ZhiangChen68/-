@@ -1,15 +1,17 @@
 import * as T from 'three'
 import {cars,sprint} from './cars.js'
+import {tuning} from './mods.js'
 import {lightStudio} from './studio-stage.js'
 import {makeGT} from './gt.js'
 import {spawn} from './physics.js'
 import {key,icon} from './hud.js'
 import {makeShowcase,enlargeButton} from './showcase.js'
+import {warmMaterials} from './warm-materials.js'
 
 // The garage has a single reusable drawing surface. Render on changes only.
 // Borrow the parked model so added wheels, wings and material changes are
 // always identical to what the driver will see on the street.
-export function makeGarage(getCar,effective,env,access){
+export function makeGarage(getCar,effective,env,access,cards={}){
  const studio=new T.Scene()
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
  const canvas=renderer.domElement
@@ -18,7 +20,7 @@ export function makeGarage(getCar,effective,env,access){
  const trimCam=new T.PerspectiveCamera(61,2,.016,12)
  const readingLamp=new T.PointLight(0xfff6eb,.642,2.3,1.58)
  lightStudio(studio)
- const pictures=new Map()
+ const pictures=new Map(),prepared=new WeakSet()
  const platform=new T.Group()
  studio.add(platform)
  function ring(size,width,color,opacity,arc=Math.PI*2,start=0){
@@ -88,11 +90,34 @@ export function makeGarage(getCar,effective,env,access){
      renderer.toneMapping=tone
     }
    }else if(expanded)viewer.draw(camera,model,aspect)
-   else renderer.render(studio,camera)
+   else{
+    if(!prepared.has(model)){
+     warmMaterials(renderer,studio,camera,true)
+     prepared.add(model)
+    }
+    renderer.render(studio,camera)
+   }
   }finally{
    studio.remove(model);parent?.add(model)
    model.position.copy(pos);model.rotation.copy(rot);model.visible=visible
   }
+ }
+ function thumbnail(i,scale=1){
+  draw(i,400*scale,166*scale,true)
+  const pic=document.createElement('canvas');pic.width=400;pic.height=166
+  const context=pic.getContext('2d')
+  context.imageSmoothingQuality='high'
+  context.drawImage(canvas,0,0,400,166)
+  return pic
+ }
+ function makeCard(i,mods){
+  const url=cards[cars[i].id]
+  // A tuning-only change is invisible on a stationary car. Anything
+  // affecting its appearance uses the saved vehicle's live materials.
+  if(!url||Object.keys(mods).some(k=>mods[k]&&!Object.hasOwn(tuning,k)))return thumbnail(i)
+  const image=new Image(400,166)
+  image.alt='';image.draggable=false;image.src=url
+  return image
  }
  function preview(photo=false){
   if(!root)return
@@ -148,11 +173,10 @@ export function makeGarage(getCar,effective,env,access){
    '<button class="soft tuneBtn" data-action="workshop">改装工坊</button>'+
    '<button class="driveBtn" data-action="useCar"></button></div>'
   root.querySelectorAll('.carOption').forEach((button,i)=>{
-   if(!pictures.has(i)||pictures.get(i).mods!==effective(cars[i]).mods){
-    draw(i,400,166,true)
-    const pic=document.createElement('canvas');pic.width=400;pic.height=166
-    pic.getContext('2d').drawImage(canvas,0,0)
-    pic.mods=effective(cars[i]).mods;pictures.set(i,pic)
+   const mods=effective(cars[i]).mods
+   if(pictures.get(i)?.mods!==mods){
+    const pic=makeCard(i,mods)
+    pic.mods=mods;pictures.set(i,pic)
    }
    button.insertBefore(pictures.get(i),button.lastChild)
   })
@@ -172,5 +196,5 @@ export function makeGarage(getCar,effective,env,access){
   preview()
  })
  canvas.addEventListener('lostpointercapture',()=>{drag=null})
- return {open,close,pick,begin,refresh,viewer,step:dir=>pick(selected+dir),get choice(){return cars[selected]}}
+ return {open,close,pick,begin,refresh,viewer,thumbnail,step:dir=>pick(selected+dir),get choice(){return cars[selected]}}
 }

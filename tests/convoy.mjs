@@ -12,7 +12,7 @@ const errors=[]
 try{
  let html
  if(inspect){
-  const game=await build({entryPoints:['src/game.js'],bundle:true,format:'iife',write:false,loader:{'.png':'dataurl'},define:{__TESTS__:'true'}})
+  const game=await build({entryPoints:['src/game.js'],bundle:true,format:'iife',write:false,loader:{'.png':'dataurl','.webp':'dataurl'},define:{__TESTS__:'true'}})
   html=fs.readFileSync('src/screen.html','utf8').replace('/*STYLE*/',styles).replace('/*GAME*/',()=>game.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
  }
  async function player(n){
