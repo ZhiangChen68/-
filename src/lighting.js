@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {projectorRig} from './projector-rig.js'
 
 // All custom materials use the same sun, fog and vehicle projection. Palette
 // values are display RGB. Ordinary Three materials receive linear light.
@@ -8,19 +9,19 @@ export const atmosphere=`
  float fogMix(float d){return 1.-exp(-d*d*uDensity*uDensity);}
 `
 export const headlights=`
- uniform vec4 uDriver,uBeam;
+ uniform vec4 uDriver,uBeam,uOptics;
  // A dipped beam is broad, with a low, slightly offset cut-off. The second
  // pair of lobes reaches further ahead on high beam. Coordinates are metres.
  float beamAt(vec3 pos) {
   if(uBeam.z<.01)return 0.;
-  vec2 dp=pos.xz-uDriver.xy;
-  float f=dot(dp,uDriver.zw)-1.88;
+  vec2 dp=pos.xz-uOptics.xy;
+  float f=dot(dp,uDriver.zw);
   float h=uBeam.y;
   if(f<0.||f>105.)return 0.;
   float side=dot(dp,vec2(-uDriver.w,uDriver.z));
-  float edge=pos.y-uBeam.x-uBeam.w*(f+1.88);
+  float edge=pos.y-uBeam.x-uBeam.w*f-uOptics.w*clamp(side,-uOptics.z,uOptics.z);
   float width=1.08+f*.265;
-  float pair=abs(abs(side)-.73);
+  float pair=abs(abs(side)-uOptics.z);
   float low=exp(-2.1*pair*pair/(width*width));
   float cut=.12+.24*smoothstep(-1.,2.,side)-f*.015;
   low*=(1.-smoothstep(cut,cut+.32+.023*f,edge))*(1.-smoothstep(17.,46.,f));
@@ -124,23 +125,25 @@ export function halos(scene,count){
  return {add,flush}
 }
 
-const positions={
- gt:[.72,.572,2.39],drift:[.633,.742,2.2],trail:[.73,.861,2.4],electric:[.7,.605,2.29],
- model3:[.7,.588,2.26],modely:[.735,.51,2.26],porsche:[.72,.674,2.06],ferrari:[.713,.555,2.42]
-}
-
 export function carLights(scene,u){
  u.uBrake={value:0}
  u.uDriver={value:new T.Vector4()}
  u.uBeam={value:new T.Vector4()}
+ u.uOptics={value:new T.Vector4()}
  const lights=[-1,1].map(()=>{
   const light=new T.SpotLight(0xe2efff,0,50,.36,.68,1.67)
   scene.add(light,light.target)
   return light
  })
- const flare=halos(scene,4)
+ const flare=halos(scene,4),rigs=new WeakMap()
+ const eye=new T.Vector3()
  flare.flush()
- return function update(p,env,cam,first){
+ function glow(pos,forward,cam,size,opacity){
+  const facing=eye.subVectors(cam.position,pos).normalize().dot(forward)
+  const gain=T.MathUtils.smoothstep(facing,.142,.994)
+  flare.add(pos.x,pos.y,pos.z,size,0xc8e8ff,gain*opacity)
+ }
+ return function update(p,env,cam,first,body){
   const on=p.kind==='car'&&env.light!=='off',high=env.light==='high'
   const strength=.38+.62*Math.max(env.lit,env.cloud*.63)
   const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw)
@@ -148,20 +151,27 @@ export function carLights(scene,u){
   u.uBrake.value=p.kind==='car'?(p.brake?.75:.44*env.lit):0
   u.uBeam.value.z=0
   for(const l of lights)l.intensity=0
-  if(on){
-   const sy=Math.sin(p.pitch)
-   const [span,h,nose]=positions[p.car.id],y=p.y+h+sy*nose
-   u.uBeam.value.set(p.y+h,high?1:0,strength,sy)
-   const dx=cam.position.x-p.x,dz=cam.position.z-p.z
-   const facing=Math.max(0,(fx*dx+fz*dz)/Math.max(.1,Math.hypot(dx,dz)))
+  if(on&&!rigs.has(body))rigs.set(body,projectorRig(body.children[0]))
+  const rig=on&&rigs.get(body)
+  if(rig&&rig.update(high)){
+   // Use the same origin, lateral separation and aim on the asphalt
+   // shader and on nearby meshes. Keep spray and tail lights at the car.
+   const {low,forward,right}=rig,aux=high&&rig.high
+   const [left,r]=low
+   const span=Math.max(.01,(r.z-left.z)*fx-(r.x-left.x)*fz)
+   const pitch=forward.y/Math.max(.1,Math.hypot(forward.x,forward.z))
+   u.uOptics.value.set((left.x+r.x)*.5,(left.z+r.z)*.5,span*.5,(r.y-left.y)/span)
+   u.uBeam.value.set((left.y+r.y)*.5,+high,strength,pitch)
    for(let i=0;i<2;i++){
-    const sign=i*2-1,light=lights[i]
-    const x=p.x+fx*nose-sign*fz*span,z=p.z+fz*nose+sign*fx*span
-    light.position.set(x,y,z)
-    light.target.position.set(x+fx*38-sign*fz*1.5,y+(high?.25:-1.6)+38*sy,z+fz*38+sign*fx*1.5)
+    const light=lights[i],origin=low[i]
+    light.position.copy(origin)
+    light.target.position.copy(origin).addScaledVector(forward,38).addScaledVector(right,(i*2-1)*1.5)
+    light.target.position.y+=high?.25:-1.6
     light.intensity=(high?145:76)*strength
     light.distance=high?93:45
-    if(!first)flare.add(x,y,z,high?2.5:1.75,0xc8e8ff,facing*strength*1.2)
+    if(first)continue
+    glow(origin,forward,cam,high&&!aux?2.16:1.53,strength*(aux?.69:1.26))
+    if(aux)glow(aux[i],forward,cam,2.1,strength*.964)
    }
   }
   flare.flush()

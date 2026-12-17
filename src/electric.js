@@ -128,7 +128,7 @@ export function electric(body,m,kit){
   rail(frame,blue,[nose(.474,.57,.033),nose(.596,.534,.033),nose(.758,.521,.034),nose(.826,.552,.03)],.009)
   for(let i=0;i<4;i++){
    const x=.643+i*.046
-   strut(frame,white,nose(x,.563,.032),nose(x+.012,.589,.032),.009)
+   strut(frame,m.emitter,nose(x,.563,.032),nose(x+.012,.589,.032),.009)
   }
   facet(frame,metal,[nose(0,.486,.016),nose(.089,.486,.016),nose(.072,.462,.016),nose(0,.424,.016)])
   strut(frame,blue,nose(0,.447,.022),nose(.051,.471,.022),.006)

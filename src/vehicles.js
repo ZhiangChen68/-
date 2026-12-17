@@ -448,6 +448,10 @@ const kit={mirrorPane,collectWing,collectDoor,signals,mesh,box,pod,cyl,hoop,stru
 
 export function makeVehicle(kind,id='gt') {
   const air=kind==='air',m=finishes(air);
+  // Isolate the bulbs from the surrounding running lights before batching.
+  if(!air&&['gt','trail','electric'].includes(id)){
+    m.emitter=m.white.clone();m.emitter.name='matrix projectors'
+  }
   const body=new THREE.Group(),cockpit=new THREE.Group();
   body.name=air?'PJ-X4':id;cockpit.name=body.name+' interior';
   const exterior=air?tiltRotor(body,m):builders[id](body,m,kit),inside=air?flightDeck(cockpit,m):()=>{};
@@ -493,6 +497,7 @@ export function makeVehicle(kind,id='gt') {
       if(occupant)occupant.body.visible=!!state.occupied
     }
     if(!air)m.white.color.set(state.light==='off'?0x718398:state.light==='high'?0xffffff:0xe7fbff);
+    if(m.emitter)m.emitter.color.copy(m.white.color)
     exterior(state);inside(state);
   }};
 }

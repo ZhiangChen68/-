@@ -1,4 +1,5 @@
 import {checkModels} from './models.mjs'
+import {checkProjectors} from './projectors.mjs'
 import {checkPulls} from './pulls.mjs'
 import {checkWheels} from './wheels.mjs'
 import {launch} from './harness.mjs'
@@ -8,6 +9,7 @@ try{
  console.log(await page.evaluate(checkModels))
  console.log(await page.evaluate(checkWheels))
  console.log(await page.evaluate(checkPulls))
+ console.log(await page.evaluate(checkProjectors))
 }catch(error){await finish();throw error}
 const res=await page.evaluate((opts)=>{
  const g=window.testGame, out=[];

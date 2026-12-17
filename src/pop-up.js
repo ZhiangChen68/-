@@ -158,6 +158,7 @@ export function popUp(frame,s,rows,geometry,m,kit){
  return (t,light)=>{
   joint.rotation.x=swing*t*t*(3-2*t)
   const lit=t>.74&&light!=='off'
+  diodes[1].userData.powered=lit
   diodes[1].color.set(!lit?0x526575:light==='high'?0xffffff:0xfff3cb)
   diodes[0].color.set(lit&&light==='high'?0xf9fdff:0x35424c)
  }

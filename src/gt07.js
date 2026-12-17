@@ -180,7 +180,7 @@ export function coupe(body,m,kit) {
     for(let j=0;j<3;j++){
       const x=.19+.084*j,pt=lens(x,-.04,.013)
       pod(frame,metal,...pt,.036,.018,.015)
-      pod(frame,white,pt[0],pt[1]+.005,pt[2]-.008,.026,.01,.012)
+      pod(frame,m.emitter,pt[0],pt[1]+.005,pt[2]-.008,.026,.01,.012)
     }
     for(let j=0;j<5;j++){
       const t=.508+.07*j

@@ -716,7 +716,7 @@ function init(){
   }
   walk.camera(cam,p,delta,first,elev)
   if(mode==='photo')photo.camera(cam,p,world)
-  sky.update(cam,p,first,env);street(p.x,p.z,quality,time,env);city.update(p.x,p.z,quality);circuit(p,m,env)
+  sky.update(cam,car||p,false,env,veh.body);street(p.x,p.z,quality,time,env);city.update(p.x,p.z,quality);circuit(p,m,env)
   rain(p,env,quality,canvas.height,first)
   if(car&&dist(car,p)<130)paintProbe(renderer,scene,car,veh,quality,env,mode==='photo')
   sky.reflect(renderer,scene,cam,p,quality,env)
@@ -793,7 +793,7 @@ function init(){
    cam.rotateZ(p.roll*.11)
   }
   if(mode==='photo')photo.camera(cam,p,world)
-  sky.update(cam,p,first,env);street(p.x,p.z,quality,time,env);city.update(p.x,p.z,quality);circuit(p,m,env)
+  sky.update(cam,p,first,env,veh.body);street(p.x,p.z,quality,time,env);city.update(p.x,p.z,quality);circuit(p,m,env)
   rain(p,env,quality,canvas.height,first)
   if(coldStart){warmMaterials(renderer,scene,cam);coldStart=false}
   if((!first||onboard)&&!air)paintProbe(renderer,scene,p,veh,mode==='photo'?2:quality,env,mode==='photo')
@@ -899,7 +899,7 @@ function init(){
   if(hudTick>=.035){hudTick=0;drawHud()}
  }
  if(typeof __TESTS__!=='undefined'&&__TESTS__){
-  window.testGame={cam,drawMirrors,cast:new T.Raycaster(),party,navigator,property,get collection(){return collection},walk,racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
+  window.testGame={cam,sky,drawMirrors,cast:new T.Raycaster(),party,navigator,property,get collection(){return collection},walk,racing,life,climate,driving,vehicles,get time(){return time},get p(){return p},action,atPad,missions,world,traffic,get run(){return {m,index,clock,mode,top,result,records}},keys,simulate,updateRun,setPlayer,draw:renderView,renderer}
  }
  setPlayer(initial(),true);tick(performance.now());el('boot').hidden=true
 }

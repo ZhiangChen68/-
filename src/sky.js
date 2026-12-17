@@ -130,7 +130,7 @@ export function mood(scene){
  }`}))
  water.rotation.x=-Math.PI/2;water.position.y=-2.5;water.layers.enable(2);scene.add(water)
  const color=new T.Color()
- function update(cam,p,first,env){
+ function update(cam,p,first,env,body){
   // Paint captures see the road surface before this camera's planar pass.
   u.uReflect.value=0
   sky.position.copy(cam.position)
@@ -158,7 +158,7 @@ export function mood(scene){
   hemi.intensity=(1-n)*(1.68-.45*c)+n*.52
   scene.environment=n>.55?night:day
   scene.environmentIntensity=(1-n)*(.84-.36*c)+.98*n
-  lights(p,env,cam,first)
+  lights(p,env,cam,first,body)
  }
  return {u,day,update,reflect}
 }
